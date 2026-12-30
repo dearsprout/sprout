@@ -65,8 +65,9 @@ func TestFakeLocalServer(t *testing.T) {
 		}
 		if wave[44] == 1 {
 			_ = os.WriteFile("started", []byte("1"), 0600)
-			<-r.Context().Done()
+			// A canceled client may send its next request before this handler notices.
 			active.Add(-1)
+			<-r.Context().Done()
 			return
 		}
 		time.Sleep(20 * time.Millisecond)

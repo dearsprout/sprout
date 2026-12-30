@@ -47,6 +47,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=${GITHUB_REF_NAME#v}
-          case "$version" in *-*) set -- --prerelease ;; *) set -- ;; esac
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Sprout $version" --notes "" "$@" \
+          # beta 也不标为预发布，否则 releases/latest 会跳过它，安装和更新检查都找不到文件。
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Sprout $version" --notes "" \
             dist/install.sh dist/llms-install.md "dist/$version"/*
