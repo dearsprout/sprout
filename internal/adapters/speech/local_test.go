@@ -39,9 +39,7 @@ func TestFakeLocalServer(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, `{"status":"ok"}`) })
 	mux.HandleFunc("/v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
-		n := active.Add(1)
-		defer active.Add(-1)
-		if n != 1 || r.Header.Get("Authorization") != "Bearer "+key {
+		if active.Add(1) != 1 || r.Header.Get("Authorization") != "Bearer "+key {
 			w.WriteHeader(401)
 			return
 		}
@@ -68,9 +66,12 @@ func TestFakeLocalServer(t *testing.T) {
 		if wave[44] == 1 {
 			_ = os.WriteFile("started", []byte("1"), 0600)
 			<-r.Context().Done()
+			active.Add(-1)
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
+		// The client may send its next request before this handler returns.
+		active.Add(-1)
 		fmt.Fprintf(w, `{"choices":[{"message":{"content":"language Chinese<asr_text>%s<|im_end|>"}}]}`, vocab)
 	})
 	if err := http.ListenAndServe("127.0.0.1:"+arg("--port"), mux); err != nil {

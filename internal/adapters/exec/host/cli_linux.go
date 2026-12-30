@@ -26,7 +26,8 @@ func cliCommand(ctx context.Context, p cc.CLIProcess) *exec.Cmd {
 		k, v, _ := strings.Cut(kv, "=")
 		args = append(args, "--setenv", k, v)
 	}
-	args = append(args, "--chdir", p.Home, "--", p.Program)
+	// Writes outside the home must fail instead of landing in the discarded root.
+	args = append(args, "--remount-ro", "/", "--chdir", p.Home, "--", p.Program)
 	cmd := exec.CommandContext(ctx, "/usr/bin/bwrap", append(args, p.Argv...)...)
 	cmd.Dir, cmd.Env = "/", []string{}
 	return cmd
