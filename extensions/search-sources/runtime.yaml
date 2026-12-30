@@ -1,0 +1,4 @@
+id: runtime
+engine: runtime
+verticals: [general, news, tech, code, research, science, reference]
+timeout: 40s

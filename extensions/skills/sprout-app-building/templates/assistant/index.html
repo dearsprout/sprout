@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>随记与整理</title>
+<style>
+  body { --seed: #57d3b3 }
+  .sp-page { max-width: 640px; --gap: 26px }
+  .digest { --gap: 16px; padding-bottom: 30px }
+  .digest h1 { padding-inline-end: 96px; font-size: 28px; line-height: 38px }
+  .digest > .sp-art { position: absolute; right: 12px; top: calc(var(--sprout-safe-top, 0px) + 12px); --size: 98px }
+  .points { list-style: none; padding: 0; --gap: 8px }
+  .points li { padding: 14px 16px; border-radius: 20px 20px 20px 5px; background: color-mix(in srgb, #fff 62%, var(--poster)); color: var(--poster-ink); font-weight: 500 }
+  .entry { --gap: 12px; border-radius: 28px 28px 6px 28px }
+  .entry textarea { border: 0; padding: 0; min-height: 84px; border-radius: 6px; font-size: 18px; line-height: 28px; resize: none; background: none }
+  .sp-page .entry textarea:focus { outline: none }
+  .entry:focus-within { box-shadow: 0 0 0 2px var(--mark) }
+  .sp-head > #ask { flex: none; padding-inline: 8px 18px } #ask .sp-art { --size: 30px }
+  .group { --gap: 12px }
+  .notes { list-style: none; padding: 0; display: grid; gap: 10px }
+  .notes:empty { display: none }
+  .notes li { display: flex; align-items: flex-start; gap: 8px; padding: 14px 8px 14px 18px; border-radius: 22px 22px 6px 22px; background: var(--card); box-shadow: var(--lift) } .notes .is-main { flex: 1; min-width: 0 }
+  .notes p { white-space: pre-wrap }
+  @media (min-width: 720px) { .digest > .sp-art { top: 18px; right: 24px } }
+  @media (prefers-reduced-motion: no-preference) { .is-working .sp-art { animation: nod 1s ease-in-out infinite alternate } }
+  @keyframes nod { from { rotate: -9deg } to { rotate: 9deg } }
+  .digest h1 { min-height: 84px } .points .is-open { background: none; box-shadow: inset 0 0 0 1.75px color-mix(in srgb, var(--poster-ink) 40%, transparent) }
+  .is-first textarea { --line: 28px; min-height: 252px; background: repeating-linear-gradient(transparent 0 27px, var(--hairline) 0 28px) }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <section class="sp-poster sp-stack digest" id="digest"><img class="sp-art" alt="" src="sprout-icon:robot"><h1 class="sp-title-2" id="headline"></h1><ul class="points sp-stack" id="points"></ul><p class="sp-footnote" id="basis"></p></section>
+  <form class="sp-card sp-stack entry" id="entry" novalidate>
+    <textarea class="sp-textarea" id="note" maxlength="500" aria-label="新记录" placeholder="今天发生了什么？"></textarea>
+    <div class="sp-head"><button class="sp-button is-secondary" id="ask" type="button" data-write hidden><img class="sp-art" alt="" src="sprout-icon:robot"><span id="ask-label">请助理整理</span></button><span></span><button class="sp-button is-primary" type="submit" data-write>记下</button></div>
+  </form>
+  <section class="sp-stack group" id="history" hidden><h2 class="sp-title-3">记录</h2><ul class="notes" id="notes"></ul></section>
+</main>
+<script>
+  const VIEW = "journal";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const time = new Intl.DateTimeFormat("zh-CN", {month: "long", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  let working = false;
+  function show(state) {
+    working = state;
+    $("ask").classList.toggle("is-working", state);
+    $("ask-label").textContent = state ? "正在整理…" : "请助理整理";
+  }
+  function render({notes, digest}) {
+    if (digest) {
+      $("headline").textContent = digest.headline;
+      $("points").replaceChildren(...digest.points.map(point => el("li", "", el("span", "", point))));
+      $("basis").textContent = "助理根据 " + digest.noteIds.length + " 条记录整理，" + time.format(new Date(digest.createdAt));
+    } else {
+      const left = Math.max(0, 2 - notes.length);
+      $("headline").textContent = left ? "再记 " + left + " 条，我来整理" : "可以整理了";
+      $("points").replaceChildren(...[0, 1].map(index => el("li", notes[index] ? "" : "is-open", notes[index]?.text ?? (index ? "第二条记录" : "第一条记录"))));
+      $("basis").textContent = left ? "整理后，这里会换成要点。" : "点“请助理整理”，要点会写在这里。";
+    }
+    $("ask").hidden = notes.length < 2;
+    $("history").hidden = !notes.length;
+    $("entry").classList.toggle("is-first", !notes.length);
+    $("notes").replaceChildren(...notes.map(note => {
+      const remove = button("删除", "is-ghost is-icon", () => {
+        if (remove.dataset.armed) return send("delete_note", {id: note.id});
+        remove.dataset.armed = "true";
+        remove.className = "sp-button is-danger";
+        remove.replaceChildren("删除");
+      }, "trash-2");
+      return el("li", "", el("div", "is-main", el("p", "", note.text), el("time", "sp-footnote sp-quiet", time.format(new Date(note.createdAt)))), remove);
+    }));
+  }
+  // 任务结果由 save_digest 写回并触发刷新，这里只跟踪进度和失败。
+  async function follow(taskId) {
+    show(true);
+    const deadline = Date.now() + 15 * 60000;
+    while (Date.now() < deadline && !stale) {
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      try {
+        const {task} = await window.sproutApp.task(taskId);
+        if (task.status === "completed" && task.returnContractStatus === "satisfied") { show(false); return refresh(); }
+        if (task.status === "failed" || task.status === "completed") { show(false); return notify("这次没整理成功，记录没有变化，可以再试一次。", true); }
+      } catch (error) {
+        if (error.code === "publication_changed") { show(false); return upgrade(); }
+      }
+    }
+    show(false);
+    if (!stale) notify("整理时间过长，可以稍后回来查看或重新发起。", true);
+  }
+  $("ask").onclick = () => { if (!working) send("request_digest", {}, reply => reply.task ? follow(reply.task.taskId) : notify("助理现在不可用，请稍后再试。", true)); };
+  $("entry").onsubmit = event => { event.preventDefault(); send("add_note", {text: $("note").value}, () => { $("note").value = ""; }); };
+  refresh();
+</script>
+</body>
+</html>

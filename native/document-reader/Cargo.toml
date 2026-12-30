@@ -1,0 +1,15 @@
+[package]
+name = "sprout-doc-read"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anydoc = "=0.1.7"
+calamine = "=0.36.1"
+pdf-inspector = "=0.1.8"
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+strip = true

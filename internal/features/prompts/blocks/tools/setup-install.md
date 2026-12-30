@@ -1,0 +1,1 @@
+只安装 setup.get_status 列出的 item。后台下载，用 setup.get_status 查看进度。requires_selection 表示需先选本机听写，安装不会切换岗位。

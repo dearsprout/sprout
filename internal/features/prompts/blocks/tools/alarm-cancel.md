@@ -1,0 +1,1 @@
+仅在用户明确要求后，取消这台 iPhone 上的闹钟。提供精确的 alarm_id 或唯一匹配的精确标题。返回 submitted、received、awaitingAuthorization 或 unknown 均不能确认取消成功，只有 cancelled 才表示已取消。

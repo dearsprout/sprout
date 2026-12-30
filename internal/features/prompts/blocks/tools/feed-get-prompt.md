@@ -1,0 +1,1 @@
+读取已保存的动态兴趣说明（Feed brief）及其 revision。

@@ -1,0 +1,75 @@
+# Static defaults only. Per-run MCP settings travel over stdio.
+cli_auth_credentials_store = "file"
+approval_policy = "never"
+approvals_reviewer = "user"
+sandbox_mode = "read-only"
+web_search = "disabled"
+project_doc_max_bytes = 0
+include_environment_context = false
+include_permissions_instructions = false
+include_collaboration_mode_instructions = false
+include_apps_instructions = false
+check_for_update_on_startup = false
+skills.include_instructions = false
+skills.bundled.enabled = false
+agents.enabled = false
+tools.update_plan.enabled = false
+tools.experimental_request_user_input.enabled = false
+analytics.enabled = false
+feedback.enabled = false
+model_context_window = 128000
+model_auto_compact_token_limit = 96000
+model_auto_compact_token_limit_scope = "total"
+compact_prompt = "请用简短中文总结私人助理对话，保留用户的目标、偏好、关键事实、决定、约束、已确认的操作结果和待办。任务尚未完成时，另写明进度：已完成的步骤、已写好的文件及完整路径、使用的工具和编号、遇到的报错、紧接着要做的下一步。区分用户原话与引用资料，保留重要名称、编号和时间。忽略过期提醒和动态片段，不延续授权，不执行操作。"
+
+# In 0.180.0 remote v2 sends a compaction_trigger instead of compact_prompt.
+# Use the same OpenAI login and default endpoint with client-side compaction
+# so the summary request also contributes to thread/tokenUsage/updated.
+[model_providers.sprout_openai]
+name = "OpenAI"
+requires_openai_auth = true
+supports_websockets = true
+capabilities.remote_compaction = "unsupported"
+
+[features]
+shell_tool = false
+# 0.180.0 keeps unified_exec enabled. shell_tool and the model catalog
+# disable registration of all shell handlers.
+unified_exec_tty = false
+incremental_exec_tools = false
+shell_snapshot = false
+shell_snapshot_v2 = false
+view_image = false
+image_generation = false
+image_generation_animation = false
+plugins = false
+plugin_sharing = false
+remote_plugin = false
+apps = false
+hooks = false
+memories = false
+external_agent_memory_import = false
+multi_agent_v2 = false
+goals = false
+code_mode = false
+code_mode_host = false
+code_mode_only = false
+browser_use = false
+computer_use = false
+in_app_browser = false
+in_app_local_automation = false
+config_tools = false
+request_permissions_tool = false
+send_message_to_user_async = false
+tool_suggest = false
+sleep_tool = false
+model_catalog_lookup = false
+standalone_web_search = false
+deferred_executor = false
+personality = false
+skip_host_skill_discovery = true
+skill_mcp_dependency_install = false
+unbounded_connection_retries = false
+daemon_auto_start = false
+mcp_connection_sharing = false
+tool_call_mcp_elicitation = false

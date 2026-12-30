@@ -1,0 +1,10 @@
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>http://arxiv.org/abs/2611.29983v1</id>
+    <title>Cqlib: A High-Performance Software Stack for Quantum Computing</title>
+    <link href="https://arxiv.org/abs/2611.29983v1" rel="alternate" type="text/html" />
+    <link href="https://arxiv.org/pdf/2611.29983v1" rel="related" type="application/pdf" title="pdf" />
+    <summary>This paper presents Cqlib, a high-performance software stack for</summary>
+    <published>2026-11-23T03:48:06Z</published>
+  </entry>
+</feed>

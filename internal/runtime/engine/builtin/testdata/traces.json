@@ -1,0 +1,13 @@
+[
+ {"name":"single","input":"hello","steps":["done"],"calls":0},
+ {"name":"multiple","input":"compute","steps":["lookup","lookup","done"],"calls":2},
+ {"name":"parallel","input":"compare","steps":["lookup,lookup","done"],"calls":2},
+ {"name":"approval","input":"change","steps":["file.write","done"],"wait":"approval","calls":1},
+ {"name":"child","input":"delegate","steps":["spawn","done"],"wait":"subagent","calls":1},
+ {"name":"compact","input":"summarize","steps":["lookup","done"],"calls":1},
+ {"name":"expired","input":"fenced","steps":["done"],"calls":0},
+ {"name":"crash","input":"change","steps":["file.write","done"],"calls":1},
+ {"name":"retry","input":"repeat","steps":["lookup","done"],"calls":2},
+ {"name":"private","input":"portable","steps":["done"],"calls":0},
+ {"name":"cache","input":"time","steps":["lookup","done"],"calls":1}
+]

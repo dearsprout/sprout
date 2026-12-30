@@ -1,0 +1,4 @@
+id: github
+engine: github
+verticals: [tech, code, general]
+rate: 10/1m

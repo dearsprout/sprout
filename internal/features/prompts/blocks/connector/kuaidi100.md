@@ -1,0 +1,5 @@
+query_trace 查物流轨迹。必填 kuaidiNum（5–48 位单号字符串）；可选 phone（11 位手机号，仅顺丰、顺丰快运、中通或接口提示需要时才询问）。没有单号时先在已连接的邮箱里搜索发货邮件，仍找不到再问用户。每次查询可能计费，仅前台调用，同一单号不反复查，不自动重试，不设后台轮询。
+auto_number 识别快递公司。必填 kuaidiNum（5–48 位单号字符串）。可能计费，同一单号不反复查，不自动重试。
+estimate_time 预估寄送时效。必填 kuaidicom（支持 shunfeng、jd、debangkuaidi、yuantong、zhongtong、shentong、yunda、ems、shunfengkuaiyun、jtexpress、kuayue、emsguoji、youzhengguonei、youzhengguoji、zhaijisong、zhimakaimen、lianbangkuaidi、tiandihuayu、annengwuliu、jinguangsudikuaijian、jiayunmeiwuliu）、from（寄件地区，不超过 100 字）、to（收件地区，不超过 100 字）、expType（产品类型，不超过 30 字）；可选 orderTime（YYYY-MM-DD HH:mm:ss）。可能计费，不自动重试。
+estimate_time_with_logistic 预估在途时效。必填 kuaidicom、from、to、expType（要求同 estimate_time）和 logistic（1–20 条轨迹数组，总长不超过 4096 字节，每项含 time 为 YYYY-MM-DD HH:mm:ss、context 不超过 300 字、status 不超过 40 字）；可选 orderTime（YYYY-MM-DD HH:mm:ss）。可能计费，不自动重试。
+estimate_price 预估运费。必填 kuaidicom（仅支持 shunfeng、jd、debangkuaidi、yuantong、zhongtong、shentong、yunda、ems）、sendAddr（寄件地区，不超过 100 字）、recAddr（收件地区，不超过 100 字）、weight（公斤数，JSON 数值 0.001–10000，不加引号）。可能计费，不自动重试。

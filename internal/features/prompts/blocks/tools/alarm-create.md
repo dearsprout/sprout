@@ -1,0 +1,1 @@
+用户明确要求闹钟、闹铃、叫醒或倒计时时，在当前 iPhone 或最近活跃且已授权的 iPhone 上设置系统闹钟。传入 kind=timer 及 seconds，或 kind=once 及绝对 RFC3339 时间 fire_at，或 kind=weekly 及 hour、minute、weekdays（设备本地时间，1 为周一至 7 为周日）。返回 submitted、received、awaitingAuthorization 或 unknown 均不能确认已设好闹钟；只有 scheduled 才表示已设好，且绝不代表已经响铃。回复时，手机已确认设好的闹钟会自动显示为卡片，正文不用重复细节。

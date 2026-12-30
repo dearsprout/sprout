@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>牌桌计分</title>
+<style>
+  body { --seed: #1d7a55; --paper: #d8b98a; --wood: #8a5530; --felt: #1d7a55; --cream: #fff4dc }
+  :root[data-theme="dark"] body { --seed: #46b386; --felt: #14573d; --wood: #5d3820 }
+  .sp-page { max-width: 640px; --gap: 26px }
+  /* 牌桌：木框、绒面和四个座位。 */
+  .table { position: relative; display: grid; grid-template: 1fr auto 1fr / 1fr minmax(112px, 1.1fr) 1fr; gap: 10px; aspect-ratio: 1; padding: 22px; border-radius: 44px; border: 14px solid var(--wood); color: var(--cream); background: radial-gradient(circle at 50% 42%, rgb(255 255 255 / .16), transparent 62%), repeating-linear-gradient(45deg, rgb(0 0 0 / .05) 0 2px, transparent 2px 5px), var(--felt); box-shadow: inset 0 0 0 3px rgb(0 0 0 / .22), inset 0 8px 30px rgb(0 0 0 / .3), 0 18px 30px -20px rgb(50 25 0 / .7) }
+  .seat { display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 0; min-height: 88px; padding: 6px; border: 0; border-radius: 20px; background: rgb(0 0 0 / .2); color: inherit; cursor: pointer; touch-action: manipulation }
+  .sp-page .seat:focus-visible { outline-color: var(--cream) }
+  .seat:nth-child(1) { grid-area: 1 / 2 } .seat:nth-child(2) { grid-area: 2 / 3 } .seat:nth-child(3) { grid-area: 3 / 2 } .seat:nth-child(4) { grid-area: 2 / 1 }
+  .seat span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 21px; font-weight: 550 }
+  .seat b { font: 750 28px/34px var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.03em }
+  .seat.is-lead { background: var(--cream); color: #1d3b2c }
+  .seat.is-open { background: none; box-shadow: inset 0 0 0 1.75px color-mix(in srgb, var(--cream) 48%, transparent) }
+  /* 桌心的牌面写着第几局。 */
+  .tile { grid-area: 2 / 2; display: grid; place-content: center; justify-items: center; justify-self: center; width: 84px; min-height: 112px; border-radius: 14px; color: #1d3b2c; background: linear-gradient(#fffdf6, #f3e6c8); box-shadow: 0 7px 0 #2f8f68, 0 14px 16px -4px rgb(0 0 0 / .5) }
+  .tile b { font: 800 42px/46px var(--display); color: #b3261e; font-variant-numeric: tabular-nums } .tile span { font-size: 13px; line-height: 18px; font-weight: 600 }
+  .group { --gap: 10px }
+  .ledger { --card: color-mix(in oklab, var(--cream) 62%, var(--background)); overflow: hidden; border-radius: 8px; background: var(--card); box-shadow: var(--lift) }
+  :root[data-theme="dark"] .ledger { --card: #2c2418 }
+  .ledger table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font-variant-numeric: tabular-nums }
+  .ledger :is(th, td) { height: 46px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .ledger :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--hairline) } .ledger tr + tr, .ledger tbody tr { border-top: 1px solid var(--hairline) }
+  .ledger thead th { font-size: 14px; font-weight: 650 } .ledger tr > :first-child { width: 58px; color: var(--muted-foreground); font-weight: 450; font-size: 14px } .ledger tr > :last-child { width: 44px }
+  .ledger .is-win { color: var(--danger); font-weight: 650 } .ledger .sp-button { width: 44px; min-width: 0 }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+  .fields .sp-input { font-variant-numeric: tabular-nums }
+  .balance { display: flex; justify-content: space-between; padding: 12px 16px; border-radius: 14px; background: var(--muted) }
+  .balance.is-even { background: color-mix(in oklab, var(--mark) 20%, var(--card)) }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <h1 class="sp-title-2" id="summary" aria-live="polite">正在读取…</h1>
+  <section class="table" id="table" aria-label="牌桌"></section>
+  <button class="sp-button is-primary is-wide" id="add" type="button" data-write><span class="sp-icon" data-icon="plus" aria-hidden="true"></span>记一局</button>
+  <section class="sp-stack group">
+    <div class="sp-head"><h2 class="sp-title-3">记分纸</h2><button class="sp-button is-ghost" id="restart" type="button" data-write hidden>开新的一场</button></div>
+    <div class="ledger"><table><thead id="heads"></thead><tbody id="rounds"></tbody></table></div>
+  </section>
+</main>
+<dialog class="sp-page sp-sheet" id="editor" aria-labelledby="heading"><form class="sp-stack" id="entry" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="heading">记一局</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <div class="fields" id="scores"></div>
+  <p class="balance sp-callout" id="balance" role="status"></p>
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+</form></dialog>
+<dialog class="sp-page sp-sheet" id="seats" aria-labelledby="seats-title"><form class="sp-stack" id="seats-form" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="seats-title">谁坐哪儿</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <div class="fields" id="names"></div>
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+</form></dialog>
+<dialog class="sp-page sp-sheet" id="fresh" aria-labelledby="fresh-title"><div class="sp-stack">
+  <h2 class="sp-title-3" id="fresh-title">开新的一场？</h2><p id="fresh-text"></p>
+  <button class="sp-button is-danger is-wide" id="confirm-fresh" type="button" data-write>清空并开新的一场</button><button class="sp-button is-secondary is-wide" type="button" data-close>取消</button>
+</div></dialog>
+<script>
+  const VIEW = "table";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const winds = ["东", "南", "西", "北"], signed = value => value > 0 ? "+" + value : String(value);
+  let names = winds, rounds = [];
+  const label = index => names[index] || winds[index] + "家";
+  function field(id, text, type) {
+    const input = el("input", "sp-input");
+    input.id = id;
+    if (type === "number") { input.type = "number"; input.step = 1; input.placeholder = "0"; } else input.maxLength = 6;
+    return el("label", "sp-field", text, input);
+  }
+  function render(data) {
+    ({names, rounds} = data);
+    const totals = winds.map((_, index) => rounds.reduce((total, round) => total + round.scores[index], 0)), best = Math.max(...totals);
+    const leaders = totals.flatMap((total, index) => total === best && best > 0 ? [label(index)] : []);
+    $("summary").textContent = leaders.length ? leaders.join("、") + "领先" : rounds.length ? "四家打平" : "四家入座，开打";
+    $("table").replaceChildren(...winds.map((wind, index) => {
+      const lead = best > 0 && totals[index] === best, open = !names[index] && !rounds.length;
+      const node = el("button", "seat" + (lead ? " is-lead" : open ? " is-open" : ""), el("span", "", label(index)), open ? el("span", "", "点此入座") : el("b", "", signed(totals[index])));
+      node.type = "button";
+      node.dataset.write = "";
+      node.setAttribute("aria-label", label(index) + "，" + totals[index] + " 分，修改名字");
+      node.onclick = () => sit(index);
+      return node;
+    }), el("div", "tile", el("b", "", String(rounds.length + 1)), el("span", "", "第几局")));
+    $("restart").hidden = !rounds.length;
+    $("heads").replaceChildren(el("tr", "", el("th", "", "局"), ...winds.map((_, index) => el("th", "", label(index))), el("th")));
+    // 记分纸至少铺六行，未打的局留空。
+    const spare = Array.from({length: Math.max(0, 6 - rounds.length)}, (_, index) => el("tr", "", el("th", "", String(rounds.length + index + 1)), ...Array.from({length: 5}, () => el("td"))));
+    $("rounds").replaceChildren(...rounds.map((round, index) => {
+      const remove = button("删除第 " + (index + 1) + " 局", "is-ghost is-icon", () => {
+        if (remove.dataset.armed) return send("delete_round", {id: round.id});
+        remove.dataset.armed = "true";
+        remove.className = "sp-button is-danger is-icon";
+        remove.setAttribute("aria-label", "确认删除第 " + (index + 1) + " 局");
+      }, "trash-2");
+      return el("tr", "", el("th", "", String(index + 1)), ...round.scores.map(score => el("td", score > 0 ? "is-win" : "", signed(score))), el("td", "", remove));
+    }).reverse(), ...spare);
+  }
+  const scores = () => winds.map((_, index) => $("score-" + index).value === "" ? 0 : Number($("score-" + index).value));
+  function balance() {
+    const left = -scores().reduce((total, score) => total + score, 0);
+    $("balance").className = "balance sp-callout" + (left ? "" : " is-even");
+    $("balance").replaceChildren(el("span", "", left ? "还差" : "四家合计"), el("b", "sp-number", left ? signed(left) : "0"));
+  }
+  function sit(index) {
+    $("names").replaceChildren(...winds.map((wind, seat) => field("name-" + seat, wind)));
+    winds.forEach((_, seat) => { $("name-" + seat).value = names[seat]; });
+    $("seats").showModal();
+    $("name-" + index).focus();
+  }
+  $("add").onclick = () => {
+    // 上次没保存的分数继续保留。
+    const draft = $("scores").childElementCount ? winds.map((_, index) => $("score-" + index).value) : [];
+    $("scores").replaceChildren(...winds.map((_, index) => field("score-" + index, label(index), "number")));
+    winds.forEach((_, index) => { $("score-" + index).value = draft[index] ?? ""; });
+    balance();
+    $("editor").showModal();
+    $("score-0").focus();
+  };
+  $("scores").oninput = balance;
+  $("entry").onsubmit = event => { event.preventDefault(); send("add_round", {scores: scores()}, () => { $("scores").replaceChildren(); $("editor").close(); }); };
+  $("seats-form").onsubmit = event => { event.preventDefault(); send("set_names", {names: winds.map((_, index) => $("name-" + index).value)}, () => $("seats").close()); };
+  $("restart").onclick = () => { $("fresh-text").textContent = "这一场的 " + rounds.length + " 局记录会删除，名字保留。"; $("fresh").showModal(); };
+  $("confirm-fresh").onclick = () => send("new_game", {lastRoundId: rounds.at(-1)?.id}, () => $("fresh").close());
+  refresh();
+</script>
+</body>
+</html>

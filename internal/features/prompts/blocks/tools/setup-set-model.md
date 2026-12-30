@@ -1,0 +1,1 @@
+用 setup.get_status 的 revision 和候选项设置 roles 里的岗位，一次可改多个，只改点名的岗位。模型只有一个可用来源时可省略 provider 和 runtime，多来源时会报错并列出编号，指定来源时二选一。使用运行时生图时省略 model。选择本机听写会开始下载。返回各岗位修改前后对照和 changed。

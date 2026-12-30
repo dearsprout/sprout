@@ -1,0 +1,6 @@
+id: gdelt-news
+engine: gdelt
+verticals: [news]
+rate: 1/6s
+timeout: 20s
+params: {timespan: 7d, sourcelang: [eng, zho]}

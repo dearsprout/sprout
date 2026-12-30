@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+out="$root/build/document-reader"
+if [ "$#" -gt 0 ]; then
+    if [ "$1" = x86_64-unknown-linux-musl ]; then
+        export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER:-rust-lld}"
+    fi
+    out="$out/$1"
+    set -- --target "$1"
+fi
+cargo build --locked --release --jobs 2 --manifest-path native/document-reader/Cargo.toml --target-dir build/document-reader "$@"
+printf '%s\n' "$out/release/sprout-doc-read"

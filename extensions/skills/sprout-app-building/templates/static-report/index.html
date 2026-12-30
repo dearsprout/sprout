@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>夜间用电报告</title>
+<style>
+  body { --seed: #2a2f6e; --paper: #8f94c9 }
+  :root[data-theme="dark"] body { --mark: #ffd45e }
+  .sp-page { max-width: 700px; --gap: 36px }
+  .night { --gap: 14px; padding-bottom: 22px; --glow: #ffd45e }
+  :root[data-theme="dark"] .night { --poster: #1d2154; --poster-ink: #f1f0ff }
+  .night h1 { font-size: 42px; line-height: 52px; padding-inline-end: 84px }
+  .night > .sp-art { position: absolute; right: 16px; top: calc(var(--sprout-safe-top, 0px) + 14px); --size: 92px }
+  .night .sp-prose { font-size: 16px; line-height: 27px }
+  .night .sp-columns { --height: 190px; margin-top: 6px }
+  .night .sp-columns i { width: min(38px, 78%); border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--poster-ink) 32%, var(--poster)) }
+  .night .is-key i { background: var(--glow) } .night .is-key { color: var(--glow) }
+  .prose { --gap: 12px }
+  .findings { list-style: none; padding: 0; --gap: 14px }
+  .findings li { display: grid; grid-template-columns: 1fr 84px; gap: 4px 14px; align-items: center; padding: 20px; border-radius: 26px; background: color-mix(in oklab, var(--c) 26%, var(--card)) }
+  .findings .sp-figure { font-size: 54px; line-height: 58px }
+  .findings .sp-art { --size: 84px } .findings div { grid-column: 1 / -1 }
+  .sources { padding-inline-start: 1.4em }
+  .sources li + li { margin-top: 8px }
+  #reading { min-height: 24px }
+  @media (max-width: 359px) { .night h1 { font-size: 34px; line-height: 44px } }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-serif">
+  <header class="sp-poster sp-stack night">
+    <img class="sp-art" alt="" src="sprout-icon:crescent_moon">
+    <h1 class="sp-title-1">三成的电用在睡着后</h1>
+    <p class="sp-prose">一周的分时电表显示，热水器和待机设备撑起了夜间的底数。先调整这两处，比更换灯具更有效。</p>
+    <figure><figcaption><h2 class="sp-headline">一天里各时段的平均用电</h2><p class="sp-callout" id="reading" aria-live="polite"></p></figcaption>
+      <ol class="sp-columns" id="columns" aria-label="各时段平均用电，单位千瓦时"></ol></figure>
+    <p class="sp-footnote">示例数据，2026 年 6 月 8 日至 14 日</p>
+  </header>
+  <section class="sp-stack prose"><h2 class="sp-title-2">三个发现</h2>
+    <ol class="findings sp-stack">
+      <li style="--c:var(--series-1)"><span class="sp-figure">31%</span><img class="sp-art" alt="" src="sprout-icon:zzz"><div><h3 class="sp-headline">夜间占比偏高</h3><p class="sp-callout sp-quiet">0 点到 6 点平均用掉 3.1 千瓦时，全天是 10 千瓦时。</p></div></li>
+      <li style="--c:var(--series-2)"><span class="sp-figure">1.9<span class="sp-unit">度</span></span><img class="sp-art" alt="" src="sprout-icon:shower"><div><h3 class="sp-headline">热水器整夜保温</h3><p class="sp-callout sp-quiet">这是夜间最大的一项，改成早上五点加热即可避开。</p></div></li>
+      <li style="--c:var(--series-4)"><span class="sp-figure">46<span class="sp-unit">瓦</span></span><img class="sp-art" alt="" src="sprout-icon:electric_plug"><div><h3 class="sp-headline">待机从未归零</h3><p class="sp-callout sp-quiet">机顶盒、路由器和打印机一直在线，其中打印机可以断电。</p></div></li>
+    </ol></section>
+  <section class="sp-stack prose"><h2 class="sp-title-2">怎么算出来的</h2>
+    <div class="sp-prose"><p>电表每 15 分钟记录一次读数。这里按四小时一段求和，再取七天平均。热水器的用量来自智能插座，待机功率取凌晨三点的最低值。</p><p>周六有客人留宿，用电比平时高 22%，保留在平均值里。</p></div></section>
+  <footer class="sp-stack prose"><h2 class="sp-title-3">资料来源</h2>
+    <ol class="sources sp-callout sp-quiet"><li>家庭电表分时读数（示例）</li><li>热水器智能插座日志（示例）</li></ol></footer>
+</main>
+<script>
+  const data = [['0 点', 2.4], ['4 点', 1.3], ['8 点', 1.2], ['12 点', 1.4], ['16 点', 1.7], ['20 点', 2]];
+  const night = 0, highest = Math.max(...data.map(row => row[1]));
+  const reading = document.getElementById('reading');
+  const describe = index => { reading.textContent = data[index][0] + '起的四小时，' + data[index][1] + ' 千瓦时'; };
+  document.getElementById('columns').append(...data.map(([label, value], index) => {
+    const item = document.createElement('li');
+    item.style.setProperty('--value', value / highest);
+    item.className = index === night ? 'is-key' : '';
+    const bar = document.createElement('i');
+    item.append(value.toFixed(1), bar, label);
+    item.addEventListener('pointerenter', () => describe(index));
+    item.addEventListener('pointerdown', () => describe(index));
+    return item;
+  }));
+  describe(night);
+</script>
+</body>
+</html>

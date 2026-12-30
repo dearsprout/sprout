@@ -1,0 +1,1 @@
+Return only a JSON object with one field "decision" whose value is one of {{labels}}.

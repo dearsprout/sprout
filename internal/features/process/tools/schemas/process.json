@@ -1,0 +1,154 @@
+[
+  {
+    "name": "process.read_log",
+    "mode": "serial",
+    "seconds": 30,
+    "prompt": "tools/process-read-log",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "The session id process.exec returned for this tracked command."
+        },
+        "offset": {
+          "type": "integer",
+          "description": "Zero-based line offset into the session's accumulated output. Defaults to 0."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of lines to return. Default 200, clamped to 1-1000."
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  },
+  {
+    "name": "process.kill",
+    "mode": "change",
+    "seconds": 30,
+    "prompt": "tools/process-kill",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "The session id process.exec returned for this tracked command."
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  },
+  {
+    "name": "process.list",
+    "mode": "serial",
+    "seconds": 30,
+    "prompt": "tools/process-list",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": []
+    }
+  },
+  {
+    "name": "process.poll",
+    "mode": "change",
+    "seconds": 125,
+    "prompt": "tools/process-poll",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "The session id process.exec returned for this tracked command."
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "How long to wait in milliseconds for new output or exit before returning. Default 1000, clamped to 0-120000; 0 returns immediately."
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  },
+  {
+    "name": "process.clear",
+    "mode": "change",
+    "seconds": 30,
+    "prompt": "tools/process-clear",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "The session id process.exec returned for this tracked command."
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  },
+  {
+    "name": "process.write",
+    "mode": "change",
+    "seconds": 30,
+    "prompt": "tools/process-write",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "The session id process.exec returned for this tracked command."
+        },
+        "data": {
+          "type": "string",
+          "description": "Raw text to write to the session's stdin, sent exactly as given. Include a trailing newline to submit a line."
+        },
+        "eof": {
+          "type": "boolean",
+          "description": "Close the session's stdin after this write. Defaults to false."
+        }
+      },
+      "required": [
+        "session_id",
+        "data"
+      ]
+    }
+  },
+  {
+    "name": "process.send_keys",
+    "mode": "change",
+    "seconds": 30,
+    "prompt": "tools/process-send-keys",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "The session id process.exec returned for this tracked command."
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ordered key tokens to send, for example [\"c-c\"] or [\"escape\", \"enter\"]. The tool description lists every supported token."
+        },
+        "eof": {
+          "type": "boolean",
+          "description": "Close the session's input after sending the keys. Defaults to false."
+        }
+      },
+      "required": [
+        "session_id",
+        "keys"
+      ]
+    }
+  }
+]

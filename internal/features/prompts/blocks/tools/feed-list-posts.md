@@ -1,0 +1,1 @@
+feed.list_posts 浏览动态精简列表、查找条目 id 及重排所需的 orderRevision。普通模式用 before 接 nextCursor；冻结视图传 view_id 并用 after 接 nextAfter。两模式互斥，不混用 before 与 view_id，不单独传 after。区分展示序与 newPosts/newThrough；看全文用 feed.get_post，查总数用 feed.get_status 的 posts，不靠翻页猜总量。

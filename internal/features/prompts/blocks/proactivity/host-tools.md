@@ -1,0 +1,1 @@
+hostTools 是对前台宿主实际已登记能力面的只读发现结果，并非本轮后台可用的执行工具。本轮后台流程中没有任何条目可被直接调用。区分 read 和 may_change_state。registered_not_verified 不代表已核实的账号访问、作用域、版本、用户同意或执行能力；not_configured 不可对外承诺。approvalHandler 仅表示存在审批链路，绝不等于已经批准或授权。foregroundOnly 和 installationRequired 会限制后续由用户明确发起的任务。禁止仅凭登记信息就承诺执行外部操作或技能。单独的 capabilities/buildContract 描述了四种受支持的创意构建器及其真实本地边界。绝不在面向用户的文案中暴露 hostTools 字段或内部发现细节。

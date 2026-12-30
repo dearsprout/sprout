@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""从实际依赖收集第三方许可，写入 THIRD_PARTY_NOTICES.md。
+
+需要先完成 go mod download 和 webui 的 npm ci。缺少许可文件时直接报错。
+"""
+import json, os, re, subprocess, sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+rows, missing = {}, []
+NAMES = re.compile(r"^(licen[cs]e|copying|notice)([-._].*)?$", re.I)
+
+def texts(folder):
+    folder = Path(folder)
+    return [p.read_text(errors="replace").strip() for p in sorted(folder.iterdir())
+            if p.is_file() and NAMES.match(p.name)] if folder.is_dir() else []
+
+def add(kind, name, version, folder, spdx=""):
+    found = texts(folder)
+    if not found and not spdx:
+        missing.append(f"{kind} {name} {version}")
+    rows[(kind, name, version)] = (spdx, "\n\n".join(found))
+
+run = lambda *a, **k: subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
+
+for target in ("darwin/arm64", "linux/amd64", "linux/arm64"):
+    system, arch = target.split("/")
+    env = {**os.environ, "GOOS": system, "GOARCH": arch, "CGO_ENABLED": "0"}
+    out = run("go", "list", "-deps", "-f",
+              "{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}",
+              "./cmd/...", cwd=root, env=env)
+    for line in set(filter(None, out.splitlines())):
+        add("Go", *line.split("\t"))
+
+go = Path(run("go", "env", "GOROOT").strip())
+add("Go", "Go 标准库", run("go", "env", "GOVERSION").strip(), go if texts(go) else go.parent)
+
+lock = json.loads((root / "webui/package-lock.json").read_text())["packages"]
+for path, item in lock.items():
+    if path and not item.get("dev") and not item.get("optional") and (root / "webui" / path).is_dir():
+        add("npm", path.split("node_modules/")[-1], item["version"], root / "webui" / path, str(item.get("license", "")))
+
+reader = root / "native/document-reader"
+meta = json.loads(run("cargo", "metadata", "--format-version", "1", "--locked", cwd=reader))
+nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
+todo, seen = [meta["resolve"]["root"]], set()
+while todo:
+    node = todo.pop()
+    if node in seen:
+        continue
+    seen.add(node)
+    todo += [d["pkg"] for d in nodes[node]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
+for pack in meta["packages"]:
+    if pack["id"] in seen and pack["source"]:
+        add("Rust", pack["name"], pack["version"], Path(pack["manifest_path"]).parent, pack.get("license") or "")
+
+if missing:
+    sys.exit("缺少许可信息：\n" + "\n".join(missing))
+
+out = ["# 第三方许可", "", "Sprout 随程序分发以下第三方组件。本文件由 `scripts/build-notices` 生成，更新依赖后重新运行。", "",
+       "应用沙箱使用的 QuickJS 见 [quickjs-NOTICE.md](internal/features/apps/dynamic/quickjs-NOTICE.md)。", "",
+       "| 来源 | 组件 | 版本 | 许可 |", "| --- | --- | --- | --- |"]
+def guess(text):
+    for mark, name in (("Apache License", "Apache-2.0"), ("Mozilla Public License", "MPL-2.0"), ("Permission is hereby granted, free of charge", "MIT"),
+                       ("Permission to use, copy, modify, and", "ISC"), ("Neither the name", "BSD-3-Clause"), ("Redistribution and use", "BSD-2-Clause")):
+        if mark in text:
+            return name
+    return "见正文"
+bodies = {}
+for key, (spdx, text) in sorted(rows.items(), key=lambda r: (r[0][0], r[0][1].lower(), r[0][2])):
+    out.append(f"| {key[0]} | {key[1]} | {key[2]} | {spdx or guess(text)} |")
+    if text:
+        bodies.setdefault(text, []).append(f"{key[1]} {key[2]}")
+out += ["", "## 许可正文"]
+for text, names in bodies.items():
+    out += ["", "### " + "、".join(names), "", "~~~text", text.replace("\r\n", "\n"), "~~~"]
+(root / "THIRD_PARTY_NOTICES.md").write_text("\n".join(out) + "\n")
+print(len(rows), "个组件，", len(bodies), "份许可正文")

@@ -1,0 +1,1 @@
+disk space, storage, free space, what takes up room, folder size, cleaning up

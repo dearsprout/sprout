@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f8f8f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)">
+<title>登录 Sprout</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f8f8f8; --ink: #101010; --quiet: #676c6c; --field: #fff; --line: #e3e4e6; --logo: #006efd; --action: #101010; --on-action: #fff; --error: #c4002f;
+  font: 17px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  background: var(--page); color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+@media (min-width: 768px) { :root { --page: #fcfcfc; } }
+@media (prefers-color-scheme: dark) {
+  :root { --page: #171717; --ink: #f4f4f4; --quiet: #adadad; --field: #262626; --line: #3a3a3c; --logo: #4c9aff; --action: #f4f4f4; --on-action: #101010; --error: #ff8a96; }
+}
+* { box-sizing: border-box; }
+body { min-height: 100vh; min-height: 100dvh; margin: 0; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 28px max(24px, env(safe-area-inset-bottom)); }
+main { width: min(340px, 100%); display: grid; justify-items: center; text-align: center; }
+svg { width: 76px; height: 76px; color: var(--logo); view-transition-name: sprout-logo; }
+h1 { margin: 22px 0 0; font-size: 25px; line-height: 30px; font-weight: 700; }
+main > p { margin: 8px 0 0; color: var(--quiet); font-size: 15px; }
+form { width: 100%; margin-top: 30px; display: grid; gap: 12px; }
+label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+input, button { width: 100%; height: 52px; border-radius: 26px; font: inherit; }
+input { border: 1px solid var(--line); background: var(--field); color: inherit; padding: 0 20px; outline: none; appearance: none; transition: border-color 160ms, box-shadow 160ms; }
+input::placeholder { color: var(--quiet); opacity: 1; }
+input:focus { border-color: var(--logo); box-shadow: 0 0 0 3px color-mix(in srgb, var(--logo) 18%, transparent); }
+input[aria-invalid] { border-color: var(--error); }
+input[aria-invalid]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 18%, transparent); }
+form p { margin: -2px 20px 0; color: var(--error); font-size: 13px; text-align: start; }
+button { border: 0; background: var(--action); color: var(--on-action); font-weight: 600; cursor: pointer; transition: opacity 120ms, scale 120ms; -webkit-tap-highlight-color: transparent; }
+button:active { opacity: .75; scale: .98; }
+button:focus-visible { outline: 2px solid var(--logo); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  main { animation: arrive 260ms ease-out both; }
+  @keyframes arrive { from { opacity: 0; } }
+  ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="6 6 116 116" aria-hidden="true"><path fill="currentColor" d="M93.76 9.03C93.42 9.07 92.11 9.21 90.84 9.33C45.41 13.86 7.99 41.23 21.4 60.13C26.04 66.68 34.37 69.77 62.94 75.54C79.05 78.8 83.33 80.12 83.77 81.97C84.77 86.19 52.36 94.37 30.66 95.37C10.87 96.28 7.05 120 26.7 119.95C38.86 119.93 71.59 111.86 87.18 105.06C114.16 93.28 120.95 72.85 101.18 62.93C94.23 59.44 87.39 57.52 64.87 52.7C46.74 48.82 43.91 47.51 46.75 44.28C52.79 37.42 78.86 29.77 96.27 29.76C104.77 29.75 109.73 25.53 109.25 18.7C108.76 11.75 102.75 8 93.76 9.03"/></svg>
+<h1>登录 Sprout</h1>
+<p>输入访问令牌，继续和助理聊天</p>
+<form method="post" action="/_sprout/access">
+<label for="token">访问令牌</label>
+<input id="token" name="token" type="password" placeholder="访问令牌" autocomplete="current-password" autocapitalize="none" spellcheck="false" enterkeyhint="go" maxlength="256" required autofocus{{if .}} aria-invalid="true" aria-describedby="error"{{end}}>
+{{if .}}<p id="error" role="alert">访问令牌不正确，请重新输入</p>{{end}}
+<button type="submit">登录</button>
+</form>
+</main>
+</body>
+</html>

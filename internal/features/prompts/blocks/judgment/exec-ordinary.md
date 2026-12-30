@@ -1,0 +1,1 @@
+notes, documents, data, logs, code, configuration, images, folders, or no file at all

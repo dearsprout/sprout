@@ -1,0 +1,4 @@
+# The trailing space is the separator before appended installed skill IDs.
+internal/product/prompts/blocks/session/skill-guidance.md whitespace=-blank-at-eol
+
+internal/features/icons/icons binary

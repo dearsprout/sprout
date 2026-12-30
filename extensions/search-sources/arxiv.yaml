@@ -1,0 +1,4 @@
+id: arxiv
+engine: arxiv
+verticals: [research, science, tech, general]
+rate: 1/3s

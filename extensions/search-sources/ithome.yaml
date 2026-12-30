@@ -1,0 +1,4 @@
+id: ithome
+engine: rss
+verticals: [news, tech]
+params: {url: https://www.ithome.com/rss/}

@@ -1,0 +1,475 @@
+{
+  "version": "2026-12-07.1",
+  "rules": [
+    {
+      "id": "visit-http-baijiahao.baidu.com",
+      "origin": "http://baijiahao.baidu.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-http-bmj.gd.gov.cn",
+      "origin": "http://bmj.gd.gov.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-http-dtjc.gdinfo.net",
+      "origin": "http://dtjc.gdinfo.net",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-http-export.arxiv.org",
+      "origin": "http://export.arxiv.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-http-news.10jqka.com.cn",
+      "origin": "http://news.10jqka.com.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-http-www.baidu.com",
+      "origin": "http://www.baidu.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-http-www.thepaper.cn",
+      "origin": "http://www.thepaper.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-36kr.com",
+      "origin": "https://36kr.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-aclanthology.org",
+      "origin": "https://aclanthology.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-aiunderstanding.org",
+      "origin": "https://aiunderstanding.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-alignment.anthropic.com",
+      "origin": "https://alignment.anthropic.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-arxiv.org",
+      "origin": "https://arxiv.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-baijiahao.baidu.com",
+      "origin": "https://baijiahao.baidu.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-benchlm.ai",
+      "origin": "https://benchlm.ai",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-bigolab.com",
+      "origin": "https://bigolab.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-biotech-intelligence.com",
+      "origin": "https://biotech-intelligence.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-blog.archive.org",
+      "origin": "https://blog.archive.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-blog.google",
+      "origin": "https://blog.google",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-brill.com",
+      "origin": "https://brill.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-cn.bing.com",
+      "origin": "https://cn.bing.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-collation.folger.edu",
+      "origin": "https://collation.folger.edu",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-crisprmedicinenews.com",
+      "origin": "https://crisprmedicinenews.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-deepmind.google",
+      "origin": "https://deepmind.google",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-dpassh.org",
+      "origin": "https://dpassh.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-dpc.org.uk",
+      "origin": "https://dpc.org.uk",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-duckduckgo.com",
+      "origin": "https://duckduckgo.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-earlymodernonlinebib.wordpress.com",
+      "origin": "https://earlymodernonlinebib.wordpress.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-en.wikipedia.org",
+      "origin": "https://en.wikipedia.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-endpoints.news",
+      "origin": "https://endpoints.news",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-export.arxiv.org",
+      "origin": "https://export.arxiv.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-finance.sina.com.cn",
+      "origin": "https://finance.sina.com.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-github.blog",
+      "origin": "https://github.blog",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-github.com",
+      "origin": "https://github.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-html.duckduckgo.com",
+      "origin": "https://html.duckduckgo.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-huggingface.co",
+      "origin": "https://huggingface.co",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-hwcomputing.csdn.net",
+      "origin": "https://hwcomputing.csdn.net",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-innovativegenomics.org",
+      "origin": "https://innovativegenomics.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-li-ma.nl",
+      "origin": "https://li-ma.nl",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-llm-stats.com",
+      "origin": "https://llm-stats.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-microsoft.github.io",
+      "origin": "https://microsoft.github.io",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-news.baidu.com",
+      "origin": "https://news.baidu.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-news.qq.com",
+      "origin": "https://news.qq.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-next.ithome.com",
+      "origin": "https://next.ithome.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-onlinestool.com",
+      "origin": "https://onlinestool.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-opensource.org",
+      "origin": "https://opensource.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-opensourcegen.com",
+      "origin": "https://opensourcegen.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-phys.org",
+      "origin": "https://phys.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-printscholars.org",
+      "origin": "https://printscholars.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-qwenlm.github.io",
+      "origin": "https://qwenlm.github.io",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-rhizome.org",
+      "origin": "https://rhizome.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-singularityhub.com",
+      "origin": "https://singularityhub.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-techcrunch.com",
+      "origin": "https://techcrunch.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-thehype.news",
+      "origin": "https://thehype.news",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.36kr.com",
+      "origin": "https://www.36kr.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.aisi.gov.uk",
+      "origin": "https://www.aisi.gov.uk",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.aisiliconpulse.com",
+      "origin": "https://www.aisiliconpulse.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.alignmentforum.org",
+      "origin": "https://www.alignmentforum.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.anthropic.com",
+      "origin": "https://www.anthropic.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.baidu.com",
+      "origin": "https://www.baidu.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.benchleader.com",
+      "origin": "https://www.benchleader.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.cac.gov.cn",
+      "origin": "https://www.cac.gov.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.caict.ac.cn",
+      "origin": "https://www.caict.ac.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.cls.cn",
+      "origin": "https://www.cls.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.deepseek.com",
+      "origin": "https://www.deepseek.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.dpconline.org",
+      "origin": "https://www.dpconline.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.earlymoderntexts.org",
+      "origin": "https://www.earlymoderntexts.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.h-net.org",
+      "origin": "https://www.h-net.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.huxiu.com",
+      "origin": "https://www.huxiu.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.ibm.com",
+      "origin": "https://www.ibm.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.ifanr.com",
+      "origin": "https://www.ifanr.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.ithome.com",
+      "origin": "https://www.ithome.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.iyiou.com",
+      "origin": "https://www.iyiou.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.jiqizhixin.com",
+      "origin": "https://www.jiqizhixin.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.linuxfoundation.org",
+      "origin": "https://www.linuxfoundation.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.llm-releases.com",
+      "origin": "https://www.llm-releases.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.llmreference.com",
+      "origin": "https://www.llmreference.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.meegle.com",
+      "origin": "https://www.meegle.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.microsoft.com",
+      "origin": "https://www.microsoft.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.miit.gov.cn",
+      "origin": "https://www.miit.gov.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.mps.gov.cn",
+      "origin": "https://www.mps.gov.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.msn.cn",
+      "origin": "https://www.msn.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.namoc.org",
+      "origin": "https://www.namoc.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.nature.com",
+      "origin": "https://www.nature.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.ndsa.org",
+      "origin": "https://www.ndsa.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.oschina.net",
+      "origin": "https://www.oschina.net",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.rhizome.org",
+      "origin": "https://www.rhizome.org",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.rightclicksave.com",
+      "origin": "https://www.rightclicksave.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.rmzxw.com.cn",
+      "origin": "https://www.rmzxw.com.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.salk.edu",
+      "origin": "https://www.salk.edu",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.sciencedaily.com",
+      "origin": "https://www.sciencedaily.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.statnews.com",
+      "origin": "https://www.statnews.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.technologyreview.com",
+      "origin": "https://www.technologyreview.com",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.thepaper.cn",
+      "origin": "https://www.thepaper.cn",
+      "includeSubdomains": false
+    },
+    {
+      "id": "visit-https-www.ustc.ac.uk",
+      "origin": "https://www.ustc.ac.uk",
+      "includeSubdomains": false
+    }
+  ]
+}

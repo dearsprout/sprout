@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>指标趋势</title>
+<style>
+  body { --seed: #11c5b4 }
+  .sp-page { max-width: 680px; --gap: 24px }
+  .panel { --gap: 18px }
+  .hero { --gap: 2px }
+  .hero .sp-figure { font-size: 84px; line-height: 90px; letter-spacing: -.06em }
+  .hero > .sp-art { position: absolute; right: 12px; top: calc(var(--sprout-safe-top, 0px) + 72px); --size: 104px }
+  .plot { --gap: 16px }
+  .plot svg { min-height: 200px; cursor: crosshair }
+  .sp-page .plot .line { stroke-width: 3.5 }
+  .group { --gap: 10px }
+  .entry { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; text-align: start; cursor: pointer; font-variant-numeric: tabular-nums }
+  .entry .is-main { flex: 1; min-width: 0 } .entry b { font: 650 19px/26px var(--display); letter-spacing: -.03em }
+  .sp-row { padding: 0 }
+  .pair { --min: 130px }
+  .sp-stats dd { font-family: var(--display) }
+  @media (max-width: 359px) { .hero > .sp-art { display: none } }
+  @media (min-width: 720px) { .hero > .sp-art { top: 74px; right: 32px; --size: 120px } }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-mono">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <div class="sp-poster sp-stack panel">
+  <section class="sp-stack hero" aria-live="polite">
+    <div class="sp-head"><h1 class="sp-headline" id="name"></h1><button class="sp-button is-ghost" id="settings" type="button" data-write>设置</button></div>
+    <p class="sp-figure" id="value">—</p>
+    <p id="change"></p>
+    <img class="sp-art" alt="" src="sprout-icon:level_slider">
+  </section>
+  <section class="sp-stack plot" id="plot">
+    <svg class="sp-chart" id="chart" role="img" tabindex="0"></svg>
+    <div class="sp-segmented" role="group" aria-label="时间范围" id="ranges"><button type="button" data-days="30" aria-pressed="true">30 天</button><button type="button" data-days="90" aria-pressed="false">90 天</button><button type="button" data-days="36500" aria-pressed="false">全部</button></div>
+    <dl class="sp-stats"><div><dt>最低</dt><dd id="low"></dd></div><div><dt>平均</dt><dd id="mean"></dd></div><div><dt>最高</dt><dd id="high"></dd></div></dl>
+  </section>
+  </div>
+  <button class="sp-button is-primary is-wide" id="add" type="button" data-write>记录今天</button>
+  <section class="sp-stack group" id="history" hidden><h2 class="sp-title-3">记录</h2><ul class="sp-list" id="entries"></ul></section>
+</main>
+<dialog class="sp-page sp-sheet" id="editor" aria-labelledby="heading"><form class="sp-stack" id="entry" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="heading">记录</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <label class="sp-field"><span id="value-label"></span><input class="sp-input is-figure" id="number" type="number" step="any" inputmode="decimal"></label>
+  <label class="sp-field">日期<input class="sp-input" id="day" type="date"></label>
+  <label class="sp-field">备注（选填）<input class="sp-input" id="note" maxlength="60"></label>
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+  <button class="sp-button is-ghost" id="remove" type="button" data-write hidden>删除这天的记录</button>
+</form></dialog>
+<dialog class="sp-page sp-sheet" id="setup" aria-labelledby="setup-title"><form class="sp-stack" id="setup-form" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="setup-title">记录什么</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <div class="sp-grid pair"><label class="sp-field">名称<input class="sp-input" id="metric-name" maxlength="12"></label><label class="sp-field">单位<input class="sp-input" id="metric-unit" maxlength="8"></label></div>
+  <label class="sp-field">目标（选填）<input class="sp-input" id="metric-goal" type="number" step="any" inputmode="decimal"></label>
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+</form></dialog>
+<script>
+  const VIEW = "metric";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  let data = {entries: []}, days = 30, shown = [], cursor = null, editing;
+  // 小数位取记录中最多的一位数，让同一列数字对齐。
+  let digits = 0;
+  const format = (value, least = digits) => value.toLocaleString("zh-CN", {minimumFractionDigits: least, maximumFractionDigits: Math.max(least, 2)});
+  const label = day => Number(day.slice(5, 7)) + " 月 " + Number(day.slice(8)) + " 日";
+  const stamp = day => Date.parse(day + "T00:00:00Z") / 864e5;
+  function svg(tag, attributes, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function headline() {
+    const item = shown[cursor ?? shown.length - 1] ?? data.entries.at(-1), first = shown[0];
+    $("value").replaceChildren(item ? format(item.value) : "—", el("span", "sp-unit", data.unit));
+    if (!item) $("change").textContent = "记下第一个数，趋势会从这里开始。";
+    else if (cursor !== null) $("change").textContent = label(item.day) + (item.note ? "，" + item.note : "");
+    else {
+      const delta = first ? item.value - first.value : 0;
+      $("change").textContent = label(item.day) + (shown.length > 1 ? "，比 " + label(first.day) + (delta ? (delta > 0 ? "增加 " : "减少 ") + format(Number(Math.abs(delta).toFixed(digits))) : "没有变化") : "");
+    }
+  }
+  function draw() {
+    const latest = data.entries.at(-1);
+    shown = latest ? data.entries.filter(item => stamp(latest.day) - stamp(item.day) < days) : [];
+    headline();
+    if (!latest) return blank();
+    const values = shown.map(item => item.value), width = $("chart").parentElement.clientWidth || 335, height = 208, left = 40, right = 10, base = 178;
+    let low = Math.min(...values, data.goal ?? Infinity), high = Math.max(...values, data.goal ?? -Infinity);
+    // 取整齐的刻度，让上下各留一点余量。
+    const rough = (high - low || Math.abs(high) * .1 || 1) / 3, unit = 10 ** Math.floor(Math.log10(rough));
+    const step = [1, 2, 5, 10].map(factor => factor * unit).find(size => size >= rough);
+    low = Math.floor(low / step) * step;
+    high = Math.max(Math.ceil(high / step) * step, low + step);
+    const from = stamp(shown[0].day), span = Math.max(1, stamp(latest.day) - from);
+    const x = item => shown.length < 2 ? (left + width - right) / 2 : left + (stamp(item.day) - from) / span * (width - left - right);
+    const y = value => base - (value - low) / (high - low) * (base - 14);
+    const path = shown.map((item, index) => (index ? "L" : "M") + x(item).toFixed(1) + " " + y(item.value).toFixed(1)).join(" ");
+    const nodes = [];
+    for (let tick = low; tick <= high + step / 2; tick += step) nodes.push(svg("line", {class: "grid", x1: left, x2: width, y1: y(tick), y2: y(tick)}), svg("text", {x: 0, y: y(tick) + 4}, format(Number(tick.toFixed(6)), 0)));
+    if (data.goal !== null) nodes.push(svg("line", {class: "goal", x1: left, x2: width, y1: y(data.goal), y2: y(data.goal)}), svg("text", {x: width, y: y(data.goal) - 7, "text-anchor": "end"}, "目标 " + format(data.goal, 0)));
+    if (shown.length > 1) nodes.push(svg("path", {class: "area", d: path + ` L${x(latest)} ${base} L${x(shown[0])} ${base}Z`}), svg("path", {class: "line", d: path}),
+      svg("text", {x: left, y: height - 4}, label(shown[0].day)));
+    nodes.push(svg("text", {x: shown.length > 1 ? width : x(latest), y: height - 4, "text-anchor": shown.length > 1 ? "end" : "middle"}, label(latest.day)));
+    const active = shown[cursor ?? shown.length - 1];
+    if (cursor !== null) nodes.push(svg("line", {class: "grid", x1: x(active), x2: x(active), y1: 8, y2: base}));
+    nodes.push(svg("circle", {class: "point", cx: x(active), cy: y(active.value), r: 6}));
+    const chart = $("chart");
+    chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    chart.setAttribute("aria-label", data.name + "趋势，最低 " + format(Math.min(...values)) + "，最高 " + format(Math.max(...values)) + "。左右方向键逐条查看");
+    chart.replaceChildren(...nodes);
+    chart.points = shown.map(x);
+    $("low").textContent = format(Math.min(...values));
+    $("high").textContent = format(Math.max(...values));
+    $("mean").textContent = format(Number((values.reduce((total, value) => total + value, 0) / values.length).toFixed(digits)));
+  }
+  // 还没有读数：画坐标纸，起点落在今天。
+  function blank() {
+    const width = $("chart").parentElement.clientWidth || 335, nodes = [];
+    for (let y = 14; y <= 178; y += 41) nodes.push(svg("line", {class: "grid", x1: 0, x2: width, y1: y, y2: y}));
+    for (let index = 0; index <= 10; index++) nodes.push(svg("line", {class: "grid", x1: index * width / 10, x2: index * width / 10, y1: 14, y2: 178}));
+    nodes.push(svg("path", {class: "goal", d: `M10 96H${width - 10}`}), svg("circle", {class: "point", cx: 10, cy: 96, r: 7}), svg("text", {x: 0, y: 204}, "今天"));
+    $("chart").setAttribute("viewBox", `0 0 ${width} 208`);
+    $("chart").setAttribute("aria-label", data.name + "趋势，还没有记录");
+    $("chart").replaceChildren(...nodes);
+    $("chart").points = [];
+    for (const id of ["low", "mean", "high"]) $(id).textContent = "—";
+  }
+  function render(next) {
+    data = next;
+    cursor = null;
+    digits = Math.min(2, Math.max(0, ...data.entries.map(item => (String(item.value).split(".")[1] ?? "").length)));
+    $("name").textContent = data.name;
+    $("history").hidden = !data.entries.length;
+    $("entries").replaceChildren(...data.entries.toReversed().map((item, index, rows) => {
+      const node = el("button", "entry", el("span", "is-main", label(item.day), item.note && el("span", "sp-footnote sp-quiet", "　" + item.note)), el("b", "sp-semibold", format(item.value)));
+      node.type = "button";
+      node.dataset.write = "";
+      node.onclick = () => open(item);
+      return el("li", "sp-row", node);
+    }));
+    draw();
+  }
+  function open(item) {
+    editing = item;
+    $("heading").textContent = item ? label(item.day) : "记录" + data.name;
+    $("value-label").textContent = data.name + (data.unit ? "（" + data.unit + "）" : "");
+    $("number").value = item?.value ?? "";
+    $("day").value = item?.day ?? dayKey();
+    $("day").disabled = Boolean(item);
+    $("note").value = item?.note ?? "";
+    $("remove").hidden = !item;
+    $("editor").showModal();
+    if (!item) $("number").focus();
+  }
+  const amount = id => $(id).value === "" ? null : Number($(id).value);
+  const finish = () => $("editor").close();
+  $("add").onclick = () => open();
+  $("entry").onsubmit = event => { event.preventDefault(); send("record_value", {value: amount("number"), day: $("day").value, note: $("note").value}, finish); };
+  $("remove").onclick = () => { if (confirmed($("remove"))) send("delete_value", {day: editing.day}, finish); };
+  $("settings").onclick = () => {
+    $("metric-name").value = data.name;
+    $("metric-unit").value = data.unit;
+    $("metric-goal").value = data.goal ?? "";
+    $("setup").showModal();
+  };
+  $("setup-form").onsubmit = event => { event.preventDefault(); send("set_metric", {name: $("metric-name").value, unit: $("metric-unit").value, goal: amount("metric-goal")}, () => $("setup").close()); };
+  $("ranges").onclick = event => {
+    if (!event.target.dataset.days) return;
+    days = Number(event.target.dataset.days);
+    for (const node of $("ranges").children) node.setAttribute("aria-pressed", String(node === event.target));
+    cursor = null;
+    draw();
+  };
+  const pick = event => {
+    const points = $("chart").points ?? [];
+    if (!points.length) return;
+    const position = event.clientX - $("chart").getBoundingClientRect().left;
+    cursor = points.reduce((best, point, index) => Math.abs(point - position) < Math.abs(points[best] - position) ? index : best, 0);
+    draw();
+  };
+  $("chart").addEventListener("pointerdown", pick);
+  $("chart").addEventListener("pointermove", pick);
+  $("chart").addEventListener("pointerleave", () => { cursor = null; draw(); });
+  $("chart").addEventListener("keydown", event => {
+    const move = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+    if (!move || !shown.length) return;
+    event.preventDefault();
+    cursor = Math.max(0, Math.min(shown.length - 1, (cursor ?? shown.length - 1) + move));
+    draw();
+  });
+  $("chart").addEventListener("blur", () => { cursor = null; draw(); });
+  let drawnWidth = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== drawnWidth) { drawnWidth = innerWidth; draw(); } });
+  refresh();
+</script>
+</body>
+</html>

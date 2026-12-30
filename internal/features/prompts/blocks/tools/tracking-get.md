@@ -1,0 +1,1 @@
+读取已保存的助理事项及近期进展。翻看更早进展时，将 next.at 和 next.id 作为 before_at 和 before_id 传入。若 entriesTruncated 为 true 且无 next 游标，传入 entries_only 省略正文重试。

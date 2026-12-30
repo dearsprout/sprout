@@ -1,0 +1,1 @@
+用户引用了消息 %q 中的头像候选第 %d 张，名称 %q，candidate_id=%q。用户选定时可直接调用 avatar.set。

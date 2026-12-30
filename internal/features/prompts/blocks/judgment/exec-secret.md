@@ -1,0 +1,1 @@
+passwords, private keys, API keys, tokens, credentials, certificates, wallet seed or recovery phrases (助记词), .env, .ssh, browser cookies, or chat message databases

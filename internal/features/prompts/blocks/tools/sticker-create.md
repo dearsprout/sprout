@@ -1,0 +1,1 @@
+制作并保存一张表情包到共用库。动手制作前，先用 `skill.open` 打开 `sprout-sticker-design` 技能核对适用时机、画法、画面和 SVG 规则。source 和 svg 二选一：source 支持当前会话图片路径、附件 ID、artifact:<ID>、sticker:<ID>、workspace/ 下的图片或 .svg 文件；svg 直接传静态 SVG 代码。remove_background 为 true 时，对四边近似纯色的静态图抠除背景。可填 2–8 字的 title 和 1–80 字的 description，省略则自动识图补齐。本工具只保存不发送，返回条目和 embed_token，可把 embed_token 放进正文展示。

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>公开简报</title>
+<style>
+  body { --seed: #b3261e; --paper: #cbb994 }
+  .sp-page { max-width: 700px; --gap: 18px }
+  .mast { display: grid; gap: 10px; padding-bottom: 12px; border-bottom: 4px double var(--foreground) }
+  .mast h1 { font-size: 52px; line-height: 60px; font-weight: 800; text-align: center; letter-spacing: .08em; padding-inline-start: .08em }
+  .status { display: flex; align-items: center; justify-content: center; gap: 9px; padding-top: 9px; border-top: 1px solid var(--foreground) }
+  .status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--mark)) }
+  .briefs { list-style: none; padding: 0; margin: 0 }
+  .briefs > li { padding: 18px 0 8px } .briefs > li + li { border-top: 1px solid var(--foreground) }
+  .brief { --gap: 8px }
+  .brief time { color: var(--mark); font-weight: 700 }
+  .summary { white-space: pre-wrap; font-family: var(--display); font-size: 18px; line-height: 31px }
+  .briefs > li:first-child .summary { font-size: 25px; line-height: 39px; font-weight: 600 }
+  .briefs > li:first-child .summary::first-letter { float: left; margin: 4px 10px 0 0; font-size: 74px; line-height: 70px; font-weight: 800; color: var(--mark) }
+  .sources { list-style: none; padding: 0 }
+  .sources li + li { margin-top: 12px }
+  .url { display: block; color: var(--muted-foreground); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
+  .sp-disclosure > summary { clear: both; min-height: 44px; padding: 8px 0 }
+  @media (min-width: 720px) { .briefs > li:first-child .summary { font-size: 29px; line-height: 45px } }
+  .front { display: grid; gap: 16px } .front h2 { font-size: 34px; line-height: 44px }
+  .photo { display: grid; place-items: center; min-height: 210px; border: 1px solid var(--foreground); background: radial-gradient(circle, color-mix(in srgb, var(--foreground) 42%, transparent) 0 1.1px, transparent 1.5px) 0 0/6px 6px, color-mix(in oklab, var(--mark) 26%, var(--card)) } .photo .sp-art { --size: 150px }
+  .lead { font-family: var(--display); font-size: 18px; line-height: 31px }
+  .columns { --line: 17px; --hairline: color-mix(in srgb, var(--foreground) 24%, transparent); position: relative; height: 187px; border-bottom: 1px solid var(--foreground) } .columns::after { content: ""; position: absolute; inset: 0 calc(50% - 14px); background: linear-gradient(90deg, var(--background) 13px, var(--foreground) 0 14px, var(--background) 0) }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-serif">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <header class="mast"><h1 class="sp-title-1">简报</h1><p class="status sp-callout" id="status" role="status">正在读取…</p></header>
+  <section class="front" id="empty" hidden>
+    <h2 class="sp-title-1">头版留给第一份简报</h2>
+    <div class="photo" aria-hidden="true"><img class="sp-art" alt="" src="sprout-icon:newspaper"></div>
+    <p class="lead">采集成功后，最新一份排在头条，之前的按时间往下排，每份都附出处。</p>
+    <div class="columns sp-ruled" aria-hidden="true"></div>
+  </section>
+  <ol class="briefs" id="briefs" aria-label="已采集的简报"></ol>
+</main>
+<script>
+  const VIEW = "list_briefs";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const date = new Intl.DateTimeFormat("zh-CN", {month: "long", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  function brief(item) {
+    const time = el("time", "sp-footnote sp-quiet sp-number", date.format(new Date(item.observedAt)));
+    time.dateTime = item.observedAt;
+    const sources = el("ul", "sources sp-callout", ...item.citations.map(source =>
+      el("li", "", source.title && el("span", "", source.title), el("span", "url sp-footnote", source.url))));
+    const more = el("details", "sp-disclosure", el("summary", "sp-callout sp-quiet", el("span", "", item.citations.length + " 个来源")), sources);
+    const node = el("li", "", el("article", "sp-stack brief", time, el("p", "summary", item.summary), more));
+    node.dataset.briefId = item.id;
+    return node;
+  }
+  function render({briefs, lastAttempt}) {
+    const status = $("status"), failed = lastAttempt && lastAttempt.status !== "ready";
+    status.className = "status sp-callout" + (failed ? " is-warning" : lastAttempt ? " is-success" : "");
+    status.textContent = !lastAttempt ? "等待首次定时采集" : failed
+      ? date.format(new Date(lastAttempt.at)) + (lastAttempt.status === "unavailable" ? "未能采集，暂时无法使用公开检索" : "采集失败") + (briefs.length ? "，以下是之前的简报" : "")
+      : "最近更新于 " + date.format(new Date(lastAttempt.at));
+    const opened = new Set([...document.querySelectorAll("#briefs li:has(details[open])")].map(node => node.dataset.briefId));
+    $("briefs").replaceChildren(...briefs.map(brief));
+    for (const node of $("briefs").children) node.querySelector("details").open = opened.has(node.dataset.briefId);
+    $("empty").hidden = briefs.length > 0;
+  }
+  refresh();
+</script>
+</body>
+</html>

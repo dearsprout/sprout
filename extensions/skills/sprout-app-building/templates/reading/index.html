@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>阅读记录</title>
+<style>
+  body { --seed: #1f6a55; --paper: #cdb98a; --stamp: #1f6a55 }
+  :root[data-theme="dark"] body { --seed: #4fb393; --stamp: #7fd8bb }
+  .sp-page { max-width: 640px; --gap: 28px }
+  .card { --gap: 14px; position: relative; padding: 20px; border-radius: 10px; background: color-mix(in oklab, #f0dfb4 72%, var(--card)); box-shadow: var(--lift) }
+  :root[data-theme="dark"] .card { background: #2b2618 }
+  .card .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px }
+  .card .top .sp-art { --size: 84px; margin: -34px -6px 0 0 }
+  .card .sp-figure { font-size: 54px; line-height: 60px }
+  /* 目标不超过 24 次时画盖章格，再多就用进度条。 */
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1.5px solid var(--stamp) }
+  .slots > span { display: grid; place-items: center; min-height: 46px; border-bottom: 1px solid color-mix(in srgb, var(--stamp) 40%, transparent) }
+  .slots > span:not(:nth-child(4n+1)) { border-inline-start: 1px solid color-mix(in srgb, var(--stamp) 40%, transparent) }
+  .slots b { padding: 1px 6px; border: 2px solid var(--stamp); border-radius: 5px; color: var(--stamp); font: 700 13px/20px ui-monospace, "SF Mono", Menlo, monospace; rotate: var(--turn) }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px } .foot .sp-button { margin: -6px -12px -6px 0; padding-inline: 12px }
+  .group { --gap: 14px }
+  .records { list-style: none; padding: 0; display: grid; gap: 22px }
+  .records:empty { display: none }
+  .records li { display: grid; grid-template-columns: 1fr auto; align-items: start; position: relative; padding-inline-start: 32px }
+  .records li::before { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 42px; background: var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%) }
+  .records .sp-headline { font-family: var(--display); font-size: 20px; line-height: 28px }
+  blockquote { margin: 8px 0 0; font-family: var(--display); font-size: 18px; line-height: 30px; text-wrap: pretty }
+  blockquote::before { content: "“"; color: var(--mark); margin-inline-start: -.5em } blockquote::after { content: "”"; color: var(--mark) }
+  .record { --gap: 2px }
+  .pair { --min: 130px }
+  .actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 4px }
+  .page { --line: 34px; min-height: 306px; padding: 0 20px 0 46px; border-radius: 4px 10px 10px 4px; background-color: var(--card); box-shadow: var(--lift); position: relative; font-family: var(--display); font-size: 18px; line-height: 34px; color: var(--muted-foreground) }
+  .page::before { content: ""; position: absolute; inset: 0 auto 0 34px; width: 1.5px; background: color-mix(in srgb, var(--series-2) 60%, transparent) }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-serif">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <section class="sp-stack card" aria-label="阅读进度">
+    <div class="top"><div><p class="sp-headline">借书卡</p><p class="sp-figure" aria-live="polite"><span id="count">—</span><span class="sp-unit" id="target"></span></p></div><img class="sp-art" alt="" src="sprout-icon:open_book"></div>
+    <div class="slots" id="slots" aria-hidden="true"></div>
+    <span class="sp-meter" id="meter" hidden></span>
+    <div class="foot"><p class="sp-callout" id="total"></p><button class="sp-button is-ghost" id="adjust" type="button" data-write>改目标</button></div>
+  </section>
+  <button class="sp-button is-primary is-wide" id="add" type="button" data-write>记一次阅读</button>
+  <section class="sp-stack group"><h2 class="sp-title-3">读过的</h2>
+    <div class="page sp-ruled" id="empty" hidden><p>读完一篇，在这里留下篇名和想重读的一句。</p></div><ul class="records" id="records"></ul></section>
+</main>
+<dialog class="sp-page sp-sheet" id="editor" aria-labelledby="heading"><form class="sp-stack" id="entry" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="heading" tabindex="-1">记一次阅读</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <label class="sp-field">篇名<input class="sp-input" id="story" maxlength="200" placeholder="刚读了哪一篇？"></label>
+  <div class="sp-grid pair"><label class="sp-field">时长（分钟）<input class="sp-input" id="minutes" type="number" min="1" max="1440" inputmode="numeric" placeholder="10"></label>
+    <label class="sp-field">日期<input class="sp-input" id="day" type="date"></label></div>
+  <label class="sp-field">读到哪里（选填）<input class="sp-input" id="place" maxlength="200"></label>
+  <label class="sp-field">想重读的一句（选填）<textarea class="sp-textarea" id="quote" rows="2" maxlength="500"></textarea></label>
+  <div class="actions"><button class="sp-button is-primary is-wide" id="save" type="submit" data-write>保存</button><button class="sp-button is-ghost" id="remove" type="button" data-write hidden>删除这条记录</button></div>
+</form></dialog>
+<dialog class="sp-page sp-sheet" id="goal-sheet" aria-labelledby="goal-title"><form class="sp-stack" id="goal-form" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="goal-title" tabindex="-1">目标次数</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <input class="sp-input is-figure" id="goal" type="number" min="1" max="365" inputmode="numeric" aria-labelledby="goal-title">
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+</form></dialog>
+<script>
+  const VIEW = "reading_log";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const keys = ["story", "minutes", "day", "place", "quote"];
+  const today = dayKey();
+  let target = 8, editing, draft = {day: today};
+  const read = () => Object.fromEntries(keys.map(key => [key, $(key).value]));
+  const fill = values => { for (const key of keys) $(key).value = values[key] ?? ""; };
+  function open(item) {
+    // 新增草稿在编辑其他记录时另存，关闭弹层也不丢失。
+    if (!editing) draft = read();
+    editing = item;
+    fill(item ? {...item, day: item.date} : draft);
+    $("heading").textContent = item ? "编辑记录" : "记一次阅读";
+    $("remove").hidden = !item;
+    $("editor").showModal();
+    $(item ? "heading" : "story").focus();
+  }
+  function render(data) {
+    target = data.goalSessions;
+    $("count").textContent = data.completedSessions;
+    $("target").textContent = "/ " + target;
+    $("meter").style.setProperty("--value", data.completedSessions / target);
+    $("slots").hidden = target > 24;
+    $("meter").hidden = target <= 24;
+    const stamps = data.records.toReversed();
+    $("slots").replaceChildren(...Array.from({length: Math.min(target, 24)}, (_, index) => {
+      const mark = stamps[index] && el("b", "", Number(stamps[index].date.slice(5, 7)) + "." + stamps[index].date.slice(8));
+      if (mark) mark.style.setProperty("--turn", [-7, 4, -3, 6, -5][index % 5] + "deg");
+      return el("span", "", mark);
+    }));
+    $("total").textContent = data.records.length ? "累计 " + data.totalMinutes + " 分钟" + (data.completedSessions >= target ? "，目标已达成" : "，还差 " + (target - data.completedSessions) + " 次") : "读完一篇就记一次。";
+    $("empty").hidden = data.records.length > 0;
+    $("records").replaceChildren(...data.records.map((item, index) => {
+      const body = el("div", "sp-stack record is-main", el("p", "sp-headline", item.story),
+        el("p", "sp-footnote sp-quiet sp-number", [item.date, item.minutes + " 分钟", item.place].filter(Boolean).join(" · ")), item.quote && el("blockquote", "", item.quote));
+      const node = el("li", "", body, button("编辑 " + item.story, "is-ghost is-icon", () => open(item), "pencil"));
+      node.style.setProperty("--c", "var(--series-" + ((data.records.length - index) % 5 + 1) + ")");
+      return node;
+    }));
+  }
+  $("add").onclick = () => open();
+  $("entry").onsubmit = event => {
+    event.preventDefault();
+    const {day, ...values} = read(), args = {...values, date: day, minutes: Number(values.minutes)};
+    const clear = () => { fill({day: today}); draft = {day: today}; editing = undefined; $("editor").close(); };
+    if (editing) send("edit_record", {...args, id: editing.id, version: editing.version}, () => { fill(draft); editing = undefined; $("editor").close(); });
+    else send("add_record", args, clear);
+  };
+  $("editor").addEventListener("close", () => { if (editing && !pending) { editing = undefined; fill(draft); } });
+  $("remove").onclick = () => {
+    if (confirmed($("remove"))) send("delete_record", {id: editing.id, version: editing.version}, () => $("editor").close());
+  };
+  $("adjust").onclick = () => { $("goal").value = target; $("goal-sheet").showModal(); $("goal").focus(); };
+  $("goal-form").onsubmit = event => {
+    event.preventDefault();
+    send("set_goal", {goalSessions: Number($("goal").value)}, () => $("goal-sheet").close());
+  };
+  fill(draft);
+  refresh();
+</script>
+</body>
+</html>

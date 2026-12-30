@@ -1,0 +1,1 @@
+先读取 feed.get_schedule，传入当前 revision，仅提交用户要求修改的字段。policy=system 时编发默认启用，时间、时区和启停归服务端管理，不调用此工具修改，也不让用户手动开启自动编发；仅可修改 notify_edition（每日主版系统通知）。运营暂停不能通过修改 brief 或重新编发绕过。其他显式配置的策略按返回契约处理：time 为 HH:MM，zone 为 IANA 时区，enabled 控制编发。冲突时重读，不自动覆盖；成功后再确认。

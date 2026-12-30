@@ -1,0 +1,1 @@
+读取动态运行状态、最近结算原因 terminalReason、下一次排期、notifyEdition 出刊推送开关和 posts 统计（可见动态总数 total、排期时区 timeZone 下今日新增数 today、最早日期 firstDay、最新日期 lastDay）。用户问有多少条动态、多少条 feeds、今天出了几条或从哪天开始时，直接读取 posts 字段。没有新进展、重复选题、来源受阻、搜索失败和模型超时要分别说明；不把安静结束说成系统故障，不为查看状态重复触发生成。

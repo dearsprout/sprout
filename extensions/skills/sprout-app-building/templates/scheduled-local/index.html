@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>资料待同步清单</title>
+<style>
+  body { --seed: #4d6b8a; --paper: #9db4c9 }
+  .sp-page { max-width: 640px; --gap: 24px }
+  .hero { --gap: 16px }
+  .hero .sp-figure { font-size: 96px; line-height: 96px } .hero .sp-unit { font-size: 18px }
+  .hero > .sp-art { position: absolute; right: 14px; top: calc(var(--sprout-safe-top, 0px) + 18px); --size: 132px }
+  .add { display: flex; gap: 8px }
+  .add input { border-radius: 8px; padding-inline: 18px }
+  .add .sp-button { width: 48px; height: 48px; flex: none; border-radius: 8px }
+  .group { --gap: 10px }
+  /* 档案夹：左上角露出标签。 */
+  .files { list-style: none; padding: 0; display: grid; gap: 16px; padding-top: 12px }
+  .files li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 12px 16px; border-radius: 0 10px 10px 10px; background: var(--fold) }
+  .files li::before { content: ""; position: absolute; left: 0; bottom: 100%; width: 84px; height: 11px; border-radius: 7px 9px 0 0; background: inherit }
+  .files .is-main { flex: 1; min-width: 0; font-weight: 550 } .files time { flex: none; color: color-mix(in srgb, var(--foreground) 80%, transparent) }
+  #pending { --fold: color-mix(in oklab, var(--series-4) 48%, var(--card)) } #records { --fold: color-mix(in oklab, var(--seed) 26%, var(--card)) }
+  @media (min-width: 720px) { .hero > .sp-art { top: 26px; right: 30px } }
+  .files .spare { min-height: 112px; align-items: flex-end; background: linear-gradient(var(--card) 0 0) 12px 10px/calc(100% - 24px) 46px no-repeat, var(--fold) } .files .spare::before { background: var(--fold) }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-mono">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <section class="sp-poster sp-stack hero">
+    <p class="sp-figure" aria-live="polite"><span id="count">—</span><span class="sp-unit">条待同步</span></p>
+    <img class="sp-art" alt="" src="sprout-icon:inbox_tray">
+    <p id="last"></p>
+    <button class="sp-button is-primary is-wide" id="sync" type="button" data-write>立即同步</button>
+  </section>
+  <form class="add" id="entry" novalidate><input class="sp-input" id="title" maxlength="80" aria-label="资料名称" placeholder="添加资料，例如周会纪要" enterkeyhint="done"><button class="sp-button is-secondary is-icon" type="submit" aria-label="添加" data-write><span class="sp-icon" data-icon="plus" aria-hidden="true"></span></button></form>
+  <section class="sp-stack group" id="pending-group"><h2 class="sp-title-3">待同步</h2><ul class="files" id="pending"></ul></section>
+  <section class="sp-stack group" id="records-group"><h2 class="sp-title-3">已同步</h2><ul class="files" id="records"></ul></section>
+</main>
+<script>
+  const VIEW = "list_records";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const date = new Intl.DateTimeFormat("zh-CN", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  function render(data) {
+    $("count").textContent = data.pending.length;
+    $("last").textContent = data.lastSyncedAt ? "上次同步 " + date.format(new Date(data.lastSyncedAt)) : "还没有同步过";
+    for (const name of ["pending", "records"]) {
+      const spare = data[name].length ? [] : [el("li", "spare", el("span", "is-main", name === "pending" ? "新添加的资料放在这里" : "同步完成后移到这里"))];
+      $(name).replaceChildren(...spare, ...data[name].map(item => {
+        const time = el("time", "sp-footnote sp-quiet sp-number", date.format(new Date(item.createdAt)));
+        time.dateTime = item.createdAt;
+        return el("li", "", el("span", "is-main", item.title), time);
+      }));
+    }
+  }
+  $("entry").onsubmit = event => {
+    event.preventDefault();
+    send("record_entry", {title: $("title").value.trim()}, () => { $("title").value = ""; });
+  };
+  $("sync").onclick = () => send("sync_records", {}, reply => notify(reply.data.synced ? "已同步 " + reply.data.synced + " 条资料。" : "没有需要同步的资料。"));
+  refresh();
+</script>
+</body>
+</html>

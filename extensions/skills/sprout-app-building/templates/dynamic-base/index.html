@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>随手记</title>
+<style>
+  body { --seed: #ff8fab; --paper: #ffc2c9 }
+  .sp-page { max-width: 720px; --gap: 26px }
+  .entry { --gap: 8px; position: relative; padding: 26px 20px 16px; border-radius: 4px 4px 4px 34px; background: var(--poster); color: var(--poster-ink); --foreground: var(--poster-ink); --primary: var(--poster-ink); --primary-foreground: var(--poster); --muted-foreground: color-mix(in srgb, var(--poster-ink) 84%, var(--poster)); box-shadow: 0 16px 26px -18px rgb(120 20 50 / .6); rotate: -.6deg }
+  .entry .pin { position: absolute; left: 50%; top: -20px; --size: 50px; translate: -50% }
+  .entry textarea { border: 0; padding: 0; min-height: 112px; border-radius: 6px; font-size: 21px; line-height: 32px; resize: none; background: none; color: inherit }
+  .sp-page .entry textarea:focus { outline: none }
+  .entry:focus-within { box-shadow: 0 0 0 3px var(--poster-ink) }
+  .recent { --gap: 14px }
+  .notes { list-style: none; padding: 0; columns: 2; column-gap: 14px }
+  .notes:empty { display: none }
+  .notes li { break-inside: avoid; display: flex; flex-direction: column; gap: 14px; min-height: var(--height, 118px); justify-content: space-between; margin-bottom: 14px; padding: 16px; border-radius: 3px 3px 3px 24px; background: color-mix(in oklab, var(--c) 40%, var(--card)); box-shadow: 0 12px 18px -16px rgb(0 0 0 / .5) }
+  .notes p { white-space: pre-wrap; font-size: 16px; line-height: 25px; font-weight: 500 }
+  .notes time { color: color-mix(in srgb, var(--foreground) 80%, transparent) }
+  @media (min-width: 720px) { .notes { columns: 3 } }
+  .notes .spare { --height: 150px } .spare:nth-child(odd) { rotate: -1.2deg } .spare:nth-child(even) { rotate: 1deg }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <form class="sp-stack entry" id="entry" novalidate>
+    <img class="sp-art pin" alt="" src="sprout-icon:pushpin">
+    <label class="sp-headline" for="note">记下一件事</label>
+    <textarea class="sp-textarea" id="note" maxlength="500" placeholder="此刻想记住什么？"></textarea>
+    <div class="sp-head"><span class="sp-footnote sp-quiet sp-number" id="count"></span><button class="sp-button is-primary" type="submit" data-write>记下</button></div>
+  </form>
+  <section class="sp-stack recent" aria-labelledby="recent">
+    <h2 class="sp-title-3" id="recent">最近</h2>
+    <ul id="notes" class="notes"></ul>
+  </section>
+</main>
+<script>
+  const VIEW = "list_notes";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const note = $("note"), time = new Intl.DateTimeFormat("zh-CN", {month: "long", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  const count = () => { $("count").textContent = note.value.length + " / 500"; };
+  function render({notes}) {
+    // 还没有记录时贴几张空白便签，只有第一张写着提示。
+    const spare = notes.length ? [] : [1, 4, 3, 5].map((color, index) => {
+      const node = el("li", "spare", index ? "" : el("p", "", "写下的事会贴在这里"));
+      node.style.setProperty("--c", "var(--series-" + color + ")");
+      if (index) node.setAttribute("aria-hidden", "true");
+      return node;
+    });
+    $("notes").replaceChildren(...spare, ...notes.map(item => {
+      const date = el("time", "sp-footnote sp-quiet", time.format(new Date(item.createdAt)));
+      date.dateTime = item.createdAt;
+      const node = el("li", "", el("p", "", item.text), date);
+      // 颜色由记录 ID 决定，新增记录不会让旧便利贴换色。
+      node.style.setProperty("--c", "var(--series-" + ([...item.id].reduce((total, char) => total + char.charCodeAt(0), 0) % 5 + 1) + ")");
+      return node;
+    }));
+  }
+  note.addEventListener("input", count);
+  $("entry").onsubmit = event => {
+    event.preventDefault();
+    send("add_note", {text: note.value.trim()}, () => { note.value = ""; count(); });
+  };
+  count();
+  refresh();
+</script>
+</body>
+</html>

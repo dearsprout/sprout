@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>记账</title>
+<style>
+  body { --seed: #ff8a3d; --paper: #ffb35c }
+  .sp-page { max-width: 640px; --gap: 26px }
+  .month { display: flex; align-items: center; justify-content: space-between; margin: -10px -12px 6px }
+  .hero { --gap: 18px }
+  .hero .sp-figure { font-size: 64px; line-height: 70px }
+  .budget { --gap: 8px }
+  .map { position: relative; height: 280px; list-style: none; padding: 0; margin: 0 }
+  .map li { position: absolute; padding: 2px }
+  .tile { position: relative; display: flex; flex-direction: column; height: 100%; padding: 12px 14px; overflow: hidden; border-radius: 20px; background: color-mix(in oklab, var(--c) 42%, var(--card)) }
+  .tile b { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+  .tile .sp-art { position: absolute; right: 8px; bottom: 6px; --size: min(96px, 46%); height: auto }
+  .tile.is-short .sp-art { display: none }
+  .tile.is-bare { padding: 0; place-content: center; place-items: center } .tile.is-bare > :not(.sp-art) { display: none } .tile.is-bare .sp-art { position: static; display: block; --size: min(32px, 80%) }
+  .small { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px }
+  .small b { font-weight: 600; margin-inline-start: 6px; font-variant-numeric: tabular-nums }
+  .group { --gap: 10px }
+  .day { --gap: 8px }
+  .day .sp-head { min-height: 24px; padding-inline: 4px }
+  .entry { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 10px 0; border: 0; background: none; text-align: start; cursor: pointer }
+  .entry .is-main { flex: 1; min-width: 0; display: grid }
+  .entry b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums }
+  .badge { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 15px; background: color-mix(in oklab, var(--c) 30%, var(--card)) }
+  .badge .sp-art { --size: 32px }
+  .sp-row { padding: 0 }
+  .sp-chips button { padding: 6px 14px 6px 8px } .sp-chips .sp-art { --size: 26px }
+  .starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px } .starters .tile { height: 116px; border: 0; text-align: start; cursor: pointer } .starters .sp-art { --size: 78px }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <section class="sp-poster sp-stack hero">
+    <div class="month"><button class="sp-button is-ghost is-icon" id="previous" type="button" aria-label="上个月"><span class="sp-icon" data-icon="chevron-left" aria-hidden="true"></span></button><h1 class="sp-headline" id="month" aria-live="polite"></h1><button class="sp-button is-ghost is-icon" id="next" type="button" aria-label="下个月"><span class="sp-icon" data-icon="chevron-right" aria-hidden="true"></span></button></div>
+    <div><p class="sp-headline">花了</p><p class="sp-figure" id="spent">—</p></div>
+    <div class="sp-stack budget" id="budget-view" hidden><span class="sp-meter" id="meter"></span><p class="sp-callout" id="budget-text"></p></div>
+    <button class="sp-button is-primary is-wide" id="add" type="button" data-write><span class="sp-icon" data-icon="plus" aria-hidden="true"></span>记一笔</button>
+  </section>
+  <section id="shares" class="sp-stack group" aria-label="分类支出" hidden><ul class="map" id="map"></ul><ul class="small sp-callout" id="small"></ul></section>
+  <section class="sp-stack group">
+    <div class="sp-head"><h2 class="sp-title-3" id="detail-title">明细</h2><button class="sp-button is-ghost" id="set-budget" type="button" data-write>设预算</button></div>
+    <div class="starters" id="starters" role="group" aria-label="选分类记第一笔" hidden></div>
+    <div class="sp-stack" id="days"></div>
+  </section>
+</main>
+<dialog class="sp-page sp-sheet" id="editor" aria-labelledby="heading"><form class="sp-stack" id="entry" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="heading">记一笔</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <div class="sp-segmented" role="group" aria-label="类型" id="kinds"><button type="button" data-kind="out" aria-pressed="true">支出</button><button type="button" data-kind="in" aria-pressed="false">收入</button></div>
+  <label class="sp-field">金额（元）<input class="sp-input is-figure" id="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+  <div class="sp-chips" role="group" aria-label="分类" id="categories"></div>
+  <label class="sp-field">日期<input class="sp-input" id="day" type="date"></label>
+  <label class="sp-field">备注（选填）<input class="sp-input" id="note" maxlength="60"></label>
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+  <button class="sp-button is-ghost" id="remove" type="button" data-write hidden>删除这笔账</button>
+</form></dialog>
+<dialog class="sp-page sp-sheet" id="budget-sheet" aria-labelledby="budget-title"><form class="sp-stack" id="budget-form" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="budget-title">每月预算（元）</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <input class="sp-input is-figure" id="budget" type="number" min="0.01" step="0.01" inputmode="decimal" aria-labelledby="budget-title" placeholder="留空则不设">
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+</form></dialog>
+<script>
+  const VIEW = "ledger";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  let month = dayKey().slice(0, 7), categories = [], budget = null, kind = "out", category = "餐饮", editing;
+  viewArgs = {month};
+  const money = cents => (cents / 100).toLocaleString("zh-CN", {minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2});
+  const yuan = cents => [money(cents), el("span", "sp-unit", "元")];
+  const toCents = text => { const value = Number(text) * 100; return Math.abs(value - Math.round(value)) < 1e-6 ? Math.round(value) : NaN; };
+  // 颜色跟随分类固定，不随金额排名变化。
+  const color = name => name === "其他" || name === "收入" ? "var(--muted-foreground)" : "var(--series-" + (categories.indexOf(name) + 1) + ")";
+  const sum = rows => rows.reduce((total, item) => total + item.cents, 0);
+  // 分类插图来自 Sprout 图标库。换分类时一并替换。
+  const arts = {
+    餐饮: "sprout-icon:fork_and_knife_with_plate",
+    交通: "sprout-icon:metro",
+    购物: "sprout-icon:shopping_bags",
+    居家: "sprout-icon:couch_and_lamp",
+    娱乐: "sprout-icon:video_game",
+    其他: "sprout-icon:purse",
+    收入: "sprout-icon:coin",
+  };
+  function picture(name) { const node = el("img", "sp-art"); node.src = arts[name] ?? arts["其他"]; node.alt = ""; return node; }
+  // 按金额把矩形对半切开，面积等于占比。
+  function tiles(rows, x, y, w, h, paint) {
+    if (rows.length === 1) return [paint(rows[0], x, y, w, h)];
+    const total = rows.reduce((all, row) => all + row[1], 0);
+    let cut = 1, part = rows[0][1];
+    while (cut < rows.length - 1 && part + rows[cut][1] / 2 < total / 2) part += rows[cut++][1];
+    const share = part / total;
+    return w >= h
+      ? [...tiles(rows.slice(0, cut), x, y, w * share, h, paint), ...tiles(rows.slice(cut), x + w * share, y, w * (1 - share), h, paint)]
+      : [...tiles(rows.slice(0, cut), x, y, w, h * share, paint), ...tiles(rows.slice(cut), x, y + h * share, w, h * (1 - share), paint)];
+  }
+  function drawMap(shares) {
+    const width = $("map").clientWidth || 350, height = 280, small = [];
+    $("map").replaceChildren(...tiles([...shares].sort((a, b) => b[1] - a[1]), 0, 0, width, height, ([name, cents], x, y, w, h) => {
+      const tile = el("div", "tile", el("span", "sp-callout", name), el("b", "", money(cents)), picture(name)), node = el("li", "", tile);
+      const bare = w < 84 || h < 66;
+      if (bare) small.push([name, cents]);
+      tile.classList.toggle("is-bare", bare);
+      if (w < 34 || h < 34) tile.replaceChildren();
+      tile.classList.toggle("is-short", !bare && (h < 118 || w < 96));
+      tile.style.setProperty("--c", color(name));
+      node.style.cssText = "left:" + x / width * 100 + "%;width:" + w / width * 100 + "%;top:" + y / height * 100 + "%;height:" + h / height * 100 + "%";
+      return node;
+    }));
+    $("small").replaceChildren(...small.map(([name, cents]) => el("li", "", name, el("b", "", money(cents)))));
+    $("small").hidden = !small.length;
+  }
+  function badge(name) { const node = el("span", "badge", picture(name)); node.style.setProperty("--c", color(name)); return node; }
+  let latest;
+  function render(data) {
+    latest = data;
+    ({categories} = data);
+    budget = data.budgetCents;
+    const out = data.entries.filter(item => item.kind === "out"), spent = sum(out), income = sum(data.entries) - spent;
+    const shares = categories.map(name => [name, sum(out.filter(item => item.category === name))]).filter(share => share[1]);
+    $("month").textContent = Number(month.slice(0, 4)) + " 年 " + Number(month.slice(5)) + " 月";
+    $("next").disabled = month >= dayKey().slice(0, 7);
+    $("spent").replaceChildren(...yuan(spent));
+    $("shares").hidden = !shares.length;
+    if (shares.length) drawMap(shares);
+    $("budget-view").hidden = !budget;
+    $("set-budget").textContent = budget ? "改预算" : "设预算";
+    if (budget) {
+      const left = budget - spent;
+      $("meter").style.setProperty("--value", spent / budget);
+      $("meter").style.setProperty("--c", "var(--mark)");
+      $("budget-text").textContent = "预算 " + money(budget) + " 元，" + (left < 0 ? "已超出 " : "还剩 ") + money(Math.abs(left)) + " 元" + (income ? "。收入 " + money(income) + " 元" : "");
+    }
+    $("detail-title").textContent = data.entries.length ? "明细" : "选个分类记第一笔";
+    $("starters").hidden = data.entries.length > 0;
+    $("starters").replaceChildren(...(data.entries.length ? [] : categories.map(name => {
+      const node = el("button", "tile", el("span", "sp-headline", name), picture(name));
+      node.type = "button";
+      node.dataset.write = "";
+      node.style.setProperty("--c", color(name));
+      node.onclick = () => open(undefined, name);
+      return node;
+    })));
+    $("days").replaceChildren(...[...new Set(data.entries.map(item => item.day))].map(day => {
+      const rows = data.entries.filter(item => item.day === day), total = sum(rows.filter(item => item.kind === "out"));
+      return el("section", "sp-stack day", el("div", "sp-head sp-footnote sp-quiet", el("h3", "sp-footnote", Number(day.slice(5, 7)) + " 月 " + Number(day.slice(8)) + " 日"), total && el("span", "sp-number", "支出 " + money(total))),
+        el("ul", "sp-list", ...rows.map(item => {
+          const node = el("button", "entry", badge(item.category), el("span", "is-main", el("span", "sp-medium", item.note || item.category), item.note && el("span", "sp-footnote sp-quiet", item.category)), el("b", "", (item.kind === "in" ? "+" : "") + money(item.cents)));
+          node.type = "button";
+          node.dataset.write = "";
+          node.onclick = () => open(item);
+          return el("li", "sp-row", node);
+        })));
+    }));
+  }
+  function choose() {
+    for (const node of $("kinds").children) node.setAttribute("aria-pressed", String(node.dataset.kind === kind));
+    $("categories").hidden = kind === "in";
+    $("categories").replaceChildren(...categories.map(name => {
+      const node = el("button", "", picture(name), name);
+      node.type = "button";
+      node.setAttribute("aria-pressed", String(name === category));
+      node.onclick = () => { category = name; choose(); };
+      return node;
+    }));
+  }
+  function open(item, name = "餐饮") {
+    editing = item;
+    kind = item?.kind ?? "out";
+    category = item?.kind === "out" ? item.category : name;
+    $("heading").textContent = item ? "编辑" : "记一笔";
+    $("amount").value = item ? item.cents / 100 : "";
+    $("day").value = item?.day ?? (dayKey().startsWith(month) ? dayKey() : month + "-01");
+    $("note").value = item?.note ?? "";
+    $("remove").hidden = !item;
+    choose();
+    $("editor").showModal();
+    if (!item) $("amount").focus();
+  }
+  function go(step) {
+    const [year, value] = month.split("-").map(Number);
+    month = dayKey(new Date(year, value - 1 + step, 1)).slice(0, 7);
+    viewArgs = {month};
+    refresh();
+  }
+  const finish = () => $("editor").close();
+  $("previous").onclick = () => go(-1);
+  $("next").onclick = () => go(1);
+  $("add").onclick = () => open();
+  $("kinds").onclick = event => { if (event.target.dataset.kind) { kind = event.target.dataset.kind; choose(); } };
+  $("entry").onsubmit = event => {
+    event.preventDefault();
+    const args = {kind, category, cents: toCents($("amount").value), day: $("day").value, note: $("note").value};
+    if (editing) send("edit_entry", {...args, id: editing.id, version: editing.version}, finish);
+    else send("add_entry", args, finish);
+  };
+  $("remove").onclick = () => { if (confirmed($("remove"))) send("delete_entry", {id: editing.id, version: editing.version}, finish); };
+  $("set-budget").onclick = () => { $("budget").value = budget ? budget / 100 : ""; $("budget-sheet").showModal(); $("budget").focus(); };
+  $("budget-form").onsubmit = event => {
+    event.preventDefault();
+    const input = $("budget"), cents = input.value === "" ? null : toCents(input.value);
+    if (!input.validity.valid || Number.isNaN(cents)) return notify("预算请填大于 0 的金额，最多两位小数。", true);
+    send("set_budget", {cents}, () => $("budget-sheet").close());
+  };
+  addEventListener("resize", () => { if (latest) render(latest); });
+  refresh();
+</script>
+</body>
+</html>

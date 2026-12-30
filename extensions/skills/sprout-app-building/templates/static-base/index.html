@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>行前整理</title>
+<style>
+  body { --seed: #ffcc33 }
+  .sp-page { max-width: 680px; --gap: 22px }
+  .hero { --gap: 8px; min-height: calc(230px + var(--sprout-safe-top, 0px)); justify-content: flex-end; padding-inline-end: 150px }
+  .hero > .sp-art { position: absolute; right: 6px; bottom: 8px; --size: 172px; rotate: 6deg }
+  @media (max-width: 359px) { .hero { padding-inline-end: 104px } .hero > .sp-art { --size: 124px; right: -4px } }
+  .tags { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px }
+  /* 行李牌：左侧打孔，右侧撕口。 */
+  .tag { display: grid; grid-template-columns: 74px 1fr; gap: 14px; align-items: center; min-height: 116px; padding: 16px 18px 16px 40px; border-radius: 22px 12px 12px 22px; background: radial-gradient(circle at 20px 50%, var(--background) 0 7px, transparent 7.6px), color-mix(in oklab, var(--c) 34%, var(--card)) }
+  .tag .sp-art { --size: 74px }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <header class="sp-poster sp-stack hero">
+    <h1 class="sp-title-1">出发前，最后看一眼</h1>
+    <p>按准备顺序核对随身物品和离家前的事。</p>
+    <img class="sp-art" alt="" src="sprout-icon:luggage">
+  </header>
+  <div class="sp-segmented" role="group" aria-label="查看范围">
+    <button type="button" aria-pressed="true" data-filter="all">全部</button>
+    <button type="button" aria-pressed="false" data-filter="bag">随身带</button>
+    <button type="button" aria-pressed="false" data-filter="home">离家前</button>
+  </div>
+  <ul class="tags">
+    <li class="tag" data-group="bag" style="--c:var(--series-2)"><img class="sp-art" alt="" src="sprout-icon:ticket"><div><h2 class="sp-headline">证件和车票</h2><p class="sp-callout sp-quiet">核对乘车人、车站和日期，证件放在顺手的位置。</p></div></li>
+    <li class="tag" data-group="bag" style="--c:var(--series-3)"><img class="sp-art" alt="" src="sprout-icon:round_pushpin"><div><h2 class="sp-headline">目的地地址</h2><p class="sp-callout sp-quiet">留一份离线也能看的地址和联系方式。</p></div></li>
+    <li class="tag" data-group="home" style="--c:var(--series-1)"><img class="sp-art" alt="" src="sprout-icon:alarm_clock"><div><h2 class="sp-headline">出门时间</h2><p class="sp-callout sp-quiet">从检票时间往前推，给路上和进站留出余量。</p></div></li>
+    <li class="tag" data-group="home" style="--c:var(--series-5)"><img class="sp-art" alt="" src="sprout-icon:key"><div><h2 class="sp-headline">门窗和钥匙</h2><p class="sp-callout sp-quiet">关好窗户，拿好钥匙，再锁门。</p></div></li>
+  </ul>
+</main>
+<script>
+  const filters = document.querySelectorAll('[data-filter]');
+  for (const button of filters) button.addEventListener('click', () => {
+    for (const other of filters) other.setAttribute('aria-pressed', String(button === other));
+    for (const item of document.querySelectorAll('[data-group]')) item.hidden = button.dataset.filter !== 'all' && item.dataset.group !== button.dataset.filter;
+  });
+</script>
+</body>
+</html>

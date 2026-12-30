@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>书影清单</title>
+<style>
+  body { --seed: #a8322a; --paper: #d8a24a }
+  .sp-page { max-width: 820px; --gap: 22px }
+  .top h1 { font-size: 34px; line-height: 44px }
+  .find { position: relative }
+  .find .sp-icon { position: absolute; left: 16px; top: 15px; color: var(--muted-foreground); pointer-events: none }
+  .find input { padding-inline-start: 44px; border-radius: 999px; border-color: transparent; background: var(--muted) }
+  .shelf { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 26px 0 }
+  .shelf li { display: grid }
+  .item { display: grid; grid-template-rows: auto 1fr; width: 100%; padding: 0; border: 0; background: none; text-align: start; cursor: pointer }
+  /* 每排书立在一块连续的搁板上。 */
+  .stand { display: block; padding: 0 9px; border-bottom: 9px solid color-mix(in oklab, #a8703a 62%, var(--background)); box-shadow: 0 7px 9px -6px rgb(60 30 0 / .35) }
+  .cover { --ink: #fff6e4; position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2/3; padding: 10px 9px 9px 13px; overflow: hidden; border-radius: 3px 7px 0 0; background: var(--cloth); color: var(--ink); box-shadow: inset 5px 0 0 rgb(0 0 0 / .16), inset 6px 0 0 rgb(255 255 255 / .16), 3px 0 8px -3px rgb(0 0 0 / .35) }
+  .cover.is-light { --ink: #33210c }
+  .cover::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 6px; opacity: .3 }
+  .cover[data-art="0"]::before { background: radial-gradient(circle at 68% 74%, var(--ink) 0 27%, transparent 27.6%) }
+  .cover[data-art="1"]::before { background: repeating-linear-gradient(0deg, var(--ink) 0 2px, transparent 2px 11px); mask: linear-gradient(transparent 52%, #000 0); -webkit-mask: linear-gradient(transparent 52%, #000 0) }
+  .cover[data-art="2"]::before { background: repeating-radial-gradient(circle at 100% 100%, var(--ink) 0 2px, transparent 2px 12px); mask: radial-gradient(circle at 100% 100%, #000 62%, transparent 63%); -webkit-mask: radial-gradient(circle at 100% 100%, #000 62%, transparent 63%) }
+  .cover[data-art="3"]::before { background: linear-gradient(145deg, transparent 58%, var(--ink) 58.5%) }
+  .cover[data-art="4"]::before { background: radial-gradient(circle, var(--ink) 0 1.7px, transparent 2.1px) 0 0/11px 11px; mask: linear-gradient(transparent 46%, #000 0); -webkit-mask: linear-gradient(transparent 46%, #000 0) }
+  .cover b { font-family: var(--display); font-size: 17px; line-height: 22px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden }
+  .cover small { font-size: 12px; line-height: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; align-self: flex-start; padding: 1px 4px; margin-inline-start: -4px; border-radius: 3px; background: var(--cloth) }
+  .under { display: grid; align-content: start; gap: 3px; padding: 14px 9px 0; min-height: 38px }
+  .stars { display: inline-flex; gap: 1px; font-size: 12px }
+  .stars .sp-icon { background: var(--mark) }
+  .review { padding-inline-start: 14px; border-inline-start: 3px solid var(--mark); font-family: var(--display); font-size: 17px; line-height: 28px }
+  .rate { display: flex; margin-inline: -8px }
+  .rate button { width: 44px; height: 44px; border: 0; background: none; font-size: 22px; cursor: pointer; color: color-mix(in srgb, var(--foreground) 24%, transparent) }
+  .rate [aria-checked=true], .rate .is-on { color: var(--mark) }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) { .cover { transition: translate .2s } .item:hover .cover { translate: 0 -6px } }
+  .gap { aspect-ratio: 2/3; min-height: 0; padding: 6px; border-bottom: 0; border-radius: 4px 8px 0 0 } span.gap { border-color: color-mix(in srgb, var(--foreground) 16%, transparent); background: linear-gradient(color-mix(in srgb, var(--foreground) 7%, transparent), transparent) }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-serif">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <div class="sp-head top"><h1 class="sp-title-1" id="summary" aria-live="polite">正在读取…</h1><button class="sp-button is-primary" id="add" type="button" data-write><span class="sp-icon" data-icon="plus" aria-hidden="true"></span>添加</button></div>
+  <div class="find"><span class="sp-icon" data-icon="search" aria-hidden="true"></span><input class="sp-input" id="search" type="search" aria-label="搜索" placeholder="搜名称、作者或短评"></div>
+  <div class="sp-segmented" role="group" aria-label="状态" id="stages"></div>
+  <p class="sp-empty" id="empty"></p>
+  <ul class="shelf" id="items"></ul>
+</main>
+<dialog class="sp-page sp-sheet" id="editor" aria-labelledby="heading"><form class="sp-stack" id="entry" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="heading">添加</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <label class="sp-field">名称<input class="sp-input" id="title" maxlength="80"></label>
+  <label class="sp-field">作者或导演（选填）<input class="sp-input" id="creator" maxlength="60"></label>
+  <div class="sp-segmented" role="group" aria-label="状态" id="stage-input"></div>
+  <div class="rate" role="radiogroup" aria-label="评分" id="rate"></div>
+  <label class="sp-field">短评（选填）<textarea class="sp-textarea" id="note" rows="3" maxlength="300"></textarea></label>
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+  <button class="sp-button is-ghost" id="remove" type="button" data-write hidden>从清单删除</button>
+</form></dialog>
+<script>
+  const VIEW = "collection";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const stages = [["want", "想看"], ["doing", "在看"], ["done", "看过"]];
+  let items = [], filter = "all", stage = "want", rating = 0, editing;
+  // 封面的布色和图案由名称决定，同一部作品每次都一样。第二项表示浅色布面。
+  const cloths = [["#1f4e5f"], ["#8f2f2b"], ["#e0a93b", true], ["#2b3a67"], ["#4c6b3c"], ["#e2a79b", true], ["#5b3a5e"], ["#cfd8c4", true]];
+  const seed = text => [...text].reduce((total, char) => Math.imul(total ^ char.codePointAt(0), 16777619) >>> 0, 2166136261);
+  function options(target, list, current, choose) {
+    target.replaceChildren(...list.map(([value, text]) => {
+      const node = el("button", "", text);
+      node.type = "button";
+      node.setAttribute("aria-pressed", String(value === current));
+      node.onclick = () => choose(value);
+      return node;
+    }));
+  }
+  function draw() {
+    const words = $("search").value.trim().toLowerCase(), count = value => items.filter(item => item.stage === value).length;
+    options($("stages"), [["all", "全部"], ...stages.map(([value, text]) => [value, text + " " + count(value)])], filter, value => { filter = value; draw(); });
+    const rows = items.filter(item => (filter === "all" || item.stage === filter) && (item.title + item.creator + item.note).toLowerCase().includes(words));
+    $("summary").textContent = items.length ? "收了 " + items.length + " 部" : "想看的，先记下来";
+    $("empty").textContent = rows.length ? "" : items.length ? "没有符合条件的内容。" : "";
+    $("items").replaceChildren(...(items.length ? [] : slots()), ...rows.map(item => {
+      const value = seed(item.title), [cloth, light] = cloths[(value >>> 4) % cloths.length];
+      const cover = el("span", "cover" + (light ? " is-light" : ""), el("b", "", item.title), item.creator && el("small", "", item.creator));
+      const stars = item.rating > 0 && el("span", "stars", ...Array.from({length: item.rating}, () => icon("star-fill")));
+      cover.style.setProperty("--cloth", cloth);
+      cover.dataset.art = (value >>> 9) % 5;
+      if (stars) { stars.setAttribute("role", "img"); stars.setAttribute("aria-label", item.rating + " 星"); }
+      const node = el("button", "item", el("span", "stand", cover), el("span", "under", el("span", "sp-footnote sp-quiet", stages.find(([value]) => value === item.stage)[1]), stars));
+      node.type = "button";
+      node.dataset.write = "";
+      node.onclick = () => open(item);
+      return el("li", "", node);
+    }));
+    lock();
+  }
+  // 空书架：每格留出书的位置，只有第一格是按钮。
+  function slots() {
+    return Array.from({length: 9}, (_, index) => {
+      const place = index ? el("span", "sp-slot gap") : button("放第一部", "", () => open(), "plus");
+      if (!index) place.className = "sp-slot gap";
+      const node = el("li", "", el("span", "stand", place));
+      if (index) node.setAttribute("aria-hidden", "true");
+      return node;
+    });
+  }
+  function render(data) { items = data.items; draw(); }
+  function choices() {
+    options($("stage-input"), stages, stage, value => { stage = value; choices(); });
+    $("rate").replaceChildren(...[1, 2, 3, 4, 5].map(value => {
+      const node = el("button", value <= rating ? "is-on" : "", icon("star-fill"));
+      node.type = "button";
+      node.setAttribute("role", "radio");
+      node.setAttribute("aria-checked", String(value === rating));
+      node.setAttribute("aria-label", value + " 星");
+      node.onclick = () => { rating = value === rating ? 0 : value; choices(); };
+      return node;
+    }));
+  }
+  function open(item) {
+    editing = item;
+    $("heading").textContent = item ? "编辑" : "添加";
+    for (const key of ["title", "creator", "note"]) $(key).value = item?.[key] ?? "";
+    stage = item?.stage ?? (filter === "all" ? "want" : filter);
+    rating = item?.rating ?? 0;
+    $("remove").hidden = !item;
+    choices();
+    $("editor").showModal();
+    if (item) $("editor").focus(); else $("title").focus();
+  }
+  const finish = () => $("editor").close();
+  $("add").onclick = () => open();
+  $("search").oninput = draw;
+  $("entry").onsubmit = event => {
+    event.preventDefault();
+    const args = {title: $("title").value, creator: $("creator").value, note: $("note").value, stage, rating};
+    if (editing) send("edit_item", {...args, id: editing.id, version: editing.version}, finish);
+    else send("add_item", args, finish);
+  };
+  $("remove").onclick = () => { if (confirmed($("remove"))) send("delete_item", {id: editing.id, version: editing.version}, finish); };
+  refresh();
+</script>
+</body>
+</html>

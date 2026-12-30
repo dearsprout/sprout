@@ -1,0 +1,126 @@
+version: 1
+connector: github
+category: productivity
+cli:
+  binary: gh
+  install:
+    name: GitHub CLI
+    version: "2.108.0"
+    platforms:
+      linux/amd64:
+        size: 15257291
+        url: https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz
+        sha256: "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
+        path: gh_2.108.0_linux_amd64/bin/gh
+      linux/arm64:
+        size: 13866349
+        url: https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.tar.gz
+        sha256: "46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02"
+        path: gh_2.108.0_linux_arm64/bin/gh
+      darwin/amd64:
+        size: 15944025
+        url: https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_amd64.zip
+        sha256: "6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4"
+        path: gh_2.108.0_macOS_amd64/bin/gh
+      darwin/arm64:
+        size: 14320655
+        url: https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_arm64.zip
+        sha256: "1d64e18a3b08c9c22109179b4c7e71efee59851afdcf36a67f0dbedbb77dc509"
+        path: gh_2.108.0_macOS_arm64/bin/gh
+actions:
+  read:
+    label: 读取权限
+    default: allow
+    methods:
+      repo.read: {label: 查看仓库和目录}
+      pr.read: {label: 查看拉取请求、差异和检查结果}
+      issue.read: {label: 查看议题}
+      release.read: {label: 查看发布版本}
+      actions.read: {label: 查看工作流、运行记录和缓存}
+      search.read: {label: 搜索仓库、议题、拉取请求、代码和提交}
+  write:
+    label: 写入权限
+    default: ask
+    methods:
+      repo.write: {label: 创建、修改、归档或删除仓库}
+      pr.write: {label: 创建、评论、评审、合并或修改拉取请求}
+      issue.write: {label: 创建、评论、修改或删除议题}
+      release.write: {label: 发布、修改或删除版本和附件}
+      actions.write: {label: 管理工作流、运行记录和缓存}
+commands:
+  repo list: repo.read
+  repo view: repo.read
+  repo read-dir: repo.read
+  pr list: pr.read
+  pr view: pr.read
+  pr checks: pr.read
+  pr diff: pr.read
+  pr status: pr.read
+  issue list: issue.read
+  issue view: issue.read
+  issue status: issue.read
+  release list: release.read
+  release view: release.read
+  workflow list: actions.read
+  workflow view: actions.read
+  run list: actions.read
+  run view: actions.read
+  cache list: actions.read
+  search repos: search.read
+  search issues: search.read
+  search prs: search.read
+  search code: search.read
+  search commits: search.read
+  repo create: repo.write
+  repo edit: repo.write
+  repo rename: repo.write
+  repo archive: repo.write
+  repo delete: repo.write
+  pr create: pr.write
+  pr comment: pr.write
+  pr edit: pr.write
+  pr review: pr.write
+  pr ready: pr.write
+  pr merge: pr.write
+  pr close: pr.write
+  pr reopen: pr.write
+  pr lock: pr.write
+  pr unlock: pr.write
+  issue create: issue.write
+  issue comment: issue.write
+  issue edit: issue.write
+  issue close: issue.write
+  issue reopen: issue.write
+  issue delete: issue.write
+  issue lock: issue.write
+  issue unlock: issue.write
+  issue pin: issue.write
+  issue unpin: issue.write
+  release create: release.write
+  release edit: release.write
+  release delete: release.write
+  release upload: release.write
+  release delete-asset: release.write
+  workflow run: actions.write
+  workflow enable: actions.write
+  workflow disable: actions.write
+  run rerun: actions.write
+  run cancel: actions.write
+  run delete: actions.write
+  cache delete: actions.write
+sprout:
+  login:
+    type: device_code
+    argv: [auth, login, --hostname, github.com, --git-protocol, https, --web, --insecure-storage]
+    domains: [github.com]
+    url: '(https://github\.com/login/device)'
+    code: '(?i)one-time code(?::\s*|\s+\()([A-Z0-9]{4}-[A-Z0-9]{4})'
+  status: [auth, status, --hostname, github.com, --active]
+  logout: [auth, logout, --hostname, github.com]
+  env:
+    GH_CONFIG_DIR: ${HOME}/.config/gh
+    GH_PROMPT_DISABLED: "1"
+    GH_NO_UPDATE_NOTIFIER: "1"
+    GH_NO_EXTENSION_UPDATE_NOTIFIER: "1"
+    NO_COLOR: "1"
+  deny: [auth, config]

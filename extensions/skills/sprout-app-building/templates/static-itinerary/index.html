@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>两日行程</title>
+<style>
+  body { --seed: #37a6de; --paper: #e3b873 }
+  .sp-page { max-width: 680px; --gap: 26px }
+  .intro { --gap: 8px }
+  .scene { --gap: 6px; min-height: calc(340px + var(--sprout-safe-top, 0px)); padding-bottom: 150px; background: linear-gradient(var(--poster), color-mix(in oklab, var(--poster) 45%, #ffe3b0) 78%) }
+  .scene h1 { font-size: 40px; line-height: 50px }
+  .scene > :not(svg) { position: relative }
+  .scene svg { position: absolute; inset: auto 0 0; width: 100%; height: 250px; overflow: visible }
+  .scene .boat { position: absolute; right: 26px; bottom: 74px; --size: 118px }
+  .scene .sp-callout { max-width: 17em }
+  :root[data-theme="dark"] .scene { --poster: #14466b; --poster-ink: #f2f8fc; background: linear-gradient(#0f2f4c, #3b5a78 60%, #c9805a) }
+  /* 车票压在画面下沿，中缝打孔。 */
+  .ticket { position: relative; margin-top: -92px; padding: 0; filter: drop-shadow(0 10px 20px rgb(20 50 80 / .16)) }
+  @media (min-width: 720px) { .ticket { margin-inline: 28px } }
+  .ticket > div { padding: 18px 20px; background: var(--card) }
+  .ride { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; border-radius: 24px 24px 0 0; mask: radial-gradient(circle 9px at 0 100%, #0000 98%, #000) 0/51% 100% no-repeat, radial-gradient(circle 9px at 100% 100%, #0000 98%, #000) 100%/51% 100% no-repeat; -webkit-mask: radial-gradient(circle 9px at 0 100%, #0000 98%, #000) 0/51% 100% no-repeat, radial-gradient(circle 9px at 100% 100%, #0000 98%, #000) 100%/51% 100% no-repeat }
+  .ride > :last-child { text-align: end }
+  .ride strong { display: block; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
+  .ride .sp-art { --size: 84px; margin-block: -12px }
+  .stub .sp-stats { grid-template-columns: 1.25fr .75fr 1.1fr; gap: 12px } .stub .sp-stats > * + * { padding-inline-start: 12px } .stub dd { font-size: 17px; line-height: 25px; white-space: nowrap }
+  .stub { position: relative; border-radius: 0 0 24px 24px; mask: radial-gradient(circle 9px at 0 0, #0000 98%, #000) 0/51% 100% no-repeat, radial-gradient(circle 9px at 100% 0, #0000 98%, #000) 100%/51% 100% no-repeat; -webkit-mask: radial-gradient(circle 9px at 0 0, #0000 98%, #000) 0/51% 100% no-repeat, radial-gradient(circle 9px at 100% 0, #0000 98%, #000) 100%/51% 100% no-repeat }
+  .stub::before { content: ""; position: absolute; inset: 0 18px auto; border-top: 2px dashed var(--border) }
+  .stops { list-style: none; padding: 0; display: grid; gap: 12px }
+  .stops > li { display: grid; grid-template-columns: 76px 1fr; gap: 0 16px; align-items: start }
+  .pic { position: relative; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 26px; background: color-mix(in oklab, var(--c, var(--series-1)) 26%, var(--card)) }
+  .pic .sp-art { --size: 58px }
+  .stops > li:not(:last-child) .pic::after { content: ""; position: absolute; top: 100%; left: 50%; height: 200px; border-inline-start: 2.5px dotted var(--border) }
+  .stops > li { overflow: hidden }
+  .stop { padding: 4px 0 18px; display: grid; gap: 2px }
+  .stop time { font-family: var(--display); font-size: 15px; line-height: 20px; font-weight: 700; color: var(--mark-text); font-variant-numeric: tabular-nums }
+  body { --mark-text: oklch(from var(--seed) .48 .11 h) } :root[data-theme="dark"] body { --mark-text: oklch(from var(--seed) .8 .1 h) }
+  .detail { margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: color-mix(in oklab, var(--series-4) 22%, var(--card)) }
+  .costs { --gap: 14px }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <header class="sp-poster sp-stack scene">
+    <svg viewBox="0 0 390 250" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="206" cy="112" r="42" fill="#ffd45e"/><circle cx="206" cy="112" r="58" fill="#ffd45e" opacity=".22"/><path d="M0 112q49-16 98 0t98 0 98 0 98 0v138H0z" fill="#3e9fd0"/><path d="M0 142q39-15 78 0t78 0 78 0 78 0 78 0v108H0z" fill="#2583b8"/><path d="M0 178q65-20 130 0t130 0 130 0v72H0z" fill="#16679a"/></svg>
+    <img class="sp-art boat" alt="" src="sprout-icon:sailboat">
+    <h1 class="sp-title-1">去海边住一晚</h1>
+    <p class="sp-callout">示例行程，车次、票价和营业时间请以预订页面为准。</p>
+  </header>
+  <section class="ticket" aria-label="去程车票">
+    <div class="ride"><p><strong>8:12</strong><span class="sp-callout sp-quiet">周六 · 南站</span></p><img class="sp-art" alt="" src="sprout-icon:high_speed_train"><p><strong>9:52</strong><span class="sp-callout sp-quiet">海州</span></p></div>
+    <div class="stub"><dl class="sp-stats"><div><dt>路上</dt><dd>1 时 40 分</dd></div><div><dt>住宿</dt><dd>1 晚</dd></div><div><dt>两人预算</dt><dd>1,260 元</dd></div></dl></div>
+  </section>
+  <div class="sp-segmented" role="group" aria-label="选择日期"><button type="button" aria-pressed="true" data-day="1">周六</button><button type="button" aria-pressed="false" data-day="2">周日</button></div>
+  <section data-panel="1" aria-label="周六安排">
+    <ol class="stops">
+      <li style="--c:var(--series-1)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:high_speed_train"></span><div class="stop"><time>8:12</time><h2 class="sp-headline">坐高铁去海州</h2><p class="sp-callout sp-quiet">南站上车，约 1 小时 40 分。</p></div></li>
+      <li style="--c:var(--series-3)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:anchor"></span><div class="stop"><time>10:30</time><h2 class="sp-headline">老码头和灯塔</h2><p class="sp-callout sp-quiet">沿防波堤走到灯塔，来回约 3 公里。</p><p class="detail sp-callout">风大时改走内侧步道，入口在鱼市北门。</p></div></li>
+      <li style="--c:var(--series-2)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:crab"></span><div class="stop"><time>12:30</time><h2 class="sp-headline">鱼市午饭</h2><p class="sp-callout sp-quiet">先挑海鲜再找店加工，加工费按斤算。</p></div></li>
+      <li style="--c:var(--series-5)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:bed"></span><div class="stop"><time>15:00</time><h2 class="sp-headline">入住民宿</h2><p class="sp-callout sp-quiet">湾头路 18 号，可先寄存行李。</p></div></li>
+      <li style="--c:var(--series-4)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:beach_with_umbrella"></span><div class="stop"><time>17:40</time><h2 class="sp-headline">沙滩看日落</h2><p class="sp-callout sp-quiet">西侧礁石区视野最好，带一件外套。</p></div></li>
+    </ol>
+  </section>
+  <section data-panel="2" aria-label="周日安排" hidden>
+    <ol class="stops">
+      <li style="--c:var(--series-3)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:water_wave"></span><div class="stop"><time>7:00</time><h2 class="sp-headline">赶早潮</h2><p class="sp-callout sp-quiet">退潮前后一小时，穿防滑鞋。</p></div></li>
+      <li style="--c:var(--series-1)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:dolphin"></span><div class="stop"><time>10:00</time><h2 class="sp-headline">海洋馆</h2><p class="sp-callout sp-quiet">喂食表演 11:00 开始，提前一刻钟入场。</p></div></li>
+      <li style="--c:var(--series-5)"><span class="pic"><img class="sp-art" alt="" src="sprout-icon:high_speed_train"></span><div class="stop"><time>15:26</time><h2 class="sp-headline">返程</h2><p class="sp-callout sp-quiet">14:40 前从民宿出发。</p></div></li>
+    </ol>
+  </section>
+  <section class="sp-stack costs"><h2 class="sp-title-3">两人花多少</h2>
+    <div class="sp-card sp-stack costs"><div class="sp-segments" aria-hidden="true"><i style="--value:420;--c:var(--series-1)"></i><i style="--value:380;--c:var(--series-5)"></i><i style="--value:300;--c:var(--series-2)"></i><i style="--value:160;--c:var(--series-3)"></i></div>
+    <table class="sp-table" aria-label="两人预算"><tbody>
+      <tr><th scope="row"><i class="sp-dot" style="--c:var(--series-1)"></i> 往返高铁</th><td class="is-number">420 元</td></tr><tr><th scope="row"><i class="sp-dot" style="--c:var(--series-5)"></i> 民宿一晚</th><td class="is-number">380 元</td></tr><tr><th scope="row"><i class="sp-dot" style="--c:var(--series-2)"></i> 吃饭</th><td class="is-number">300 元</td></tr><tr><th scope="row"><i class="sp-dot" style="--c:var(--series-3)"></i> 门票</th><td class="is-number">160 元</td></tr>
+    </tbody></table></div></section>
+</main>
+<script>
+  const days = document.querySelectorAll('[data-day]');
+  for (const button of days) button.addEventListener('click', () => {
+    for (const other of days) other.setAttribute('aria-pressed', String(button === other));
+    for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== button.dataset.day;
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+将已保存的用户目标状态设为 active、paused、completed 或 archived，须传入读取返回的 revision。

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>那天的月亮</title>
+<style>
+  body { --seed: #1b2150; --paper: #8c93cf; --brass: #e8c27a; --night: #141a42 }
+  :root[data-theme="dark"] body { --seed: #aab4ff }
+  .sp-page { max-width: 600px; --gap: 24px }
+  /* 整个首屏是一块夜空，月相盘占据中间。 */
+  .sky { --poster: var(--night); --poster-ink: #f6f0df; --gap: 14px; padding-bottom: 30px; background: radial-gradient(circle at 18% 12%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 82% 20%, #fff 0 1.4px, transparent 2px), radial-gradient(circle at 70% 8%, #fff8 0 1px, transparent 1.6px), radial-gradient(circle at 9% 46%, #fff9 0 1.2px, transparent 1.8px), radial-gradient(circle at 93% 62%, #fff9 0 1px, transparent 1.6px), radial-gradient(circle at 50% 42%, #35408a, transparent 62%), var(--night) }
+  .dial { display: block; width: min(100%, 370px); margin: 0 auto; overflow: visible }
+  .dial .ring { fill: none; stroke: var(--brass); stroke-width: 1.5 } .dial .tick { stroke: var(--brass); stroke-width: 1.5; opacity: .62 } .dial .tick.is-main { stroke-width: 3; opacity: 1 }
+  .dial text { fill: var(--brass); font: 600 14px/1 var(--display); text-anchor: middle; dominant-baseline: middle }
+  .dial .dark { fill: #262d5e } .dial .lit { fill: #f8edcf } .dial .sea { fill: #9c8f70; opacity: .22 }
+  .dial .hand { transform-origin: 180px 180px; rotate: var(--turn, 0deg) } .dial .hand circle { fill: var(--brass); stroke: var(--night); stroke-width: 4 }
+  .name { font-size: 40px; line-height: 50px; text-align: center } .say { text-align: center; text-wrap: balance }
+  .pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 10px } .pick .sp-input { text-align: center; font-variant-numeric: tabular-nums } .pick .sp-button { height: 48px; width: 48px; border: 1px solid var(--border); background: var(--card) }
+  .facts { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1.5px solid var(--foreground) } .facts > div { padding: 14px 6px; text-align: center } .facts > div + div { border-inline-start: 1px solid var(--hairline) }
+  .facts dt { font-size: 14px; line-height: 20px; color: var(--muted-foreground) } .facts dd { margin: 2px 0 0; font: 700 25px/34px var(--display); font-variant-numeric: tabular-nums }
+  .next { --gap: 10px } .strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
+  .strip button { display: grid; justify-items: center; gap: 6px; width: 100%; padding: 14px 2px 12px; border: 0; border-radius: 48px 48px 14px 14px; color: #f6f0df; background: var(--night); cursor: pointer; touch-action: manipulation } .strip svg { width: 44px; height: 44px } .strip .dark { fill: #333b78 } .strip .lit { fill: #f8edcf } .strip small { font-size: 13px; line-height: 18px } .strip b { font: 700 17px/22px var(--display); font-variant-numeric: tabular-nums }
+  @media (prefers-reduced-motion: no-preference) { .dial .hand { transition: rotate .7s cubic-bezier(.2, .9, .25, 1) } }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-serif">
+  <section class="sp-poster sp-stack sky" aria-live="polite">
+    <svg class="dial" viewBox="0 0 360 360" aria-hidden="true">
+      <circle class="ring" cx="180" cy="180" r="172"/><circle class="ring" cx="180" cy="180" r="136"/><g id="ticks"></g>
+      <circle class="dark" cx="180" cy="180" r="96"/><path class="lit" id="lit"/>
+      <g class="sea"><circle cx="150" cy="146" r="22"/><circle cx="196" cy="136" r="15"/><circle cx="212" cy="176" r="24"/><circle cx="156" cy="206" r="13"/><circle cx="190" cy="228" r="9"/></g>
+      <g class="hand"><circle cx="180" cy="44" r="9"/></g>
+    </svg>
+    <h1 class="sp-title-1 name" id="name"></h1>
+    <p class="say" id="say"></p>
+  </section>
+  <form class="pick" id="pick" novalidate>
+    <button class="sp-button is-icon" id="before" type="button" aria-label="前一天"><span class="sp-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
+    <label class="sp-field">换个日子，比如生日<input class="sp-input" id="day" type="date" min="1900-01-01" max="2100-12-31"></label>
+    <button class="sp-button is-icon" id="after" type="button" aria-label="后一天"><span class="sp-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
+  </form>
+  <dl class="facts"><div><dt>照亮</dt><dd id="light"></dd></div><div><dt>距新月</dt><dd id="age"></dd></div><div><dt>离满月</dt><dd id="full"></dd></div></dl>
+  <section class="sp-stack next"><h2 class="sp-title-3">接下来四个月相</h2><ul class="strip" id="strip"></ul></section>
+  <p class="sp-footnote sp-quiet">按那天北京时间晚上 8 点计算，月相时刻的误差通常在一小时内。图中是北半球看到的样子。</p>
+</main>
+<script>
+  const $ = id => document.getElementById(id), names = ["新月", "蛾眉月", "上弦月", "盈凸月", "满月", "亏凸月", "下弦月", "残月"];
+  const says = ["月亮和太阳在同一侧，整夜看不见。", "傍晚的西边天空，细细一弯。", "日落时正在南边，半夜落下。", "下午就升起，后半夜才落。", "日落时升起，亮一整夜。", "入夜后才升起，清晨还挂在西边。", "半夜升起，日出时正在南边。", "天亮前的东边天空，细细一弯。"];
+  const DAY = 864e5, rad = Math.PI / 180, turn = value => (value % 360 + 360) % 360;
+  const evening = key => Date.parse(key + "T20:00:00+08:00"), key = time => new Date(time + 8 * 36e5).toISOString().slice(0, 10);
+  // 日月黄经差：0 为新月，180 为满月。取主要周期项，误差约半度。
+  function phase(time) {
+    const t = (time / DAY + 2440587.5 - 2451545) / 36525;
+    const d = (297.8502 + 445267.1115 * t) * rad, m = (357.5291 + 35999.0503 * t) * rad, a = (134.9634 + 477198.8676 * t) * rad, f = (93.2721 + 483202.0175 * t) * rad;
+    const moon = 6.289 * Math.sin(a) + 1.274 * Math.sin(2 * d - a) + .658 * Math.sin(2 * d) + .214 * Math.sin(2 * a) - .186 * Math.sin(m) - .114 * Math.sin(2 * f);
+    return turn(d / rad + moon - 1.915 * Math.sin(m) - .02 * Math.sin(2 * m));
+  }
+  // 从 time 起按方向找到黄经差等于 angle 的时刻。
+  function reach(time, angle, direction = 1) {
+    let at = time + direction * turn(direction * (angle - phase(time))) / 360 * 29.530588 * DAY;
+    for (let step = 0; step < 6; step++) at += (turn(angle - phase(at) + 180) - 180) / 360 * 29.530588 * DAY;
+    return at;
+  }
+  // 亮面由半圆和明暗交界的半椭圆围成，右侧先亮。
+  function shape(angle, x, y, r) {
+    const bend = Math.cos(angle * rad) * r, waxing = angle < 180;
+    return `M${x} ${y - r}A${r} ${r} 0 0 ${waxing ? 1 : 0} ${x} ${y + r}A${Math.abs(bend)} ${r} 0 0 ${waxing === bend > 0 ? 0 : 1} ${x} ${y - r}Z`;
+  }
+  $("ticks").innerHTML = Array.from({length: 30}, (_, index) => `<line class="tick" x1="180" x2="180" y1="8" y2="16" transform="rotate(${index * 12} 180 180)"/>`).join("")
+    + ["新", "", "上弦", "", "满", "", "下弦", ""].map((text, index) => `<line class="tick is-main" x1="180" x2="180" y1="8" y2="${text ? 14 : 22}" transform="rotate(${index * 45} 180 180)"/>` + (text ? `<text x="${180 + 154 * Math.sin(index * 45 * rad)}" y="${180 - 154 * Math.cos(index * 45 * rad)}" transform="rotate(${[0, 0, 90, 0, 0, 0, -90][index]} ${180 + 154 * Math.sin(index * 45 * rad)} ${180 - 154 * Math.cos(index * 45 * rad)})">${text}</text>` : "")).join("");
+  function draw() {
+    const input = $("day");
+    if (!input.value || !input.validity.valid) { $("say").textContent = "请选 1900 到 2100 年之间的日期。"; return; }
+    const time = evening(input.value), angle = phase(time);
+    // 当天跨过四个主要月相时直接用主要月相命名。
+    const main = [0, 90, 180, 270].findIndex(value => Math.abs(turn(angle - value + 180) - 180) < 6.1), index = main >= 0 ? main * 2 : Math.floor(angle / 90) * 2 + 1;
+    $("name").textContent = names[index];
+    $("say").textContent = says[index];
+    $("lit").setAttribute("d", shape(angle, 180, 180, 96));
+    document.querySelector(".hand").style.setProperty("--turn", angle + "deg");
+    $("light").textContent = Math.round((1 - Math.cos(angle * rad)) * 50) + "%";
+    $("age").textContent = Math.floor((time - reach(time, 0, -1)) / DAY) + " 天";
+    $("full").textContent = main === 2 ? "今晚" : Math.max(1, Math.round((reach(time, 180) - time) / DAY)) + " 天";
+    $("before").disabled = input.value <= input.min;
+    $("after").disabled = input.value >= input.max;
+    const next = [0, 90, 180, 270].map(value => [value, reach(time + 6.2 / 360 * 29.53 * DAY, value)]).sort((a, b) => a[1] - b[1]);
+    $("strip").replaceChildren(...next.map(([value, at]) => {
+      const item = document.createElement("li"), node = document.createElement("button"), day = key(at);
+      node.type = "button";
+      node.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="dark" cx="22" cy="22" r="20"/><path class="lit" d="${value ? shape(value, 22, 22, 20) : ""}"/></svg><small>${names[value / 45]}</small><b>${Number(day.slice(5, 7))}.${Number(day.slice(8))}</b>`;
+      node.onclick = () => { input.value = day; draw(); scrollTo({top: 0}); };
+      item.append(node);
+      return item;
+    }));
+  }
+  const shift = days => { if ($("day").value) { $("day").value = key(evening($("day").value) + days * DAY); draw(); } };
+  $("before").onclick = () => shift(-1);
+  $("after").onclick = () => shift(1);
+  $("day").onchange = draw;
+  $("pick").onsubmit = event => { event.preventDefault(); draw(); };
+  $("day").value = key(Date.now());
+  draw();
+</script>
+</body>
+</html>

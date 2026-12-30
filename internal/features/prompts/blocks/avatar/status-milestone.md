@@ -1,0 +1,7 @@
+Show this exact character proudly celebrating, in a 1:1 square image.
+
+The reference image is the only authority on how this character looks. Copy its body exactly: the same silhouette and proportions, the same number and shape of limbs, each limb ending exactly the way it ends in the reference, the same face, colors, markings, surface texture, and art style, and only what it already wears. Whatever the reference does not show, this image does not show either. Only the pose and expression change.
+
+Framing: a close view, centered, at the scale of a close-up portrait, with a little open space above the head. The bottom edge of the picture cuts straight across the middle of the body. The character hugs one large, softly rounded, three-dimensional golden star against its chest with its two arms. A character without arms has the star resting snugly against its side. The star is a single solid piece, big and bold enough to read at small sizes, and its warm glow lights the character from the front. The star is the only thing added. The character beams with delight, eyes bright.
+
+Light the character with a soft directional key light, gentle fill, and a clean rim light that separates it from the backdrop, keeping the reference's own level of surface detail. The background is one clean, uniform light gray (#E9E9E9) filling the whole square edge to edge. Nothing else is in the picture, and there is no text.

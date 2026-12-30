@@ -1,0 +1,1 @@
+列出这台 iPhone 上已知的闹钟。按字面解释 state 和 needsVerification，绝不凭时间已过推断闹钟已响铃。

@@ -1,0 +1,5 @@
+# https://www.chinanews.com.cn/rss/
+id: chinanews
+engine: rss
+verticals: [news, general]
+params: {url: https://www.chinanews.com.cn/rss/scroll-news.xml}

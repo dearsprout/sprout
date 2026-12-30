@@ -1,0 +1,9 @@
+Show this exact character casting a small magic spell, in a 1:1 square image.
+
+The reference image is the only authority on how this character looks. Copy its body exactly: the same silhouette and proportions, the same number and shape of limbs, each limb ending exactly the way it ends in the reference, the same face, colors, markings, surface texture, and art style, and only what it already wears. Whatever the reference does not show, this image does not show either. Only the pose and expression change.
+
+Framing: a close view, centered, with a little open space above the head. The bottom edge of the picture cuts straight across the middle of the body. A single ball of magical light, about a third as wide as the character's head, floats just below its chin. The ball is bright and crisp with a clear round edge, and one smooth, clearly visible ribbon of light spirals once around it and begins to rise. A few fine sparkles drift close by. The light takes its hue from the character's own colors and glows softly on its front.
+
+The character holds its two arms up, one on each side of the ball, guiding the light without touching or covering it. A character without arms simply has the ball floating in front of it. The head is bowed toward the ball and the gaze rests on it, with a playful, quietly confident smile. The magic comes from the character alone, with empty hands and no tools.
+
+Light the character with a soft directional key light, gentle fill, and a clean rim light that separates it from the backdrop, keeping the reference's own level of surface detail. The background is one clean, uniform light gray (#E9E9E9) filling the whole square edge to edge. Nothing else is in the picture, and there is no text.

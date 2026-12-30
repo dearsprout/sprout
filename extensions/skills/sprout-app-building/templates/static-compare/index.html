@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>排练室对比</title>
+<style>
+  body { --seed: #7a5af5; --left: #ffd166; --right: #8f7bff }
+  .sp-page { --gap: 26px }
+  .intro { --gap: 8px }
+  .versus { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-inline: -20px; overflow: hidden }
+  .side { display: grid; align-content: start; gap: 2px; padding: 20px 18px 22px; color: #1d1433 }
+  .side:nth-of-type(1) { background: var(--left); border-radius: 0 30px 30px 0; margin-inline-end: 3px } .side:nth-of-type(2) { background: var(--right); border-radius: 30px 0 0 30px; margin-inline-start: 3px }
+  .side .sp-art { --size: 104px; margin: 0 0 8px -4px }
+  .side .sp-figure { margin-top: 10px; font-size: 44px; line-height: 48px } .side .sp-unit { color: inherit; font-size: 15px }
+  .side p:last-child { margin-top: 6px }
+  .vs { position: absolute; left: 50%; top: 76px; translate: -50% -50%; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #1d1433; color: #fff; font: 800 15px/1 ui-rounded, system-ui, sans-serif }
+  .sp-table { table-layout: fixed }
+  .sp-table th:first-child { width: 22% }
+  .sp-table thead th { font-weight: 650; padding-top: 4px }
+  .best { display: inline-block; padding: 1px 10px; margin: -1px -10px; border-radius: 99px; font-weight: 650; color: #1d1433; background: var(--left) }
+  td:last-child .best { background: var(--right) }
+  .sheet { padding-block: 10px }
+  @media (min-width: 720px) { .versus { margin-inline: 0 } .side:nth-of-type(1) { border-radius: 30px } .side:nth-of-type(2) { border-radius: 30px } .side { padding: 26px 28px } }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <header class="sp-stack intro">
+    <h1 class="sp-title-1">周六，在哪儿排练？</h1>
+    <p class="sp-quiet">四人乐队，14:00 至 17:00。示例报价已含设备费。</p>
+  </header>
+  <div class="versus">
+    <section class="side"><img class="sp-art" alt="" src="sprout-icon:guitar"><p class="sp-callout">只磨合曲目</p><h2 class="sp-title-2">南岸 A 室</h2>
+      <p class="sp-figure">240<span class="sp-unit">元</span></p><p class="sp-callout">离地铁近，每人省 15 元。</p></section>
+    <section class="side"><img class="sp-art" alt="" src="sprout-icon:studio_microphone"><p class="sp-callout">要留一版小样</p><h2 class="sp-title-2">西仓 2 室</h2>
+      <p class="sp-figure">300<span class="sp-unit">元</span></p><p class="sp-callout">能分轨录音，方便后期调整。</p></section>
+    <span class="vs" aria-hidden="true">VS</span>
+  </div>
+  <section class="sp-stack intro">
+    <div class="sp-head"><h2 class="sp-title-3">逐项对比</h2>
+      <div class="sp-segmented" role="group" aria-label="对比范围"><button type="button" aria-pressed="true">全部</button><button type="button" aria-pressed="false">只看差异</button></div></div>
+    <div class="sp-card sheet">
+      <table class="sp-table sp-callout" aria-label="两间排练室的三小时报价与设施，底色表示这一项更有优势">
+        <thead><tr><th scope="col"><span class="sp-quiet">项目</span></th><th scope="col">南岸 A 室</th><th scope="col">西仓 2 室</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">人均</th><td><span class="best">60 元</span></td><td>75 元</td></tr>
+          <tr><th scope="row">步行</th><td><span class="best">5 分钟</span></td><td>12 分钟</td></tr>
+          <tr><th scope="row">录音</th><td>立体声</td><td><span class="best">八轨分录</span></td></tr>
+          <tr data-same><th scope="row">鼓组</th><td>含镲片</td><td>含镲片</td></tr>
+          <tr data-same><th scope="row">话筒</th><td>两支</td><td>两支</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sp-footnote sp-quiet">底色表示这一项更有优势。步行时间从最近的地铁口算起。</p>
+  </section>
+</main>
+<script>
+  const modes = document.querySelectorAll('.sp-segmented button');
+  modes.forEach((button, index) => button.addEventListener('click', () => {
+    for (const other of modes) other.setAttribute('aria-pressed', String(button === other));
+    for (const row of document.querySelectorAll('[data-same]')) row.hidden = index === 1;
+  }));
+</script>
+</body>
+</html>

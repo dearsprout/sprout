@@ -1,0 +1,159 @@
+{
+  "stem": "sprout",
+  "assets": [
+    {
+      "asset": "portrait.base",
+      "part": "still",
+      "appearance": "light",
+      "file": "sprout.jpg",
+      "sha256": "9faa21c22146af642d7b61fc637d65933df28f05e14591eb2fb62955b6201bc0"
+    },
+    {
+      "asset": "status.idle",
+      "part": "still",
+      "appearance": "light",
+      "file": "sprout_still.webp",
+      "sha256": "97caa97227d435c19363c7ab05499015af0352a9812effd8032ce50963aa96ef"
+    },
+    {
+      "asset": "status.idle",
+      "part": "video",
+      "appearance": "light",
+      "file": "sprout.mp4",
+      "sha256": "d4e25666f047990c14474b0dee168ec259d4f30cb271812d575d46c744822a3f"
+    },
+    {
+      "asset": "status.working",
+      "part": "still",
+      "appearance": "light",
+      "file": "sprout_working_still.webp",
+      "sha256": "0b03a6fff8e7df5b01628cc1d50154a4d4ac1644d73fdaab1df3156df1eef9ce"
+    },
+    {
+      "asset": "status.working",
+      "part": "video",
+      "appearance": "light",
+      "file": "sprout_working.mp4",
+      "sha256": "24e6a7e21b3b54f9e4aa4d117d64a2b86b6ad42649fb714a8395a7c204547549"
+    },
+    {
+      "asset": "status.waking",
+      "part": "still",
+      "appearance": "light",
+      "file": "sprout_waking_still.webp",
+      "sha256": "b9c3f86c10f4b5593d2127f64b75c3a1788ce1ca010c31539c5c3f28f8a3b6e5"
+    },
+    {
+      "asset": "status.waking",
+      "part": "video",
+      "appearance": "light",
+      "file": "sprout_waking.mp4",
+      "sha256": "18b1c2206e8df6f2d937829f98591e8def37aba988ead488ae1f2cb65b232337"
+    },
+    {
+      "asset": "status.making_something",
+      "part": "still",
+      "appearance": "light",
+      "file": "sprout_making_something_still.webp",
+      "sha256": "13f4a284f5a83e1d81eb1a4f93c46e116653803ff75b0da8d763b16fc22718e5"
+    },
+    {
+      "asset": "status.making_something",
+      "part": "video",
+      "appearance": "light",
+      "file": "sprout_making_something.mp4",
+      "sha256": "43f169826ad54d3199dadc20cb729b6f0bb9b4ca545f59da90fd1db9d60297cf"
+    },
+    {
+      "asset": "status.milestone_level_up",
+      "part": "still",
+      "appearance": "light",
+      "file": "sprout_still.webp",
+      "sha256": "97caa97227d435c19363c7ab05499015af0352a9812effd8032ce50963aa96ef"
+    },
+    {
+      "asset": "status.milestone_level_up",
+      "part": "video",
+      "appearance": "light",
+      "file": "sprout_milestone_level_up.mp4",
+      "sha256": "241603000ce67e681a215e903f19dda2f1e95f6d83a83404410c2aa8f64f45f3"
+    },
+    {
+      "asset": "portrait.base",
+      "part": "still",
+      "appearance": "dark",
+      "file": "sprout_dark.jpg",
+      "sha256": "335522c602cc2b4098b5b63595a002adad2c5fd2e32b54308afbd6a6f9a5e1d7"
+    },
+    {
+      "asset": "status.idle",
+      "part": "still",
+      "appearance": "dark",
+      "file": "sprout_dark_still.webp",
+      "sha256": "8ce26607dc135f02ad8f54eeaea73b86cda47e00f3714de34e76416dbe04ae37"
+    },
+    {
+      "asset": "status.idle",
+      "part": "video",
+      "appearance": "dark",
+      "file": "sprout_dark.mp4",
+      "sha256": "bce229b0239651bdf99b1d09130883f8b17e5c7c17305d6277d44b6e05b1e547"
+    },
+    {
+      "asset": "status.working",
+      "part": "still",
+      "appearance": "dark",
+      "file": "sprout_working_dark_still.webp",
+      "sha256": "152d261677b00fcdc84db79a35c614e063dbe7b1da4c8f0fc526ee8655ea4fd5"
+    },
+    {
+      "asset": "status.working",
+      "part": "video",
+      "appearance": "dark",
+      "file": "sprout_working_dark.mp4",
+      "sha256": "a28b0d1d93a53327e349138ecf95c21f6c2640ce8e84998ef952ad57ca40691f"
+    },
+    {
+      "asset": "status.waking",
+      "part": "still",
+      "appearance": "dark",
+      "file": "sprout_waking_dark_still.webp",
+      "sha256": "d920b311cbe111139f2b3293a5a3354d9ec0b5b8da254d9fca95e7ba5853c540"
+    },
+    {
+      "asset": "status.waking",
+      "part": "video",
+      "appearance": "dark",
+      "file": "sprout_waking_dark.mp4",
+      "sha256": "04c23fcc4c3c144d1d9516e7c334806d9d45e99fe9a72505adfff3cc3a143513"
+    },
+    {
+      "asset": "status.making_something",
+      "part": "still",
+      "appearance": "dark",
+      "file": "sprout_making_something_dark_still.webp",
+      "sha256": "ab81f3305083ca2622c06f428385880dbd19f0f62667c7f4a3ea9eb73e5723d9"
+    },
+    {
+      "asset": "status.making_something",
+      "part": "video",
+      "appearance": "dark",
+      "file": "sprout_making_something_dark.mp4",
+      "sha256": "027c1d79b34d075ff159cf38d70dd1bc85919f94c245dfbc727e76342f5242ee"
+    },
+    {
+      "asset": "status.milestone_level_up",
+      "part": "still",
+      "appearance": "dark",
+      "file": "sprout_dark_still.webp",
+      "sha256": "8ce26607dc135f02ad8f54eeaea73b86cda47e00f3714de34e76416dbe04ae37"
+    },
+    {
+      "asset": "status.milestone_level_up",
+      "part": "video",
+      "appearance": "dark",
+      "file": "sprout_milestone_dark.mp4",
+      "sha256": "5c79de3caefe6a3afd54f248e1d69644d6cd13fdde4b8fa0df551e09272e140e"
+    }
+  ]
+}

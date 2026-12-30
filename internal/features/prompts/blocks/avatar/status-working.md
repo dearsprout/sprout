@@ -1,0 +1,7 @@
+Show this exact character absorbed in work at a laptop, in a 1:1 square image.
+
+The reference image is the only authority on how this character looks. Copy its body exactly: the same silhouette and proportions, the same number and shape of limbs, each limb ending exactly the way it ends in the reference, the same face, colors, markings, surface texture, and art style, and only what it already wears. Whatever the reference does not show, this image does not show either. Only the pose and expression change.
+
+Framing: from the chest up, the body turned about three quarters toward the right, with modest space above the head. A smooth matte light gray desktop runs edge to edge across the bottom and hides the lower body. On it stands one slim, plain laptop seen from the side, and beside it one small plain cup with a thin wisp of steam. The character rests its two arms on the keyboard, leans in slightly, and looks at the laptop screen with calm concentration, not at the viewer.
+
+Light the character with a soft directional key light, gentle fill, and a clean rim light that separates it from the backdrop, keeping the reference's own level of surface detail. The screen adds a faint glow on the face, and the objects cast gentle contact shadows on the desk. The background is one clean, uniform white (#FDFDFD) filling the whole square behind the desk. Nothing else is in the picture, and there is no text or logo.

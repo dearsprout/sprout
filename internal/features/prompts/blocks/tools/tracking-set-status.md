@@ -1,0 +1,1 @@
+将已保存的助理事项状态设为 active、paused、completed 或 archived，须传入读取返回的 revision。

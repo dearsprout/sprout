@@ -1,0 +1,5 @@
+# https://sspai.com/post/24194
+id: sspai
+engine: rss
+verticals: [news, tech]
+params: {url: https://sspai.com/feed}

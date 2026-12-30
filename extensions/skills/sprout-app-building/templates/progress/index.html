@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>进度清单</title>
+<style>
+  body { --seed: #2f5bff }
+  .sp-page { max-width: 640px; --gap: 26px }
+  .hero { --gap: 16px }
+  .hero .top { display: grid; grid-template-columns: 1fr auto; align-items: end }
+  .hero .sp-figure { font-size: 84px; line-height: 86px }
+  .hero .sp-art { --size: 104px; opacity: .001 } .hero[data-all] .sp-art { opacity: 1 }
+  .bricks { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(22px, calc((100% - 45px) / 10)), 1fr)); gap: 5px }
+  .bricks i { height: 40px; border-radius: 10px; background: var(--track) }
+  .bricks .on { background: #ffd84d }
+  .add { display: flex; gap: 8px }
+  .add input { border-radius: 999px; padding-inline: 18px }
+  .add .sp-button { width: 48px; height: 48px; flex: none }
+  .group { --gap: 10px }
+  .sp-row { flex-wrap: nowrap; --gap: 14px; min-height: 62px }
+  .sp-check::before { border-radius: 9px } .sp-check[aria-pressed=true]::before { background: #ffd84d; border-color: #ffd84d } .sp-check::after { border-color: #221a00 }
+  [data-done=true] .is-main { color: var(--muted-foreground); text-decoration: line-through; text-decoration-thickness: 1px }
+  @media (prefers-reduced-motion: no-preference) { .bricks .on:last-of-type { animation: sp-pop .3s cubic-bezier(.3, 1.6, .5, 1) } .hero[data-all] .sp-art { animation: sp-pop .5s cubic-bezier(.3, 1.8, .5, 1) } }
+  .tick { flex: none; width: 26px; height: 26px; border-radius: 9px; border: 1.75px dashed color-mix(in srgb, var(--mark) 60%, transparent) } .line { height: 1.5px; background: var(--hairline) }
+  .first { justify-content: flex-start; padding-inline: 0; color: var(--muted-foreground) }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <section class="sp-poster sp-stack hero" id="hero" aria-live="polite">
+    <div class="top"><div><h1 class="sp-title-3" id="summary">正在读取…</h1><p class="sp-figure" id="percent">—</p></div><img class="sp-art" alt="" src="sprout-icon:trophy"></div>
+    <div class="bricks" id="bricks" aria-hidden="true"></div>
+    <p class="sp-callout" id="detail"></p>
+  </section>
+  <form class="add" id="add" novalidate><input class="sp-input" id="title" maxlength="100" aria-label="新事项" placeholder="添加一件事" enterkeyhint="done"><button class="sp-button is-primary is-icon" type="submit" aria-label="添加" data-write><span class="sp-icon" data-icon="plus" aria-hidden="true"></span></button></form>
+  <ul class="sp-list" id="starters" hidden></ul>
+  <section class="sp-stack group" id="open-group" hidden><h2 class="sp-title-3">接下来</h2><ul class="sp-list" id="open"></ul></section>
+  <section class="sp-stack group" id="done-group" hidden><h2 class="sp-title-3">已完成</h2><ul class="sp-list" id="done"></ul></section>
+</main>
+<script>
+  const VIEW = "list_items";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  function row(item) {
+    const check = el("button", "sp-check");
+    check.type = "button";
+    check.dataset.write = "";
+    check.setAttribute("aria-pressed", String(item.done));
+    check.setAttribute("aria-label", (item.done ? "恢复待办：" : "标为完成：") + item.title);
+    check.onclick = () => {
+      check.setAttribute("aria-pressed", String(!item.done));
+      send("set_item_done", {id: item.id, done: !item.done});
+    };
+    const node = el("li", "sp-row", check, el("span", "is-main", item.title));
+    node.dataset.done = String(item.done);
+    return node;
+  }
+  function render({items, completed}) {
+    const left = items.length - completed;
+    $("hero").toggleAttribute("data-all", Boolean(items.length) && !left);
+    $("bricks").replaceChildren(...Array.from({length: items.length || 10}, (_, index) => el("i", index < completed ? "on" : "")));
+    $("percent").replaceChildren(items.length ? String(Math.round(completed / items.length * 100)) : "0", el("span", "sp-unit", "%"));
+    $("summary").textContent = !items.length ? "从第一件事开始" : left ? "还剩 " + left + " 件" : "全部完成";
+    $("detail").textContent = items.length ? "已完成 " + completed + " 件，共 " + items.length + " 件" : "写下来，做完就勾掉。";
+    // 还没有事项时留三行空位，点第一行开始填写。
+    $("starters").hidden = items.length > 0;
+    $("starters").replaceChildren(...(items.length ? [] : [0, 1, 2].map(index => {
+      const node = el("li", "sp-row", el("i", "tick"), index ? el("span", "is-main line") : button("第一件事是什么？", "is-ghost is-main first", () => $("title").focus()));
+      if (index) node.setAttribute("aria-hidden", "true");
+      return node;
+    })));
+    for (const [name, rows] of [["open", items.filter(item => !item.done)], ["done", items.filter(item => item.done)]]) {
+      $(name).replaceChildren(...rows.map(row));
+      $(name + "-group").hidden = !rows.length;
+    }
+  }
+  $("add").onsubmit = event => {
+    event.preventDefault();
+    send("add_item", {title: $("title").value.trim()}, () => { $("title").value = ""; });
+  };
+  refresh();
+</script>
+</body>
+</html>

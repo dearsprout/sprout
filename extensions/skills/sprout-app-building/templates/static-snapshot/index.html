@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>共享书架盘点</title>
+<style>
+  body { --seed: #d8622f; --paper: #e0b48c }
+  .sp-page { --gap: 28px }
+  .intro { --gap: 8px }
+  .hero { --gap: 12px }
+  .hero .sp-figure { font-size: 88px; line-height: 92px }
+  .hero > .sp-art { position: absolute; right: 14px; top: calc(var(--sprout-safe-top, 0px) + 78px); --size: 112px }
+  .hero h1 { padding-inline-end: 20px }
+  .stack { display: flex; align-items: flex-end; gap: 1.5px; height: 62px; margin-top: 8px; border-bottom: 5px solid var(--poster-ink) }
+  .stack i { flex: 1; height: var(--h); border-radius: 1.5px 1.5px 0 0; background: var(--poster-ink) }
+  .stack .out { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--poster-ink) 60%, transparent) }
+  .legend { --gap: 18px }
+  .shelves { --gap: 22px }
+  .shelf .line { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px }
+  .shelf .sp-number { font-size: 20px; font-weight: 650 }
+  .books { display: flex; align-items: flex-end; gap: 2px; height: 50px; border-bottom: 5px solid color-mix(in oklab, #9a6234 60%, var(--card)) }
+  .books i { flex: 0 1 11px; height: var(--h); border-radius: 2px 2px 0 0; background: var(--c); box-shadow: inset 0 6px 0 -3px rgb(255 255 255 / .4) }
+  .books .out { background: none; box-shadow: inset 0 0 0 1.25px var(--border) }
+  @media (max-width: 359px) { .hero > .sp-art { display: none } }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-serif">
+  <header class="sp-poster sp-stack hero">
+    <h1 class="sp-title-2">共享书架还有哪些书？</h1>
+    <p class="sp-figure">72<span class="sp-unit">本在架</span></p>
+    <img class="sp-art" alt="" src="sprout-icon:books">
+    <div class="stack" id="all" role="img" aria-label="共 100 本，在架 72 本，外借 28 本"></div>
+    <p class="sp-callout">一条书脊是一本书，空框是借走的 28 本。</p>
+  </header>
+  <section class="sp-stack intro">
+    <div class="sp-head"><h2 class="sp-title-3">各类还剩多少</h2>
+      <div class="sp-segmented" role="group" aria-label="显示单位"><button type="button" aria-pressed="true">本数</button><button type="button" aria-pressed="false">占比</button></div></div>
+    <div class="sp-card sp-stack shelves" aria-live="polite" id="shelves"></div>
+  </section>
+  <footer class="sp-stack intro sp-footnote sp-quiet">
+    <p>南厅阅览角的示例盘点，借还情况以现场为准。</p>
+    <p>采集于 <time datetime="2026-06-12T18:00:00+08:00">2026 年 6 月 12 日 18:00（UTC+8）</time></p>
+    <p>数据来自《六月借阅登记簿》示例，按馆藏编号去重。占比为在架本数除以该类馆藏总数。</p>
+  </footer>
+</main>
+<script>
+  const shelves = [['文学', 32, 40], ['艺术', 18, 30], ['旅行', 14, 20], ['自然', 8, 10]];
+  const buttons = document.querySelectorAll('button');
+  // 书脊高低错落只为好看，数量才是数据。
+  const heights = [100, 84, 92, 76, 96, 88, 80];
+  const spines = (count, total) => Array.from({length: total}, (_, index) => {
+    const spine = document.createElement('i');
+    spine.className = index < count ? '' : 'out';
+    spine.style.setProperty('--h', heights[(index * 5 + total) % 7] + '%');
+    return spine;
+  });
+  document.getElementById('all').append(...spines(72, 100));
+  function show(percent) {
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === Number(percent))));
+    document.getElementById('shelves').replaceChildren(...shelves.map(([label, count, total], order) => {
+      const item = document.createElement('div');
+      item.className = 'shelf';
+      const line = document.createElement('p');
+      line.className = 'line';
+      const number = document.createElement('span');
+      number.className = 'sp-number';
+      number.textContent = percent ? Math.round(count / total * 100) + '%' : count + ' / ' + total;
+      line.append(label, number);
+      const books = document.createElement('div');
+      books.className = 'books';
+      books.setAttribute('aria-hidden', 'true');
+      books.style.setProperty('--c', 'var(--series-' + (order + 1) + ')');
+      books.append(...spines(count, total));
+      item.append(line, books);
+      return item;
+    }));
+  }
+  buttons.forEach((button, i) => button.addEventListener('click', () => show(i === 1)));
+  show(false);
+</script>
+</body>
+</html>

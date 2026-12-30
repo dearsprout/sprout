@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>底片归档指南</title>
+<style>
+  body { --seed: #e2502f; --paper: #c9a27e }
+  .sp-page { max-width: 680px; --gap: 28px }
+  .intro { --gap: 10px }
+  /* 横向底片条，格数和步骤一一对应。 */
+  .film { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-inline: -20px; padding: 26px 12px; background: repeating-linear-gradient(90deg, transparent 0 7px, #f3e3cf 7px 17px, transparent 17px 24px) 0 8px/100% 9px no-repeat, repeating-linear-gradient(90deg, transparent 0 7px, #f3e3cf 7px 17px, transparent 17px 24px) 0 calc(100% - 8px)/100% 9px no-repeat, #1d120c }
+  .film button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; cursor: pointer; color: #ffe2c4; background: linear-gradient(150deg, #b7552c, #6e2a17) }
+  .film button:nth-child(2) { background: linear-gradient(150deg, #cf7a35, #7d3518) } .film button:nth-child(3) { background: linear-gradient(150deg, #a8432f, #571d16) }
+  .film .sp-art { --size: 74% }
+  .film span { position: absolute; left: 7px; top: 4px; font: 700 13px/20px ui-monospace, "SF Mono", Menlo, monospace; color: #ffd9b0 }
+  .film [aria-pressed=true] { outline: 3px solid var(--seed); outline-offset: 1px }
+  .steps { list-style: none; padding: 0; --gap: 0 }
+  .steps > li { display: grid; grid-template-columns: 58px 1fr; align-items: start }
+  .steps > li + li { border-top: 1px dashed var(--border) }
+  .index { padding-top: 12px; font: 700 22px/28px var(--display); color: var(--mark) }
+  .sp-disclosure p { max-width: 34em }
+  .example { display: inline-block; margin-top: 12px; padding: 9px 13px; border-radius: 4px; color: #1d120c; background: #ffe9a8; font: 600 15px/22px ui-monospace, "SF Mono", Menlo, monospace; rotate: -1deg }
+  .tip { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; background: var(--tint); box-shadow: none; border-radius: 10px }
+  .tip .sp-art { --size: 64px }
+  @media (min-width: 720px) { .film { margin-inline: 0; border-radius: 6px } }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-mono">
+  <header class="sp-stack intro">
+    <h1 class="sp-title-1">把一卷底片收好</h1>
+    <p class="sp-prose sp-quiet">让纸袋、扫描件和照片背面的编号互相对应，找回原片只需翻一次目录。</p>
+  </header>
+  <div class="film" role="group" aria-label="跳到步骤">
+    <button type="button" aria-label="第 1 步" aria-pressed="true"><span aria-hidden="true">1A</span><img class="sp-art" alt="" src="sprout-icon:label"></button>
+    <button type="button" aria-label="第 2 步" aria-pressed="false"><span aria-hidden="true">2A</span><img class="sp-art" alt="" src="sprout-icon:film_frames"></button>
+    <button type="button" aria-label="第 3 步" aria-pressed="false"><span aria-hidden="true">3A</span><img class="sp-art" alt="" src="sprout-icon:framed_picture"></button>
+  </div>
+  <section class="sp-stack intro">
+    <div class="sp-head"><h2 class="sp-title-3">从冲扫到入柜</h2><button class="sp-button is-ghost" id="toggle" type="button">展开全部</button></div>
+    <ol class="steps sp-stack">
+      <li><span class="index" aria-hidden="true">01</span><details class="sp-disclosure" open>
+        <summary class="sp-headline"><span>给整卷一个编号</span></summary>
+        <div><p>按拍摄月份和卷序编号，写在底片袋右上角。另外记下相机、胶卷和地点。</p><span class="example">2026-06-R03</span></div>
+      </details></li>
+      <li><span class="index" aria-hidden="true">02</span><details class="sp-disclosure">
+        <summary class="sp-headline"><span>按片边数字命名</span></summary>
+        <div><p>保留冲扫原文件。工作副本按底片边缘的格号命名，空格和重曝也沿用原编号。</p><span class="example">2026-06-R03-12A.tif</span></div>
+      </details></li>
+      <li><span class="index" aria-hidden="true">03</span><details class="sp-disclosure">
+        <summary class="sp-headline"><span>做一张索引页</span></summary>
+        <div><p>把每格缩略图按顺序排在同一页，图下标格号。索引页放在底片袋前，扫描目录里也存一份。</p></div>
+      </details></li>
+    </ol>
+  </section>
+  <aside class="sp-card tip"><img class="sp-art" alt="" src="sprout-icon:magnifying_glass_tilted_left">
+    <div><h2 class="sp-headline">收工前抽查一张</h2><p class="sp-callout sp-quiet">从扫描件的文件名出发，找到对应的卷和格，再确认画面一致。</p></div></aside>
+</main>
+<script>
+  const sections = [...document.querySelectorAll('details')];
+  const toggle = document.getElementById('toggle');
+  const sync = () => { toggle.textContent = sections.every(s => s.open) ? '收起全部' : '展开全部'; };
+  for (const section of sections) section.addEventListener('toggle', sync);
+  const frames = [...document.querySelectorAll('.film button')];
+  frames.forEach((frame, index) => frame.addEventListener('click', () => {
+    sections.forEach((section, i) => { section.open = i === index; });
+    for (const other of frames) other.setAttribute('aria-pressed', String(other === frame));
+    sections[index].scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  }));
+  toggle.addEventListener('click', () => {
+    const open = sections.some(s => !s.open);
+    for (const section of sections) section.open = open;
+  });
+</script>
+</body>
+</html>

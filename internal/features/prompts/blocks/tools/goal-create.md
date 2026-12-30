@@ -1,0 +1,1 @@
+在当前会话中保存一条用户目标。可选填写标题、摘要及分类（career、health、interests、money、productivity、relationships 或 something_else）。

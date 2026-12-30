@@ -1,0 +1,4 @@
+{
+  "choice": {"probability": 0.96, "margin": 0.5},
+  "binary": {"probability": 0.90, "margin": 0.5}
+}

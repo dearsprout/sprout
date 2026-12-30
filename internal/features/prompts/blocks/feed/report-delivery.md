@@ -1,0 +1,1 @@
+取材已结束。只调用 feed.finish_step，传 output={"findings":[{"synthesis":"用一两句写清最可靠的发现和归属，限制仅在影响判断时简写","sources":[{"url":"完整地址","title":"页面原题","published_at":null}]}]}。来源最多 4 个，照抄原文日期，无日期才填 null。省略 media。已写好报告就只传 path，没有新进展或切题材料交 output={"reason":"no_new_story"}。

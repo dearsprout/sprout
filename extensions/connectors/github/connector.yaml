@@ -1,0 +1,7 @@
+id: github
+title: GitHub
+description: 查看仓库、拉取请求、议题、版本和工作流，搜索代码，按要求评论、修改或合并。
+aliases: [gh, GitHub, PR, Issue, Release, Actions]
+require_auth: true
+auth:
+  authorize: cli

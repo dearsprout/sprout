@@ -1,0 +1,1 @@
+受托重排且已读列表后调 feed.reorder_posts。revision 取 list 的 orderRevision，不用文章修订号。常规传同表去重 post_ids（1–50项）；视图传 view_id、post_id 及本地日从1起的 position（非跨日索引）。两模式互斥；遇冲突重读再判，按成功回执确认。

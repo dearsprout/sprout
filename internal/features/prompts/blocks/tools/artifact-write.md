@@ -1,0 +1,1 @@
+写入当前会话产物。no_overwrite 默认 false，设为 true 时只新建文件，路径已存在就拒绝写入，成功时返回 artifact_id。实例文件和人设请用 file.write。

@@ -1,0 +1,7 @@
+Show this exact character asleep, in a 1:1 square image.
+
+The reference image is the only authority on how this character looks. Copy its body exactly: the same silhouette and proportions, the same number and shape of limbs, each limb ending exactly the way it ends in the reference, the same face, colors, markings, surface texture, and art style, and only what it already wears. Whatever the reference does not show, this image does not show either. Only the pose and expression change.
+
+The character has settled down where it is, body relaxed and slightly sunk, head drooping a little, eyes gently closed, in the way a body of this shape would naturally rest. A character without eyes rests by drooping, dimming, or settling instead. The complete character is centered with clean margin on all four sides and a soft contact shadow beneath it. It rests directly on the empty ground.
+
+Light the character with a soft directional key light, gentle fill, and a clean rim light that separates it from the backdrop, keeping the reference's own level of surface detail. The background is one clean, uniform light gray (#E9E9E9) filling the whole square edge to edge. Nothing else is in the picture, and there is no text.

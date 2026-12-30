@@ -1,0 +1,18 @@
+/build/
+/data/
+.env
+.env.*
+!/webui/.env.example
+/webui/node_modules/
+/webui/dist/
+/webui/*.tsbuildinfo
+/internal/shared/webassets/dist/
+/sprout
+.DS_Store
+__pycache__/
+
+/dist/
+/internal/build/
+
+# Local-only material, never committed.
+/.local/

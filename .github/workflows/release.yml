@@ -1,0 +1,52 @@
+name: 发布
+
+# 推送 v<版本> 标签后构建服务端安装包，存为草稿。
+# Mac 应用在本地签名和公证，上传到同一草稿后再公开发布。
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: 准备 Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-unknown-linux-musl
+          echo "$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin" >> "$GITHUB_PATH"
+      - name: 构建和测试
+        run: |
+          npm --prefix webui ci --no-audit --no-fund
+          npm --prefix webui run build
+          npm --prefix webui test
+          go test ./...
+      - name: 打包
+        run: scripts/build-server-package --version "${GITHUB_REF_NAME#v}"
+      - name: 核对版本
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          test "$("dist/$version/sprout-darwin-arm64" version --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')" = "$version"
+      - name: 保存草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          case "$version" in *-*) set -- --prerelease ;; *) set -- ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Sprout $version" --notes "" "$@" \
+            dist/install.sh dist/llms-install.md "dist/$version"/*

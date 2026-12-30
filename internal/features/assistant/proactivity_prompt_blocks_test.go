@@ -1,0 +1,43 @@
+package assistant
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	ideaJob "github.com/dearsprout/sprout/internal/features/ideas/daily"
+	"github.com/dearsprout/sprout/internal/features/proactivity/observer"
+	"testing"
+)
+
+// Pin the reviewed Chinese assembly, including shared research
+// contracts. Intentional prompt changes update this baseline after review.
+func TestProactivityPromptMigrationBaseline(t *testing.T) {
+	cases := []struct{ name, text, digest string }{
+		{"proactivePreparePrompt", observer.ProactivePreparePrompt(context.Background()), "952655563caa31c9759509fb33ba3b58c96bf977af905bc08972d21d79c02e62"},
+		{"proactiveSelectPrompt", observer.ProactiveSelectPrompt(context.Background()), "3d3d3ce2cbf96916820ad6866737d79c3c41295b3dd39d532bd683f36fc5effb"},
+		{"proactiveIdeaPreparePrompt", ideaJob.ProactiveIdeaPreparePrompt(context.Background()), "cf4bf4d986c3152292f51ae01fc4cc988ce36984bdfc72f6a56fd23574b4d3b1"},
+		{"proactiveDailySelectPrompt", ideaJob.ProactiveDailySelectPrompt(context.Background()), "432596d584c93ae43e6eaa5c882026678a6b6080ae571e9aae77ca2a06f47b51"},
+		{"proactiveToolsContract", observer.ProactiveToolsContract(context.Background()), "ab8eeb325386c0010b3ff51e7946059abc0ce826ca2fdacd7f1964e3e0ab1596"},
+		{"proactiveCapabilityQueryPrompt", observer.ProactiveCapabilityQueryPrompt(context.Background()), "be96d435fd2119a285bf1ee64803dd973e2305dad4e7881d524203e36f23d3f2"},
+		{"proactiveCapabilityReadPrompt", observer.ProactiveCapabilityReadPrompt(context.Background()), "5c95e55a001d27d8fd92101a983cb19eb480597a3fbbf47317007d72b2f0422d"},
+		{"proactiveCapabilityResourcePrompt", observer.ProactiveCapabilityResourcePrompt(context.Background()), "a487f71bed1ff0964fb17b46c9680773da675aeeeec348fbdc1179b69f03a048"},
+		{"proactiveDeliveryPrompt", observer.ProactiveDeliveryPrompt(context.Background()), "77d1b0d96dcc45b45652c2aecb09e8963a6f4a6e3023e89ed8e17a8bf8f68fd1"},
+		{"proactiveDeliveryReviewPrompt", observer.ProactiveDeliveryReviewPrompt(context.Background()), "6dc37305dddc927acc12cbfe85916fecf06d7d29df15485b7abb9b6715f6efd6"},
+		{"proactiveIdeaReviewPrompt", ideaJob.ProactiveIdeaReviewPrompt(context.Background()), "459d402fb676aa82fadb73c792aad363bbfe66402f363b103e9a3f3a615d58dd"},
+		{"proactiveIdeaRepairPrompt", ideaJob.ProactiveIdeaRepairPrompt(context.Background()), "f0f7ebc7abc0017001f12be54e13d0485ffcb644a2c995e95f20f1b02d1002e0"},
+		{"proactiveLocalQueryPrompt", observer.ProactiveLocalQueryPrompt(context.Background()), "5822510f2ccb0b078185fcdbd19c0aafa691463abea9689c23ed994471010247"},
+		{"proactiveLocalUserPrompt", observer.ProactiveLocalUserPrompt(context.Background()), "e895f4661a41ea1d78547e184481067a4f662bd43eaeb2ba9e8766cb23590adb"},
+		{"proactiveLocalGoalPrompt", observer.ProactiveLocalGoalPrompt(context.Background()), "7348a32e0392ee76dc7cdd3c0d69dd2400b1bf49efd3581ed59b2e3d63493d3b"},
+		{"ideaMaintenancePrompt", ideaJob.IdeaMaintenancePrompt(context.Background()), "771de19a7c4f5e14e1cd101f4fdb9033510b4a61483a6c9606d8f046ffd91993"},
+		{"ideaMaintenanceReviewPrompt", ideaJob.IdeaMaintenanceReviewPrompt(context.Background()), "223cec881e86973c9a17eb30358174e42030231122b2614528bc0af5af226cf9"},
+		{"proactiveRemainingWorkPrompt", observer.ProactiveRemainingWorkPrompt(context.Background()), "ffb29a0d33e6e587f2206fb23152fa35a7eb5c33793066a9539650abb0e78b66"},
+		{"proactiveResearchPrompt", observer.ProactiveResearchPrompt(context.Background()), "849a863b327cd9a0f2c473263fe33218a6b71edb3dcc6706dc3c8863a67d89fc"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := fmt.Sprintf("%x", sha256.Sum256([]byte(c.text))); got != c.digest {
+				t.Fatalf("instruction changed from current baseline: %s", got)
+			}
+		})
+	}
+}

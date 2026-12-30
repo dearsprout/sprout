@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>计划看板</title>
+<style>
+  body { --seed: #b7a3ff; --todo: #ffd166; --doing: #ff8a7a; --done: #7fdcb0 }
+  .sp-page { max-width: 1080px; --gap: 20px }
+  .hero { --gap: 14px }
+  .hero .sp-title-2 { font-size: 34px; line-height: 42px }
+  .hero > .sp-art { position: absolute; right: 18px; bottom: 34px; --size: 108px }
+  .hero .sp-button { align-self: flex-start }
+  .route { position: relative; display: block; height: 12px; margin-top: 8px; border-radius: 9px; background: var(--track) }
+  .route::before { content: ""; position: absolute; inset: 0 auto 0 0; width: max(12px, calc(var(--value, 0) * 100%)); border-radius: 9px; background: var(--poster-ink) }
+  #tabs { background: none; padding: 0; gap: 8px }
+  :root .sp-tinted #tabs button { min-height: 46px; border-radius: 16px; color: var(--foreground); background: color-mix(in oklab, var(--c) 28%, var(--card)); box-shadow: none }
+  :root .sp-tinted #tabs [aria-pressed=true] { background: var(--c); color: #1e1636 }
+  #tabs button:nth-child(1), [data-stage=todo] { --c: var(--todo) } #tabs button:nth-child(2), [data-stage=doing] { --c: var(--doing) } #tabs button:nth-child(3), [data-stage=done] { --c: var(--done) }
+  .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start }
+  .column { --gap: 12px }
+  .column h2 { display: flex; justify-content: space-between; padding: 10px 16px; border-radius: 16px; background: var(--c); color: #1e1636 } .column h2 .sp-quiet { color: inherit }
+  .task { --gap: 14px; padding: 18px; border-radius: 6px 24px 24px 24px; border-top: 7px solid var(--c) }
+  .open { display: block; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; text-align: start; cursor: pointer } .open .sp-headline { font-size: 18px; line-height: 26px }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px }
+  .foot .sp-button { min-height: 40px; padding-inline: 18px; font-size: 15px } .foot .is-primary { background: var(--c); color: #1e1636 }
+  .note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
+  .place { min-height: 132px; border-radius: 6px 24px 24px 24px; border-top: 7px solid var(--c); background: color-mix(in oklab, var(--c) 20%, var(--card)) } .place + .place { opacity: .62 } .place + .place + .place { opacity: .32 }
+  @media (max-width: 719px) { .columns { grid-template-columns: 1fr } .column:not([data-active]) { display: none } .column h2 { display: none } }
+  @media (min-width: 720px) { #tabs { display: none } }
+</style>
+</head>
+<body class="sp-tinted">
+<main class="sp-page sp-stack is-round">
+  <div class="sp-notice" id="notice" role="status" hidden><span id="notice-text"></span><button class="sp-button" id="retry" type="button">重试</button></div>
+  <section class="sp-poster sp-stack hero">
+    <h1 class="sp-title-2" id="summary" aria-live="polite">正在读取…</h1>
+    <button class="sp-button is-primary" id="add" type="button" data-write><span class="sp-icon" data-icon="plus" aria-hidden="true"></span>任务</button>
+    <img class="sp-art" alt="" src="sprout-icon:toolbox">
+    <span class="route" id="meter"></span>
+  </section>
+  <div class="sp-segmented" role="group" aria-label="阶段" id="tabs"></div>
+  <div class="columns" id="columns"></div>
+</main>
+<dialog class="sp-page sp-sheet" id="editor" aria-labelledby="heading"><form class="sp-stack" id="entry" novalidate>
+  <div class="sp-head"><h2 class="sp-title-3" id="heading">新任务</h2><button class="sp-button is-ghost" type="button" data-close>取消</button></div>
+  <label class="sp-field">任务<input class="sp-input" id="title" maxlength="80"></label>
+  <label class="sp-field">说明（选填）<textarea class="sp-textarea" id="note" rows="3" maxlength="300"></textarea></label>
+  <label class="sp-field">截止日期（选填）<input class="sp-input" id="due" type="date"></label>
+  <div class="sp-segmented" role="group" aria-label="阶段" id="stage-input"></div>
+  <button class="sp-button is-primary is-wide" type="submit" data-write>保存</button>
+  <button class="sp-button is-ghost" id="remove" type="button" data-write hidden>删除任务</button>
+</form></dialog>
+<script>
+  const VIEW = "board";
+  // 通用读写：各动态样例共用。VIEW 是主查询名，render 负责绘制查询结果。
+  const {query, action, subscribe, newActionId} = window.sproutApp;
+  const $ = id => document.getElementById(id);
+  let viewArgs = {}, sequence = 0, revision = 0, pending, again, busy = false, stale = false;
+
+  function el(tag, className = "", ...children) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children.filter(child => child || child === 0));
+    return node;
+  }
+  function icon(name) {
+    const node = el("span", "sp-icon");
+    node.dataset.icon = name;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  function button(label, className, onclick, iconName) {
+    const node = el("button", "sp-button " + className, iconName && icon(iconName), className.includes("is-icon") ? "" : label);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.dataset.write = "";
+    node.onclick = onclick;
+    return node;
+  }
+  // 弹层打开时提示显示在弹层内，否则显示在页面顶部。
+  function notify(text = "", danger = false, retry) {
+    const notice = $("notice");
+    (document.querySelector("dialog[open] form") ?? document.querySelector("main")).prepend(notice);
+    $("notice-text").textContent = text;
+    notice.classList.toggle("is-danger", danger);
+    notice.hidden = !text;
+    again = retry;
+    $("retry").hidden = !retry;
+  }
+  // 提交未确认或应用换版时锁住写入控件，草稿原样保留。
+  function lock() {
+    const blocked = busy || Boolean(pending) || stale;
+    for (const node of document.querySelectorAll("[data-write]")) node.disabled = blocked;
+    for (const node of document.querySelectorAll("form :is(input, textarea)")) node.readOnly = busy || Boolean(pending);
+  }
+  // 删除先显示确认文案，再按一次才执行。弹层关闭时恢复原文案。
+  function confirmed(node) {
+    if (node.dataset.label) return true;
+    node.dataset.label = node.textContent;
+    node.textContent = "确认删除";
+    node.classList.add("is-danger");
+    return false;
+  }
+  // 本地日期，格式 YYYY-MM-DD。
+  function dayKey(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  }
+  function upgrade() {
+    stale = true;
+    lock();
+    notify("应用有新版。请先留好未保存的内容，再从顶部载入。");
+  }
+  async function refresh() {
+    const request = ++sequence;
+    try {
+      const reply = await query(VIEW, viewArgs);
+      if (request !== sequence || reply.revision < revision) return;
+      revision = reply.revision;
+      render(reply.data);
+      if (again === refresh) notify();
+      lock();
+    } catch (error) {
+      if (request !== sequence) return;
+      if (error.code === "publication_changed") upgrade();
+      else if (!pending) notify("暂时读不到最新内容。", true, refresh);
+    }
+  }
+  // 回执不明时沿用同一调用 ID 和参数重试，不会重复保存。
+  async function send(name, args, done) {
+    if (busy || stale) return;
+    pending ??= {name, args, done, id: newActionId()};
+    busy = true;
+    lock();
+    const current = pending;
+    try {
+      const reply = await action(current.name, current.args, current.id);
+      pending = undefined;
+      revision = Math.max(revision, reply.revision);
+      if (reply.data?.error) notify(reply.data.error, true);
+      else {
+        notify();
+        current.done?.(reply);
+      }
+      await refresh();
+    } catch (error) {
+      if (error.code === "publication_changed") upgrade();
+      else if (error.code === "app_state_changed") {
+        pending = undefined;
+        notify("内容刚有更新，请核对后再提交。", true);
+        await refresh();
+      } else notify("还没确认是否保存成功。", true, () => send(current.name, current.args, current.done));
+    } finally {
+      busy = false;
+      lock();
+    }
+  }
+  $("retry").onclick = () => again?.();
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      for (const node of dialog.querySelectorAll("[data-label]")) {
+        node.textContent = node.dataset.label;
+        node.classList.remove("is-danger");
+        delete node.dataset.label;
+      }
+      if (pending || stale) document.querySelector("main").prepend($("notice"));
+      else if (dialog.contains($("notice"))) notify();
+    });
+  }
+  subscribe(event => {
+    if (event.type === "publication_changed") upgrade();
+    if (event.type === "resync" || (event.type === "invalidated" && (event.queries ?? [VIEW]).includes(VIEW))) refresh();
+  });
+  const stages = [["todo", "待办"], ["doing", "进行中"], ["done", "已完成"]], blanks = {todo: "写下第一步", doing: "放一件正在做的事", done: "补记一件做完的事"};
+  let tasks = [], active, stage = "todo", editing;
+  function options(target, list, current, choose) {
+    target.replaceChildren(...list.map(([value, text]) => {
+      const node = el("button", "", text);
+      node.type = "button";
+      node.setAttribute("aria-pressed", String(value === current));
+      node.onclick = () => choose(value);
+      return node;
+    }));
+  }
+  function due(task) {
+    if (!task.due) return el("span");
+    const left = Math.round((Date.parse(task.due) - Date.parse(dayKey())) / 864e5), done = task.stage === "done";
+    const text = done || left > 7 || left < -30 ? Number(task.due.slice(5, 7)) + " 月 " + Number(task.due.slice(8)) + " 日" : left < 0 ? "逾期 " + -left + " 天" : left === 0 ? "今天截止" : "还有 " + left + " 天";
+    return el("span", "sp-badge" + (done ? "" : left < 0 ? " is-danger" : left <= 1 ? " is-warning" : ""), icon("clock"), text);
+  }
+  function card(task) {
+    const title = el("button", "open", el("span", "sp-headline", task.title), task.note && el("span", "note sp-callout sp-quiet", task.note));
+    title.type = "button";
+    title.dataset.write = "";
+    title.setAttribute("aria-label", "编辑 " + task.title);
+    title.onclick = () => open(task);
+    const next = {todo: ["doing", "开始"], doing: ["done", "完成"], done: ["doing", "重新打开"]}[task.stage];
+    const move = button(next[1], task.stage === "doing" ? "is-primary" : "is-secondary", () => send("edit_task", {...task, stage: next[0]}));
+    move.setAttribute("aria-label", next[1] + "：" + task.title);
+    return el("article", "sp-card sp-stack task", title, el("div", "foot", due(task), move));
+  }
+  // 空列留出三张卡片的位置，第一张用来新建。
+  function places(value) {
+    const first = button(blanks[value], "", () => open(undefined, value), "plus");
+    first.className = "sp-slot place";
+    return [first, ...[1, 2].map(() => { const node = el("span", "sp-slot place"); node.setAttribute("aria-hidden", "true"); return node; })];
+  }
+  function draw() {
+    const of = value => tasks.filter(task => task.stage === value).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")), done = of("done").length;
+    active ??= of("doing").length ? "doing" : "todo";
+    $("summary").textContent = !tasks.length ? "把计划拆成几步" : done === tasks.length ? "全部完成" : "完成 " + done + " / " + tasks.length;
+    $("meter").style.setProperty("--value", tasks.length ? done / tasks.length : 0);
+    options($("tabs"), stages.map(([value, text]) => [value, text + " " + of(value).length]), active, value => { active = value; draw(); });
+    $("columns").replaceChildren(...stages.map(([value, text]) => {
+      const rows = of(value), node = el("section", "sp-stack column", el("h2", "sp-headline", text, el("span", "sp-quiet", String(rows.length))), ...(rows.length ? rows.map(card) : places(value)));
+      node.setAttribute("aria-label", text);
+      node.dataset.stage = value;
+      if (value === active) node.dataset.active = "";
+      return node;
+    }));
+    lock();
+  }
+  function render(data) { tasks = data.tasks; draw(); }
+  const choices = () => options($("stage-input"), stages, stage, value => { stage = value; choices(); });
+  function open(task, first = "todo") {
+    editing = task;
+    $("heading").textContent = task ? "编辑任务" : "新任务";
+    for (const key of ["title", "note", "due"]) $(key).value = task?.[key] ?? "";
+    stage = task?.stage ?? first;
+    $("remove").hidden = !task;
+    choices();
+    $("editor").showModal();
+    if (task) $("editor").focus(); else $("title").focus();
+  }
+  const finish = () => $("editor").close();
+  $("add").onclick = () => open();
+  $("entry").onsubmit = event => {
+    event.preventDefault();
+    const args = {title: $("title").value, note: $("note").value, due: $("due").value, stage};
+    if (editing) send("edit_task", {...args, id: editing.id, version: editing.version}, finish);
+    else send("add_task", args, () => { active = args.stage; finish(); });
+  };
+  $("remove").onclick = () => { if (confirmed($("remove"))) send("delete_task", {id: editing.id, version: editing.version}, finish); };
+  refresh();
+</script>
+</body>
+</html>
