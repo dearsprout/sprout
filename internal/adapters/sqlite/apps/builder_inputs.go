@@ -31,10 +31,10 @@ func buildReceipt(ctx context.Context, db common.RunReader, w workdata.Work, id 
 // Active editors also exclude other sessions and explicit fresh edits.
 func existingBuild(ctx context.Context, tx *common.Tx, w workdata.Work, brief appsdata.Brief) (appsdata.BuildReceipt, bool, error) {
 	var id, session, state string
-	var closing, waiting, published bool
+	var closing, waiting, published, upgrading bool
 	err := tx.QueryRowContext(ctx, `SELECT b.payload_json->>'id', w.session_id,w.status,
  coalesce(c.cursor_json->>'Completed',0), b.payload_json->>'question' IS NOT NULL AND b.payload_json->>'answer' IS NULL,
- b.payload_json->>'published' IS NOT NULL
+ b.payload_json->>'published' IS NOT NULL, coalesce(b.payload_json->>'$.brief.upgrade_to_dynamic',0)
  FROM active_work_items w JOIN work_records b USING(work_id)
  LEFT JOIN run_cursors c ON c.run_id=w.work_id
  WHERE w.kind='subagent' AND b.domain=?1
@@ -42,7 +42,7 @@ func existingBuild(ctx context.Context, tx *common.Tx, w workdata.Work, brief ap
  AND (w.session_id=?3 OR w.status IN ('queued','running'))) OR
  (?2='' AND w.session_id=?3 AND b.payload_json->>'$.brief.app_id' IS NULL AND b.payload_json->>'$.brief.title'=?4))
  AND NOT EXISTS(SELECT 1 FROM active_work_items n WHERE n.session_id=w.session_id AND n.metadata_json->>'previousRunId'=w.work_id)
- ORDER BY w.status IN ('queued','running') DESC, (b.payload_json->>'question' IS NOT NULL AND b.payload_json->>'answer' IS NULL) DESC, w.created_at DESC,w.rowid DESC LIMIT 1`, builderRole, brief.AppID, w.SessionID, brief.Title).Scan(&id, &session, &state, &closing, &waiting, &published)
+ ORDER BY w.status IN ('queued','running') DESC, (b.payload_json->>'question' IS NOT NULL AND b.payload_json->>'answer' IS NULL) DESC, w.created_at DESC,w.rowid DESC LIMIT 1`, builderRole, brief.AppID, w.SessionID, brief.Title).Scan(&id, &session, &state, &closing, &waiting, &published, &upgrading)
 	if errors.Is(err, sql.ErrNoRows) {
 		return appsdata.BuildReceipt{}, false, nil
 	}
@@ -53,6 +53,12 @@ func existingBuild(ctx context.Context, tx *common.Tx, w workdata.Work, brief ap
 		return appsdata.BuildReceipt{}, false, fmt.Errorf("%w: 该应用正在其他会话中搭建，本次未执行。", recorderr.ErrInvalid)
 	}
 	live := state == "queued" || state == "running"
+	if brief.UpgradeToDynamic && !upgrading {
+		if live {
+			return appsdata.BuildReceipt{}, false, fmt.Errorf("%w: 原空间还有搭建任务，请在任务结束后再升级。", recorderr.ErrInvalid)
+		}
+		return appsdata.BuildReceipt{}, false, nil
+	}
 	if (!live && (published || state == "completed" && !waiting)) || (brief.ForceNew && (!live || brief.AppID == "")) {
 		return appsdata.BuildReceipt{}, false, nil
 	}

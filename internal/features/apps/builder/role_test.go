@@ -72,7 +72,7 @@ func TestBuilderReceivesOnlyAssistantNameOutsideReviews(t *testing.T) {
 	if got := x.Agent.Prompts[0].Body; got != instructions(ctx, x.build.Brief)+"\n<identity_profile>\n{\"name\":\"青芽\"}\n</identity_profile>\n" {
 		t.Fatal("builder identity must contain only the assistant name")
 	}
-	requests, err := x.reviewRequests(ctx, dynamicdata.Source{}, "source", nil, Report{}, &Reviews{})
+	requests, err := x.reviewRequests(ctx, dynamicdata.Source{}, "source", nil, Report{}, &Reviews{}, nil)
 	if err != nil || len(requests) != 3 {
 		t.Fatalf("review requests: %d, %v", len(requests), err)
 	}
@@ -210,9 +210,13 @@ func TestStagesAndPlan(t *testing.T) {
 		}
 		delete(invalid, key)
 		args["design_brief"] = json.RawMessage(encode(invalid))
-		if _, err := parsePlan(args, x.build); err == nil {
-			t.Fatal("accepted missing", key)
+		if _, err := parsePlan(args, x.build); err != nil {
+			t.Fatal("rejected partial design", key, err)
 		}
+	}
+	delete(args, "design_brief")
+	if _, err := parsePlan(args, x.build); err != nil {
+		t.Fatal(err)
 	}
 	extra := maps.Clone(plan.Design)
 	extra["direction"] = "旧字段"
@@ -419,5 +423,59 @@ func TestCompactBuilderReads(t *testing.T) {
 	got, err := x.Resolve(t.Context(), items)
 	if err != nil || got[1].Text() == body || got[3].Text() != body || items[1].Text() != body || got[1].CallID() != "one" {
 		t.Fatal("compaction changed original or lost current read", err)
+	}
+}
+
+type staticReadFiles struct{ testFiles }
+
+func (*staticReadFiles) ModelFileReceipt(files.ModelFileRequest) (string, bool, error) {
+	return "", false, nil
+}
+func (*staticReadFiles) ReadForModel(_ context.Context, _, p string, _, _ int64) (string, error) {
+	if p != "apps/task" {
+		return "", fmt.Errorf("unexpected read %s", p)
+	}
+	return "index.html", nil
+}
+func (*staticReadFiles) SnapshotText(_ context.Context, _, p string) (files.Document, error) {
+	if p != "apps/task/index.html" {
+		return files.Document{}, fmt.Errorf("unexpected snapshot %s", p)
+	}
+	return files.Document{Text: "page", Exists: true}, nil
+}
+func (*staticReadFiles) CommitText(_ context.Context, _ files.ModelFileRequest, docs map[string]*files.Document, _ string) error {
+	if len(docs) != 1 || docs["apps/task/index.html"] == nil || docs["apps/task/index.html"].Dirty {
+		return fmt.Errorf("unexpected commit")
+	}
+	return nil
+}
+func TestStaticMissingReads(t *testing.T) {
+	x, _ := newReview(t)
+	x.Files = &staticReadFiles{}
+	x.build.ID = "task"
+	x.build.Brief.Kind = "static"
+	for _, path := range []string{"server.js", "apps/task/state.json"} {
+		r, err := x.file(t.Context(), tool.Call{ToolCall: llm.ToolCall{Name: "file.read"}}, tool.Arguments{"path": json.RawMessage(encode(path))})
+		if err != nil || r.IsError || !strings.Contains(r.Text, "不存在") {
+			t.Fatal(r, err)
+		}
+	}
+	run := func(code string) (string, error) {
+		batch := files.Batch{Service: x.Files, Request: files.ModelFileRequest{Mode: "tool.exec", Content: code}, Resolve: x.resolvePath, Allow: x.allowBatch, ReadExtra: x.readExtra}
+		return batch.Run(t.Context())
+	}
+	for _, code := range []string{
+		`const out={}; for(const f of ["index.html","server.js","state.json"]){try{const r=await tools.file.read({path:f});out[f]=r.text.length}catch(e){out[f]="MISSING"}} const ls=await tools.file.read({path:"."});return {out,ls:ls.text.slice(0,2000)}`,
+		`return Promise.all(["index.html","server.js","state.json"].map(path=>tools.file.read({path})))`,
+	} {
+		result, err := run(code)
+		if err != nil || !strings.Contains(result, `"missing":["server.js","state.json"]`) || !strings.Contains(result, "index.html") {
+			t.Fatal(result, err)
+		}
+	}
+	for _, code := range []string{`await tools.file.write({path:"server.js",content:"x"})`, `await tools.file.read({path:"apps/other/state.json"})`} {
+		if result, err := run(code); err == nil || result != "" {
+			t.Fatal(result, err)
+		}
 	}
 }

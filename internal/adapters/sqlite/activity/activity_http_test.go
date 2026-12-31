@@ -341,8 +341,8 @@ func TestActivityHTTPMonitorSummarizesEvidenceWithoutExecutingTools(t *testing.T
 	}
 	var report server.ActivityReport
 	f.request(t, "GET", "/api/v1/activity/"+f.w.ID+"/actions/"+transaction.ToolIdentity(f.w.ID, "bad-tool", 1), nil, 200, &report)
-	if report.Text != "写入返回权限错误，等待审批。" {
-		t.Fatal("monitor appended raw evidence", report)
+	if !strings.Contains(report.Text, "permission denied") || !strings.Contains(report.Text, "report.md") {
+		t.Fatal("short receipt was replaced", report)
 	}
 	messages, err := f.s.Messages(f.ctx, f.sid, 100)
 	sqltest.Require(t, err)

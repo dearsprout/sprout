@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -54,7 +56,9 @@ func StartLocked(ctx context.Context, host Host, cfg Instance) (Status, error) {
 	defer ticker.Stop()
 	for {
 		status, err := host.Probe(ctx, cfg.Home)
-		if err == nil || (!errors.Is(err, ErrStopped) && ctx.Err() == nil) {
+		var timeout net.Error
+		transient := errors.Is(err, ErrStopped) || errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET) || (errors.As(err, &timeout) && timeout.Timeout())
+		if err == nil || (!transient && ctx.Err() == nil) {
 			return status, err
 		}
 		if exitErr != nil && ctx.Err() == nil {

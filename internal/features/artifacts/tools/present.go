@@ -163,7 +163,7 @@ func (r *Tools) RecoverArtifact(ctx context.Context, w assistantdata.Invocation)
 		return "", false, err
 	}
 	var result any = artifactsdata.Result(item)
-	if w.Call.Name == artifactsdata.GenerateArtifactVideo || w.Call.Name == artifactsdata.GenerateArtifactImage {
+	if w.Call.Name == "app.preview" || w.Call.Name == artifactsdata.GenerateArtifactVideo || w.Call.Name == artifactsdata.GenerateArtifactImage {
 		result = artifactsdata.GeneratedResult(item)
 	}
 	raw, err := json.Marshal(result)

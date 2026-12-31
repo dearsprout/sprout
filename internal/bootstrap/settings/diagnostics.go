@@ -72,7 +72,7 @@ func Diagnose(ctx context.Context, cfg Options, probe bool) ([]control.Diagnosti
 		check("modelProbe", err)
 	} else if probe && modelErr == nil {
 		// Fixed diagnostic input has no user content and is never persisted as a work.
-		_, e = inference.New(cfg.Model).Complete(ctx, llm.Request{Model: cfg.Model.Model, Thinking: cfg.BuiltinRole("main").Thinking, Messages: runagent.Messages([]runagent.Item{runagent.Text("user", "Reply with OK.")})}, nil)
+		_, e = inference.New(cfg.Model).Complete(ctx, llm.Request{Model: cfg.Model.Model, Thinking: effectiveBuiltin(cfg, "main").Thinking, Messages: runagent.Messages([]runagent.Item{runagent.Text("user", "Reply with OK.")})}, nil)
 		if e != nil {
 			e = errors.New("model probe failed; check provider availability and credentials")
 		}

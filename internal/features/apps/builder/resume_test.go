@@ -75,8 +75,8 @@ func TestResumeRequiresFullEvidenceThenIncrementalReview(t *testing.T) {
 	runAudit(t, x, 3)
 	f.html = `<!doctype html><html lang="zh-CN"><head></head><body>周报</body></html>`
 	runAudit(t, x, 4)
-	for _, inputs := range [][]string{content, security} {
-		if len(inputs) != 2 || !strings.Contains(inputs[0], "改为按周") || !strings.Contains(inputs[0], "previous_review") || strings.Contains(inputs[0], `"repair"`) || !strings.Contains(inputs[1], `"repair"`) {
+	for i, inputs := range [][]string{content, security} {
+		if len(inputs) != i+1 || !strings.Contains(inputs[0], "改为按周") || !strings.Contains(inputs[0], "previous_review") || strings.Contains(inputs[0], `"repair"`) || i == 1 && !strings.Contains(inputs[1], `"repair"`) {
 			t.Fatal(inputs)
 		}
 	}

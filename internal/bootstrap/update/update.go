@@ -83,6 +83,18 @@ func (s *Record) finish(err error) {
 	s.Automatic = false
 	s.Handoff = time.Time{}
 }
+func (cfg Options) report(line string) {
+	if cfg.progress != nil {
+		cfg.progress(line)
+	}
+}
+func busyAt(home string) error {
+	phase := map[string]string{"checking": "检查版本", "downloading": "下载或校验升级文件", "waiting": "等待服务空闲", "installing": "切换版本或恢复服务"}[Read(home).State]
+	if phase == "" {
+		return Busy()
+	}
+	return releaseinfo.Problem("update_busy", "正在"+phase+"，请等本次更新结束后重试。")
+}
 func Busy() error {
 	return releaseinfo.Problem("update_busy", "正在检查或安装更新，请稍后再试。")
 }
@@ -97,7 +109,7 @@ func (cfg Options) begin(operation string) (Record, func(), error) {
 	}
 	unlock, err := service.Lock(cfg.Home, updateLock)
 	if err != nil {
-		return s, nil, Busy()
+		return s, nil, busyAt(cfg.Home)
 	}
 	s = Read(cfg.Home)
 	s.CurrentVersion = releaseinfo.BuildVersion
@@ -133,6 +145,12 @@ func (cfg Options) lookup(ctx context.Context, s *Record, base, version string) 
 		return err
 	}
 	m, err := cfg.readRelease(ctx, base, version)
+	// An older public release is not an installation request. Keep explicit
+	// version checks and every installation subject to downgrade protection.
+	if err != nil && version == "" && failure(err).Code == "update_downgrade" && validVersion(s.CurrentVersion) && semver.Compare("v"+m.Version, "v"+s.CurrentVersion) < 0 {
+		s.State = "idle"
+		return s.Save(cfg.Home)
+	}
 	if err != nil {
 		s.Error = failure(err)
 		s.State = "failed"
@@ -167,6 +185,8 @@ func (s *Record) prepare(home string, chat, auto bool) error {
 }
 
 func (cfg Options) Command(ctx context.Context, o control.UpdateOptions) (updates.UpdateStatus, error) {
+	cfg.progress = o.Progress
+	cfg.report("正在检查更新…")
 	limit := time.Duration(0)
 	if o.Operation != "" {
 		// The submitting service has to finish publishing the handoff first.
@@ -217,7 +237,9 @@ func (cfg Options) Command(ctx context.Context, o control.UpdateOptions) (update
 
 type Options struct {
 	config.Config
-	Route *outbound.Route
+	Route      *outbound.Route
+	CheckToken func() error
+	progress   func(string)
 }
 
 type Control struct {

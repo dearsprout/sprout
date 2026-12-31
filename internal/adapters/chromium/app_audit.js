@@ -1,6 +1,7 @@
 // Runs in the opaque child. Only bounded, non-executable diagnostics cross
 // the frame boundary. Sample after both fonts and the query bridge settle.
 (() => {
+ const nextFrame=requestAnimationFrame.bind(window);
  const canvas = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
  canvas.canvas.width = canvas.canvas.height = 1;
  function rgba(value) {
@@ -39,7 +40,9 @@
      const id=el.localName+(el.id?'#'+el.id:'.'+String(el.className).slice(0,60));
      const text=[...el.childNodes].some(n=>n.nodeType===3 && n.nodeValue.trim());
      const style=getComputedStyle(el);
-     if ((style.position==='fixed'||style.position==='sticky') && r.right>0 && r.left<innerWidth && r.bottom>0 && r.top<innerHeight && obscured.length<40) {
+     const dock=el.closest('body.sp-immersive > .sp-dock');
+     const dockControl=dock && (text || el.matches('button,input,select,textarea,a[href],[role=button],[role=tab]'));
+     if ((dock ? dockControl : style.position==='fixed'||style.position==='sticky') && r.right>0 && r.left<innerWidth && r.bottom>0 && r.top<innerHeight && obscured.length<40) {
        const edges=[];
        if (top && r.top<top) edges.push('top');
        if (bottom && r.bottom>innerHeight-bottom) edges.push('bottom');
@@ -57,7 +60,48 @@
    }
    return {type:'diagnostics',obscured,small,contrast:contrastIssues,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
  }
+ // The first paint has already been captured. Probe the largest visible
+ // vertical scroller in this disposable frame without dispatching clicks.
+ function scrollEnd() {
+   let scroller=null, area=0;
+   for(const el of [document.scrollingElement,...document.querySelectorAll('body,body *')]){
+     if(!el || el.scrollHeight<=el.clientHeight+1 || el.clientHeight<80)continue;
+     const root=el===document.scrollingElement;
+     if(!root&&!/^(auto|scroll)$/.test(getComputedStyle(el).overflowY))continue;
+     const r=el.getBoundingClientRect();
+     const size=root?innerWidth*innerHeight:
+       Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left))*Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top));
+     if(size>area){scroller=el;area=size;}
+   }
+   if(scroller)scroller.scrollTo({top:scroller.scrollHeight,behavior:'instant'});
+   return scroller;
+ }
+ function coveredTail(scroller){
+   if(!scroller.scrollTop || scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop>2)return false;
+   const bottom=Math.min(innerHeight,scroller.getBoundingClientRect().bottom);
+   for(const el of scroller.querySelectorAll('*')){
+     if(!el.matches('button,a[href],input,select,textarea,[role=button]')&&
+       ![...el.childNodes].some(n=>n.nodeType===3&&n.nodeValue.trim()))continue;
+     const r=el.getBoundingClientRect();
+     if(!r.width||!r.height||r.bottom<innerHeight-200||r.top>=bottom)continue;
+     const x=(r.left+r.right)/2,y=Math.min(r.bottom-1,bottom-1);
+     const stack=document.elementsFromPoint(x,y);
+     if(!stack.includes(el))continue;
+     for(let hit=stack[0];hit&&!hit.contains(el)&&!el.contains(hit);hit=hit.parentElement){
+       if(['fixed','sticky'].includes(getComputedStyle(hit).position))return true;
+     }
+   }
+   return false;
+ }
  addEventListener('message',e=>{
-   if(e.source===parent&&e.data?.inspect===true)parent.postMessage(inspect(),'*');
+   if(e.source!==parent||e.data?.inspect!==true)return;
+   const result=inspect();
+   let scroller;
+   try { scroller=scrollEnd(); } catch { /* Optional evidence only. */ }
+   if(!scroller){parent.postMessage(result,'*');return;}
+   nextFrame(()=>nextFrame(()=>{
+     try { result.tailCovered=coveredTail(scroller); }
+     finally { parent.postMessage(result,'*'); }
+   }));
  });
 })();

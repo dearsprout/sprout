@@ -55,6 +55,7 @@
       sync();
       reportBackground();
     } else if (data.type === 'sprout.app.insets' && Number.isFinite(data.top) && Number.isFinite(data.bottom)) {
+      root.style.setProperty('--sprout-dock-offset', data.hasTabBar === true ? '10px' : '-14px');
       for (const edge of ['top','bottom']) {
         root.style.setProperty('--sprout-safe-' + edge, px(data[edge]));
         root.style.setProperty('padding-' + edge, px(data[edge]), 'important');

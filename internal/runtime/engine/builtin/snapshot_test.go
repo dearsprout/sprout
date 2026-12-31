@@ -13,6 +13,34 @@ import (
 	"github.com/dearsprout/sprout/internal/runtime/tool"
 )
 
+func TestPressureAndOverflowRecovery(t *testing.T) {
+	if compactLimit(1_000_000, .5) != 500000 || compactLimit(8000, .8) != 6400 || compactLimit(0, .8) != 0 {
+		t.Fatal("unexpected budget")
+	}
+	call := func(id string) agent.Item {
+		return agent.Assistant("", tool.Call{ToolCall: llm.ToolCall{ID: id, Name: "file.read", Arguments: "{}"}})
+	}
+	body := strings.Repeat("旧内容", 2000)
+	history := []agent.Item{call("a"), agent.ToolResult("a", 1, "", body), call("b"), agent.ToolResult("b", 2, "", "latest")}
+	repl, err := ShortenOldResults()(t.Context(), agent.CompactInput{Items: history, KeepRecent: 1})
+	if err != nil || len(repl) != 1 || len(repl[0].Text()) > 2000 || repl[0].CallID() != "a" || history[1].Text() != body {
+		t.Fatal("bad excerpt", err)
+	}
+	script := &llmtest.Script{Replies: []llmtest.Reply{
+		{Err: &llm.HTTPError{StatusCode: 400, ResponseSummary: "code=context_length_exceeded"}},
+		{Response: llm.Response{Message: llm.Assistant("done")}},
+	}}
+	a := agent.Agent{ID: "test", Model: agent.Model{Ref: "p/m"}, Budget: agent.Budget{MaxSteps: 2, MaxAttempts: 2}, Context: agent.ContextPolicy{CompactAt: .8, KeepRecent: 4}, Compact: []agent.Compactor{ShortenOldResults()}}
+	_, err = NewRunner(Deps{LLM: script, Log: &agent.MemoryLog{}}).Run(t.Context(), &a, agent.RunInput{RunID: "pressure", History: history, Input: []agent.Item{agent.Text("user", "continue")}}, nil)
+	if err != nil || len(script.Requests) != 2 {
+		t.Fatal(err, len(script.Requests))
+	}
+	q := script.Requests[1]
+	if q.Messages[1].Text() != "[omitted]" || q.Messages[3].Text() != "latest" || q.Messages[4].Text() != "continue" {
+		t.Fatal("bad reduced request")
+	}
+}
+
 func TestResumePinsStaticAndCompactsCommittedReceipts(t *testing.T) {
 	script := &llmtest.Script{Replies: []llmtest.Reply{
 		{Response: llm.Response{Message: llm.Assistant("", llm.ToolCall{Name: "file.read", ID: "c", Arguments: "{}"})}},

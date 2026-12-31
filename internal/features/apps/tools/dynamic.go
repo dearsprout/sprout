@@ -24,13 +24,25 @@ func (r *Tools) RegisterDynamicAppPlanning() {
 		CurrentDynamicAppDefinition(context.Context, string) (string, dynamicdata.Definition, error)
 	})
 	if ok {
-		r.Add(InspectDynamicApp, "tools/app-inspect", tooldata.Use(tooldata.Serial, tooldata.Foreground, tooldata.Deferred, tooldata.Standard, tooldata.Show(tooldata.Plain, "检查动态应用", tooldata.Generic, tooldata.NoActivity)),
+		r.Add(InspectDynamicApp, "tools/app-inspect", tooldata.Use(tooldata.Serial, tooldata.Foreground, tooldata.Deferred, tooldata.Standard, tooldata.Show(tooldata.Plain, "检查应用", tooldata.Generic, tooldata.NoActivity)),
 			[]rttool.Field{rttool.Required("app_id")}, func(ctx context.Context, _ assistantdata.Invocation, a rttool.Arguments) (any, error) {
+				if store, ok := r.Store.(interface {
+					AppHead(context.Context, string) (string, string, error)
+				}); ok {
+					kind, version, err := store.AppHead(ctx, a.Text("app_id"))
+					if err != nil {
+						return nil, err
+					}
+					if kind == "static" {
+						return map[string]string{"kind": kind, "version": version}, nil
+					}
+				}
 				version, definition, err := definitions.CurrentDynamicAppDefinition(ctx, a.Text("app_id"))
 				return struct {
+					Kind    string `json:"kind"`
 					Version string `json:"version"`
 					dynamicdata.Definition
-				}{version, definition}, err
+				}{"dynamic", version, definition}, err
 			})
 	}
 	common := []rttool.Field{rttool.Required("app_id"), rttool.Required("version"), rttool.Optional("args_json"),

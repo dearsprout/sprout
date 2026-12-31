@@ -8,15 +8,19 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"regexp"
 	"slices"
 	"strings"
 
 	files "github.com/dearsprout/sprout/internal/capabilities/sandbox/files"
 	appsdata "github.com/dearsprout/sprout/internal/features/apps/contract"
 	dynamicdata "github.com/dearsprout/sprout/internal/features/apps/dynamic/contract"
+	artifactsdata "github.com/dearsprout/sprout/internal/features/artifacts/contract"
 	icons "github.com/dearsprout/sprout/internal/features/icons"
+	promptdata "github.com/dearsprout/sprout/internal/features/prompts/contract"
 	assistantdata "github.com/dearsprout/sprout/internal/features/roles/contract"
 	"github.com/dearsprout/sprout/internal/runtime/tool"
+	"github.com/dearsprout/sprout/internal/shared/media"
 )
 
 func digest(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
@@ -40,10 +44,18 @@ func (x *run) seed(ctx context.Context) error {
 		}
 		b.Base = base
 		b.Defaults = def
+		if b.Plan == nil && !b.Brief.UpgradeToDynamic {
+			b.Plan = &appsdata.Plan{Capabilities: def.Capabilities}
+		}
 		docs["index.html"] = icons.ShortenIllustrations(src.HTML)
 		docs["server.js"] = src.Program
 		docs["state.json"] = string(src.InitialState)
-		b.StateDigest = digest(docs["state.json"])
+		if b.Brief.UpgradeToDynamic {
+			docs["server.js"] = "// Implement the dynamic queries and actions for this page.\n"
+			docs["state.json"] = "{}"
+		} else {
+			b.StateDigest = digest(docs["state.json"])
+		}
 	} else {
 		for _, name := range x.names() {
 			data, err := fs.ReadFile(x.Assets, "templates/"+b.Brief.Kind+"-base/"+name)
@@ -104,7 +116,7 @@ func (x *run) source() (dynamicdata.Source, string, error) {
 		case "server.js":
 			src.Program = *v.Text
 		case "state.json":
-			if b.Brief.AppID != "" && digest(*v.Text) != b.StateDigest {
+			if b.Brief.HasLiveState() && digest(*v.Text) != b.StateDigest {
 				return src, "", errors.New("编辑时不能改变已发布的状态快照")
 			}
 			src.InitialState = []byte(*v.Text)
@@ -116,8 +128,75 @@ func (x *run) source() (dynamicdata.Source, string, error) {
 	return src, digest(fingerprint.String() + encode(b.Plan) + encode(b.Brief)), nil
 }
 
+func (x *run) resolvePath(raw string) (string, error) {
+	if raw == "." || raw == "./" {
+		raw = x.dir()
+	}
+	p, err := x.Files.Paths().ModelPath(raw)
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "~") && (p == "_context" || p == "index.html" || p == "server.js" || p == "state.json" || strings.HasPrefix(p, "_context/")) {
+		p = x.dir() + p
+	}
+	if strings.HasPrefix(p, "apps/") && p != strings.TrimSuffix(x.dir(), "/") && !strings.HasPrefix(p, x.dir()) {
+		return "", fmt.Errorf("%w: 请直接使用 index.html 或 _context/ 下的相对路径，不要用应用 ID 拼接工作目录", files.ErrForbidden)
+	}
+	return p, nil
+}
+
+var imageReference = regexp.MustCompile(`\bartifact:[a-fA-F0-9]{32}\b`)
+
+func referencedImage(b appsdata.Build, id string) bool {
+	if b.FromIdea || !artifactsdata.ValidUploadID("upl_"+id) {
+		return false
+	}
+	for _, text := range append([]string{b.Brief.Request, b.Brief.Materials, b.Answer}, b.ResumeMessages...) {
+		if slices.Contains(imageReference.FindAllString(text, -1), "artifact:"+id) {
+			return true
+		}
+	}
+	return false
+}
+
+func (x *run) readReference(ctx context.Context, id string) (tool.Result, error) {
+	store, ok := x.store.(interface {
+		ArtifactContent(context.Context, string, string, bool) (artifactsdata.Artifact, []byte, error)
+	})
+	if !ok || !referencedImage(x.build, id) {
+		return problem(errors.New("只能读取本次搭建明确引用的图片附件")), nil
+	}
+	if !x.Agent.Model.ImageInput {
+		return problem(errors.New("当前搭建模型不支持图片输入，请主聊补充文字说明")), nil
+	}
+	item, data, err := store.ArtifactContent(ctx, x.Work.SessionID, id, false)
+	if err != nil || item.Status == artifactsdata.ArtifactDeleted || !strings.HasPrefix(item.MediaType, "image/") {
+		return problem(errors.New("本会话没有可用的对应图片")), nil
+	}
+	img, _, err := media.PrepareModelImage(data)
+	if err != nil {
+		return problem(err), nil
+	}
+	ref, err := x.Files.SaveModelImage(ctx, x.Work.SessionID, img)
+	if err != nil {
+		return problem(err), nil
+	}
+	return tool.Result{Text: "参考图片 artifact:" + id, Images: []media.ModelImage{ref}, Quoted: true}, nil
+}
+
 func (x *run) file(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Result, error) {
-	p, err := x.Files.Paths().ModelPath(a.Text("path"))
+	if keyword, ok := strings.CutPrefix(a.Text("path"), "_context/intent/"); ok {
+		term := strings.TrimSpace(keyword)
+		if c.Name != "file.read" || x.build.FromIdea || term == "" || len(term) > 96 || strings.ContainsAny(term, "/\r\n") {
+			return problem(files.ErrForbidden), nil
+		}
+		matches := x.userIntent(ctx, term)
+		return tool.Result{Text: encode(map[string]any{"user_matches_newest_first": matches}), Quoted: true}, nil
+	}
+	if id, ok := strings.CutPrefix(a.Text("path"), "artifact:"); ok && c.Name == "file.read" {
+		return x.readReference(ctx, id)
+	}
+	p, err := x.resolvePath(a.Text("path"))
 	if err != nil {
 		return problem(err), nil
 	}
@@ -131,45 +210,16 @@ func (x *run) file(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Res
 		if a.Has("limit") {
 			limit = a.Integer("limit")
 		}
-		var text string
-		const root = "extensions/skills/sprout-app-building/"
-		switch {
-		case p == strings.TrimSuffix(root, "/") || strings.HasPrefix(p, root):
-			rel := strings.TrimPrefix(p, root)
-			if p == strings.TrimSuffix(root, "/") {
-				rel = "."
-			}
-			if stat, e := fs.Stat(x.Assets, rel); e == nil && stat.IsDir() {
-				entries, e := fs.ReadDir(x.Assets, rel)
-				if e != nil {
-					return problem(e), nil
-				}
-				var names []string
-				for _, entry := range entries {
-					name := entry.Name()
-					if entry.IsDir() {
-						name += "/"
-					}
-					names = append(names, name)
-				}
-				return tool.Result{Text: strings.Join(names, "\n")}, nil
-			}
-			var data []byte
-			data, err = fs.ReadFile(x.Assets, rel)
-			if err == nil {
-				text, err = files.ModelLines(data, offset, limit)
-			}
-		case local || p == strings.TrimSuffix(x.dir(), "/") || (!x.build.FromIdea && strings.HasPrefix(p, "workspace/") && strings.Contains(x.build.Brief.Materials+"\n"+x.build.Answer, p)):
-			text, err = x.Files.ReadForModel(ctx, x.Work.SessionID, p, offset, limit)
-		default:
-			err = files.ErrForbidden
+		text, err := x.readFile(ctx, p, local, offset, limit)
+		if errors.Is(err, fs.ErrNotExist) {
+			return tool.Result{Text: "文件或目录不存在：" + a.Text("path")}, nil
 		}
 		if err != nil {
 			return problem(err), nil
 		}
 		return tool.Result{Text: text}, nil
 	}
-	if !local || x.build.Plan == nil || name == "state.json" && x.build.Brief.AppID != "" {
+	if !local || x.build.Plan == nil || name == "state.json" && x.build.Brief.HasLiveState() {
 		return problem(files.ErrForbidden), nil
 	}
 	mode := a.Text("mode")
@@ -210,7 +260,7 @@ func (x *run) batchFiles(ctx context.Context, c tool.Call, a tool.Arguments) (to
 		key = "code"
 	}
 	q := files.ModelFileRequest{SessionID: x.Work.SessionID, OperationID: (assistantdata.Invocation{Work: x.Work, Call: c}).EffectID(), Path: "workspace", Mode: c.Name, Content: a.Text(key)}
-	batch := files.Batch{Service: x.Files, Request: q, Allow: x.allowBatch}
+	batch := files.Batch{Service: x.Files, Request: q, Allow: x.allowBatch, Resolve: x.resolvePath, ReadExtra: x.readExtra}
 	result, err := batch.Run(ctx)
 	if err != nil {
 		return problem(err), nil
@@ -241,5 +291,77 @@ func (x *run) allowBatch(p, op string) bool {
 	if op == "read" {
 		return true
 	}
-	return x.build.Plan != nil && op != "delete" && op != "add" && (name != "state.json" || x.build.Brief.AppID == "")
+	return x.build.Plan != nil && op != "delete" && op != "add" && (name != "state.json" || !x.build.Brief.HasLiveState())
+}
+
+// Static drafts never expose dynamic files, even if a stale copy exists.
+func (x *run) absentSource(p string) bool {
+	return x.build.Brief.Kind == "static" && (p == x.dir()+"server.js" || p == x.dir()+"state.json")
+}
+
+func (x *run) readFile(ctx context.Context, p string, local bool, offset, limit int64) (string, error) {
+	var err error
+	var text string
+	const root = "extensions/skills/sprout-app-building/"
+	switch {
+	case x.absentSource(p):
+		return "", fs.ErrNotExist
+	case p == x.dir()+"_context":
+		names := []string{"design.md", "plan.json", "sourcing.md"}
+		if x.build.Brief.AppID != "" {
+			names = append(names, "existing.json")
+		}
+		if x.build.Brief.Kind == "dynamic" {
+			names = append(names, "dynamic.md")
+		}
+		text, err = files.ModelLines([]byte(strings.Join(names, "\n")), offset, limit)
+	case p == x.dir()+"_context/plan.json":
+		text, err = files.ModelLines([]byte(encode(x.build.Plan)), offset, limit)
+	case p == x.dir()+"_context/existing.json" && x.build.Brief.AppID != "":
+		text, err = files.ModelLines([]byte(encode(x.build.Defaults)), offset, limit)
+	case p == x.dir()+"_context/design.md":
+		ref := promptdata.Resolve(ctx, "app-builder/house-style") + "\n\n" + promptdata.Resolve(ctx, "app-builder/color-rules")
+		text, err = files.ModelLines([]byte(ref), offset, limit)
+	case p == x.dir()+"_context/sourcing.md":
+		text, err = files.ModelLines([]byte(promptdata.Resolve(ctx, "app-builder/sourcing")), offset, limit)
+	case p == x.dir()+"_context/dynamic.md" && x.build.Brief.Kind == "dynamic":
+		text, err = files.ModelLines([]byte(promptdata.Resolve(ctx, "app-builder/dynamic-authoring")), offset, limit)
+	case p == strings.TrimSuffix(root, "/") || strings.HasPrefix(p, root):
+		rel := strings.TrimPrefix(p, root)
+		if p == strings.TrimSuffix(root, "/") {
+			rel = "."
+		}
+		if stat, e := fs.Stat(x.Assets, rel); e == nil && stat.IsDir() {
+			entries, e := fs.ReadDir(x.Assets, rel)
+			if e != nil {
+				return "", e
+			}
+			var names []string
+			for _, entry := range entries {
+				name := entry.Name()
+				if entry.IsDir() {
+					name += "/"
+				}
+				names = append(names, name)
+			}
+			return strings.Join(names, "\n"), nil
+		}
+		var data []byte
+		data, err = fs.ReadFile(x.Assets, rel)
+		if err == nil {
+			text, err = files.ModelLines(data, offset, limit)
+		}
+	case local || p == strings.TrimSuffix(x.dir(), "/") || (!x.build.FromIdea && strings.HasPrefix(p, "workspace/") && strings.Contains(x.build.Brief.Materials+"\n"+x.build.Answer, p)):
+		text, err = x.Files.ReadForModel(ctx, x.Work.SessionID, p, offset, limit)
+	default:
+		err = files.ErrForbidden
+	}
+	return text, err
+}
+
+func (x *run) readExtra(ctx context.Context, p string) (string, error) {
+	if !x.absentSource(p) && p != strings.TrimSuffix(x.dir(), "/") && p != x.dir()+"_context" && !strings.HasPrefix(p, x.dir()+"_context/") {
+		return "", files.ErrForbidden
+	}
+	return x.readFile(ctx, p, false, 1, 2000)
 }

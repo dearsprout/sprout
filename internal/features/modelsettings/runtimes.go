@@ -125,6 +125,9 @@ func (m RuntimeModel) Check(thinking string) error {
 }
 
 func (s *Service) RuntimeSnapshot(ctx context.Context, force bool) (Snapshot, error) {
+	if force {
+		s.refresh(ctx, "", "")
+	}
 	return s.runtimeSnapshot(ctx, s.source.Current(), force)
 }
 func (s *Service) runtimeSnapshot(ctx context.Context, cfg Configuration, force bool) (Snapshot, error) {
@@ -229,7 +232,7 @@ func (s *Service) assignSelection(ctx context.Context, revision int64, role data
 			}
 			return Configuration{}, err
 		}
-		if err := cfg.BuiltinModel(provider, model).Check(v.Thinking); err != nil {
+		if err := s.source.Current().BuiltinModel(provider, model).Check(v.Thinking); err != nil {
 			return Configuration{}, err
 		}
 	} else if runtime != "builtin" {

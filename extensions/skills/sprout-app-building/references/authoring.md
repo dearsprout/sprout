@@ -4,7 +4,7 @@
 
 ## 文件结构
 
-应用源码位于 `apps/<slug>/`：
+应用源码位于宿主分配的 `apps/<build_id>/`，搭建时优先使用相对此目录的文件名：
 
 - **静态应用**：`index.html`（单文件，样式和经典脚本内联）及必要的本地静态资源。
 - **动态应用**：`index.html`、`server.js`（返回 `{ queries, actions }` 的函数体）和 `state.json`（首次发布的初始状态 JSON 对象）。
@@ -25,6 +25,7 @@
   - 辅助底色和分隔：`--track`（进度底色）、`--hairline`（分隔线）、`--tint`（淡强调底）。
   - 分类和状态：`--series-1` 到 `--series-5` 为分类色，跟随分类固定、不随排名变化，超过五类归入「其他」用 `--muted-foreground` 并配文字标签；状态色为 `--danger`、`--success`、`--warning`。
 - **字体和字号类**：给 `.sp-page` 加 `is-round`（圆体）、`is-serif`（衬线）或 `is-mono`（等宽）可切换标题（`.sp-title-1` 至 `.sp-title-3`）和大数字（`.sp-figure`）字族，正文、表单和长列表保持默认无衬线。字号类含 `.sp-title-1` 至 `.sp-title-3`、`.sp-headline`、`.sp-body`、`.sp-callout`、`.sp-footnote`、`.sp-caption`；字重 `.sp-medium`、`.sp-semibold`；辅助排版 `.sp-quiet`、`.sp-prose`、`.sp-number`、`.sp-figure`（`.is-small`）和 `.sp-unit`。
+- **悬浮导航**。手机侧栏入口隐藏主导航，列表入口保留主导航。使用 `body.sp-immersive` 下同级的 `main.sp-page` 和 `nav.sp-dock`。宿主按实际安全区更新 `--sp-dock-gap`，无需重复加安全区或用脚本设置 bottom。
 - **布局容器**：`.sp-page`（主容器，含安全区内边距）、`.sp-poster`（首屏大色块，延伸到宿主顶栏下方并自动切换内部文字、按钮、分段和进度配色，按主题可选，借书卡、报纸、书架、咖啡壶、牌桌模板不使用）、`.sp-stack` / `.sp-cluster`（`--gap`）、`.sp-grid`（`--min`、`--gap`）、`.sp-head`、`.sp-card`、`.sp-list` / `.sp-row`（主列 `.is-main`）。
 - **数据展示**：`.sp-badge`（`.is-accent`、`.is-success`、`.is-warning`、`.is-danger`）、`.sp-stats`、`.sp-meter`、`.sp-ring`（`--size`、`--thick`）、`.sp-segments` 和 `.sp-dot`、`.sp-columns`（`.is-key`）、`.sp-chart`（`.grid`、`.goal`、`.line`、`.area`、`.point`）、`.sp-table`（数值列 `.is-number`）、`.sp-timeline`（`.is-minor`）、`.sp-disclosure`。进度和图表类统一用 `--value` 传 0 到 1 比例（`.sp-segments` 子项传份额），用 `--c` 指定颜色（缺省 `--mark`）。
 - **交互和反馈**：`.sp-button`（`.is-primary`、`.is-secondary`、`.is-ghost`、`.is-danger`、`.is-icon`、`.is-wide`）、`.sp-input`（`.is-figure`）、`.sp-select`、`.sp-textarea`、`.sp-field`、`.sp-check`、`.sp-segmented`、`.sp-tabs`、`.sp-chips`、`.sp-range`（`--value`）、`.sp-empty`（局部空态，不用于顶替无数据首屏）、`.sp-slot`（虚线空位，用 `--c` 指定颜色，无数据时用来画出主题结构；能点按触发操作的用 `<button class="sp-slot">`，纯装饰空位加 `aria-hidden="true"`）、`.sp-ruled`（横格纸底，用 `--line` 指定行高，默认 `34px`）、`.sp-notice`（`.is-danger`）、`.sp-toast`、`dialog.sp-sheet`（原生 `<dialog>` 弹层，替代 `alert`/`confirm`/`prompt`）。

@@ -287,7 +287,7 @@ func Run(ctx context.Context, cfg settings.Options, log *slog.Logger) error {
 			next.ServeHTTP(w, r)
 		})
 	}
-	privateServer := &http.Server{Handler: controls(control.Status{Name: "sprout", Managed: os.Getenv("SPROUT_MANAGED") == "1", PID: os.Getpid(), Ready: true, URL: "http://" + localnet.AdvertiseAddress(host.address), Version: releaseinfo.BuildInfo().Version, Commit: releaseinfo.BuildInfo().Commit, Schema: releaseinfo.BuildInfo().Schema, StartedAt: time.Now().UTC()}, cancel, host.https, cfg.Maintenance), ReadHeaderTimeout: 3 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: 8 << 10}
+	privateServer := &http.Server{Handler: controls(control.Status{DirectAuth: access != nil && access.DirectAuth, Name: "sprout", Managed: os.Getenv("SPROUT_MANAGED") == "1", PID: os.Getpid(), Ready: true, URL: "http://" + localnet.AdvertiseAddress(host.address), Version: releaseinfo.BuildInfo().Version, Commit: releaseinfo.BuildInfo().Commit, Schema: releaseinfo.BuildInfo().Schema, StartedAt: time.Now().UTC()}, cancel, host.https, cfg.Maintenance), ReadHeaderTimeout: 3 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: 8 << 10}
 	servers := make(chan error, 2)
 	go func() { servers <- publicServer.Serve(localhttps.SharePort(public, host.https.TLSConfig)) }()
 	go func() { servers <- privateServer.Serve(private) }()

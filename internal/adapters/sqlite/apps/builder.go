@@ -30,6 +30,9 @@ func (s *AppsStore) SubmitAppBuild(ctx context.Context, w workdata.Work, id stri
 		if !parent.InteractiveChat() || agent != "root:"+w.SessionID || prepare == nil || id == "" {
 			return recorderr.ErrInvalid
 		}
+		if brief.UpgradeToDynamic && (brief.AppID == "" || brief.Kind == "static" || brief.ForceNew) {
+			return recorderr.ErrInvalid
+		}
 		if brief.AppID != "" {
 			if err := requireDynamicEditWork(ctx, tx, w); err != nil {
 				return err
@@ -38,6 +41,23 @@ func (s *AppsStore) SubmitAppBuild(ctx context.Context, w workdata.Work, id stri
 		var found bool
 		if receipt, found, err = buildReceipt(ctx, tx, w, id); err != nil || found {
 			return err
+		}
+		if brief.AppID != "" {
+			brief.Kind, _, err = transaction.AppHead(ctx, tx, brief.AppID)
+			if err != nil {
+				return err
+			}
+			if brief.UpgradeToDynamic {
+				if brief.Kind != "static" {
+					return dynamicdata.ErrPublicationChanged
+				}
+				page, err := transaction.LoadStaticPage(ctx, tx, brief.AppID, "")
+				if err != nil {
+					return err
+				}
+				brief.Title = page.SessionTitle
+				brief.Kind = "dynamic"
+			}
 		}
 		if receipt, found, err = existingBuild(ctx, tx, w, brief); err != nil || found {
 			return err
@@ -85,7 +105,27 @@ func activeAppTitles(ctx context.Context, db common.Queryer) ([]appsdata.AppTitl
 func (s *AppsStore) LoadAppBuild(ctx context.Context, w workdata.Work) (appsdata.Build, error) {
 	var b appsdata.Build
 	err := s.Pool.QueryRowContext(ctx, `SELECT b.payload_json FROM work_records b JOIN active_work_items w USING(work_id) WHERE w.work_id=?1 AND w.session_id=?2 AND b.domain=?3 AND w.metadata_json->>'delegationRole'=?3`, w.ID, w.SessionID, builderRole).Scan(common.JsonInto(&b))
+	if err == nil {
+		err = resolveEditKind(ctx, s.Pool, &b)
+	}
 	return b, transaction.Missing(err)
+}
+
+func (s *AppsStore) AppHead(ctx context.Context, id string) (string, string, error) {
+	return transaction.AppHead(ctx, s.Pool, id)
+}
+
+// Legacy retries can carry a guessed kind. Normalize both sides of the
+// lease check only before seeding. Never reinterpret an existing draft.
+func resolveEditKind(ctx context.Context, db transaction.RowQueryer, b *appsdata.Build) error {
+	if b.Brief.UpgradeToDynamic || b.Ready || b.Brief.AppID == "" || b.Published != "" {
+		return nil
+	}
+	kind, _, err := transaction.AppHead(ctx, db, b.Brief.AppID)
+	if err == nil {
+		b.Brief.Kind = kind
+	}
+	return err
 }
 
 func checkBuild(ctx context.Context, tx *common.Tx, w workdata.Work, b appsdata.Build, publishing bool) error {
@@ -97,6 +137,9 @@ func checkBuild(ctx context.Context, tx *common.Tx, w workdata.Work, b appsdata.
  JOIN active_sessions a USING(session_id) WHERE w.work_id=?1 AND w.session_id=?2 AND w.kind='subagent' AND a.archived_at IS NULL
  AND w.metadata_json->>'delegationRole'=?3 AND b.domain=?3 AND b.payload_json->>'published' IS NULL`, w.ID, w.SessionID, builderRole).Scan(common.JsonInto(&stored)); err != nil {
 		return transaction.Missing(err)
+	}
+	if err := resolveEditKind(ctx, tx, &stored); err != nil {
+		return err
 	}
 	if stored.FromIdea != b.FromIdea || stored.IdeaIcon != b.IdeaIcon || stored.ID != b.ID || stored.Brief != b.Brief || stored.Answer != b.Answer || !slices.Equal(stored.ResumeMessages, b.ResumeMessages) || stored.InputSeq != b.InputSeq || b.Published != "" || (stored.Ready && stored.Base != b.Base) {
 		return recorderr.ErrConflict
@@ -132,7 +175,7 @@ func (s *AppsStore) AppBuildSource(ctx context.Context, b appsdata.Brief) (dynam
 	var source dynamicdata.Source
 	var version string
 	var def dynamicdata.Definition
-	if b.Kind == "static" {
+	if b.Kind == "static" || b.UpgradeToDynamic {
 		p, err := s.StaticPage(ctx, b.AppID, "")
 		return dynamicdata.Source{Title: p.SessionTitle, HTML: string(p.Files[p.Publication.Entry])}, p.Publication.Version, def, err
 	}
@@ -180,32 +223,44 @@ func (s *AppsStore) PublishAppBuild(ctx context.Context, w workdata.Work, b apps
 				return err
 			}
 		} else {
-			if b.Brief.Kind == "dynamic" {
+			if b.Brief.HasLiveState() {
 				if err := requireDynamicEditVersion(ctx, tx, id, b.Base); err != nil {
 					return err
 				}
 			} else {
-				current, err := transaction.LoadStaticPage(ctx, tx, id, "")
+				kind, version, err := transaction.AppHead(ctx, tx, id)
 				if err != nil {
 					return err
 				}
-				if current.Publication.Version != b.Base {
+				if kind != "static" || version != b.Base {
 					return dynamicdata.ErrPublicationChanged
+				}
+				if _, err := transaction.LoadStaticPage(ctx, tx, id, ""); err != nil {
+					return err
 				}
 			}
 		}
-		if err := transaction.PublishAppIcon(ctx, tx, id, b.Plan.Icon, b.Brief.AppID != ""); err != nil {
-			return err
-		}
-		if b.Brief.AppID != "" {
-			if err := syncDynamicEditTitle(ctx, tx, id, source.Title); err != nil {
+		if !b.Brief.UpgradeToDynamic {
+			if err := transaction.PublishAppIcon(ctx, tx, id, b.Plan.Icon, b.Brief.AppID != ""); err != nil {
 				return err
+			}
+			if b.Brief.AppID != "" {
+				if err := syncDynamicEditTitle(ctx, tx, id, source.Title); err != nil {
+					return err
+				}
 			}
 		}
 		if b.Brief.Kind == "dynamic" {
 			pub, err := PublishDynamic(ctx, tx, id, source, def, sql.NullString{}, sql.NullString{}, nil)
 			if err != nil {
 				return err
+			}
+			if b.Brief.UpgradeToDynamic {
+				// PublishDynamic needs to see the previous page for its page_changed event.
+				// Retain immutable static versions for historical links.
+				if _, err := tx.ExecContext(ctx, `DELETE FROM session_resources WHERE session_id=?1 AND kind=?2 AND resource_id='current'`, id, transaction.StaticAppCurrent); err != nil {
+					return err
+				}
 			}
 			b.Version = pub.Version
 		} else {

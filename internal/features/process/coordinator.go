@@ -122,12 +122,16 @@ type modelReplyStore interface {
 func (c *Coordinator) exec(ctx context.Context, work workdata.Work, call rttool.Call, model bool) (reply execcontract.Result, resultErr error) {
 	// Every return path has the same wire budget, including uncertain failures.
 	defer func() { reply = ToolReply(reply) }()
-	var request hostport.Request
+	var input struct {
+		hostport.Request
+		Purpose string `json:"purpose"`
+	}
 	decoder := json.NewDecoder(strings.NewReader(call.Arguments))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
+	if err := decoder.Decode(&input); err != nil {
 		return execcontract.Result{}, execcontract.ErrInvalid
 	}
+	request := input.Request
 	var trailing any
 	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		return execcontract.Result{}, execcontract.ErrInvalid

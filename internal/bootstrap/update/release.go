@@ -30,6 +30,7 @@ type Asset struct {
 	SHA256 string `json:"sha256"`
 }
 type Manifest struct {
+	AuthDefault     string           `json:"authDefault,omitempty"`
 	Version         string           `json:"version"`
 	Schema          int              `json:"schema"`
 	ConfigVersion   int              `json:"configVersion"`
@@ -158,7 +159,9 @@ func (cfg Options) readRelease(ctx context.Context, base, version string) (Manif
 
 func (cfg Options) download(ctx context.Context, s *Record) (string, error) {
 	a := s.Release.asset()
-	bad := releaseinfo.Problem("update_verification_failed", "升级文件的大小、校验值或版本不匹配。")
+	bad := func(message string) error {
+		return releaseinfo.Problem("update_verification_failed", message)
+	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	body, err := cfg.fetch(ctx, releaseDirectory(s.Source, s.Release.Version)+"/"+a.File)
@@ -191,6 +194,8 @@ func (cfg Options) download(ctx context.Context, s *Record) (string, error) {
 	hash := sha256.New()
 	reader := io.LimitReader(body, a.Size+1)
 	var total int64
+	lastReport := time.Now()
+	cfg.report(fmt.Sprintf("下载中 0 / %d 字节", a.Size))
 	buf := make([]byte, 128<<10)
 	for {
 		n, e := reader.Read(buf)
@@ -200,6 +205,10 @@ func (cfg Options) download(ctx context.Context, s *Record) (string, error) {
 			}
 			hash.Write(buf[:n])
 			total += int64(n)
+			if total == a.Size || time.Since(lastReport) >= 3*time.Second {
+				cfg.report(fmt.Sprintf("下载中 %d / %d 字节", total, a.Size))
+				lastReport = time.Now()
+			}
 			if pct := int(total * 80 / a.Size); pct >= s.Progress+4 {
 				s.Progress = pct
 				if err = s.Save(cfg.Home); err != nil {
@@ -211,11 +220,15 @@ func (cfg Options) download(ctx context.Context, s *Record) (string, error) {
 			break
 		}
 		if e != nil {
-			return "", bad
+			return "", releaseinfo.Problem("update_download_failed", "升级文件下载中断，请检查网络后重试。")
 		}
 	}
-	if total != a.Size || !strings.EqualFold(fmt.Sprintf("%x", hash.Sum(nil)), a.SHA256) {
-		return "", bad
+	cfg.report("校验文件大小、SHA-256 和版本…")
+	if total != a.Size {
+		return "", bad(fmt.Sprintf("升级文件大小不符，预期 %d 字节，已读取 %d 字节。请重新下载。", a.Size, total))
+	}
+	if !strings.EqualFold(fmt.Sprintf("%x", hash.Sum(nil)), a.SHA256) {
+		return "", bad("升级文件的 SHA-256 校验值不符，请检查下载源后重试。")
 	}
 	if err = errors.Join(f.Chmod(0700), f.Sync(), f.Close()); err != nil {
 		return "", err
@@ -224,8 +237,19 @@ func (cfg Options) download(ctx context.Context, s *Record) (string, error) {
 	probe, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(probe, f.Name(), "version", "--json").Output()
-	if err != nil || json.Unmarshal(out, &b) != nil || b.Version != s.Release.Version || b.Schema != s.Release.Schema || b.ConfigVersion != s.Release.ConfigVersion {
-		return "", bad
+	switch {
+	case probe.Err() != nil:
+		return "", bad("读取升级程序版本超时，请稍后重试。")
+	case errors.Is(err, os.ErrPermission):
+		return "", bad("无法执行升级程序，请检查缓存目录的执行权限和挂载选项。")
+	case err != nil:
+		return "", bad("升级程序未能运行，请检查系统平台和运行环境。")
+	case json.Unmarshal(out, &b) != nil:
+		return "", bad("无法解析升级程序返回的版本信息。")
+	case b.Version != s.Release.Version:
+		return "", bad("升级程序版本与发布清单不一致。")
+	case b.Schema != s.Release.Schema || b.ConfigVersion != s.Release.ConfigVersion:
+		return "", bad("升级程序的数据库或配置版本与发布清单不一致。")
 	}
 	keep = true
 	return f.Name(), nil

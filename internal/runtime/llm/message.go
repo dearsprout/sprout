@@ -25,7 +25,7 @@ func (s StreamSink) Send(e StreamEvent) error {
 	return nil
 }
 func (t ThinkingMode) Valid() bool {
-	return t == "" || t == ThinkingDefault || t == ThinkingEnabled || t == ThinkingDisabled
+	return t == "" || t == ThinkingDefault || t == ThinkingEnabled || t == ThinkingLow || t == ThinkingDisabled
 }
 func Text(role Role, text string) Message {
 	return Message{Role: role, Parts: []Part{{Type: "text", Text: text}}}

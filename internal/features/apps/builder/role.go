@@ -56,16 +56,16 @@ const (
 )
 
 func instructions(ctx context.Context, b appsdata.Brief) string {
-	names := []string{"role", "workflow", "standing-rules", "environment", "house-style", "color-rules", "sourcing", "verify", "completion"}
+	names := []string{"role", "workflow", "standing-rules", "environment", "verify", "completion"}
 	if b.Kind == "static" {
 		names = append(names, "static-limits")
-	} else {
+	} else if b.AppID == "" || b.UpgradeToDynamic {
 		names = append(names, "dynamic-authoring")
 	}
 	if b.AppID != "" {
 		names = append(names, "edit")
 	} else {
-		names = append(names, "visual-design", "asking")
+		names = append(names, "house-style", "color-rules", "sourcing", "visual-design", "asking")
 	}
 	for i, id := range names {
 		names[i] = promptdata.Resolve(ctx, "app-builder/"+id)
@@ -133,9 +133,9 @@ func (s Service) Blueprint(ctx context.Context, r *assistantdata.Role) error {
 	r.Agent.Budget.MaxCorrections = 10
 	r.Static(instructions(ctx, b.Brief) + r.AssistantIdentity(ctx))
 	r.Agent.Dynamic = append(r.Agent.Dynamic, func(ctx context.Context, _ prompt.RenderInput) (string, error) {
-		return fmt.Sprintf("阶段：%s\n工作目录：%s\n计划：%s", x.stage(), x.dir(), encode(x.build.Plan)), nil
+		return fmt.Sprintf("阶段：%s\n工作目录：%s", x.stage(), x.dir()), nil
 	})
-	payload := map[string]any{"brief": b.Brief, "question": b.Question, "answer": b.Answer, "existing": x.build.Defaults}
+	payload := map[string]any{"brief": b.Brief, "question": b.Question, "answer": b.Answer}
 	if err := x.addStyleContext(ctx, payload); err != nil {
 		return err
 	}
@@ -177,7 +177,7 @@ func (s Service) Blueprint(ctx context.Context, r *assistantdata.Role) error {
 		t.Description = promptdata.Resolve(ctx, "tools/"+spec.description)
 		d := tool.Definition{Tool: t, Version: digest(encode(t)), Timeout: spec.timeout,
 			Annotations: tool.Annotations{Idempotent: true, ReadOnly: spec.name == "file.read"}, Advertise: func(context.Context) bool {
-				if x.build.Reviewed() {
+				if x.build.Reviewed() && !x.canPolish() {
 					return spec.name == exit || (spec.name == audit && x.needsReaudit())
 				}
 				return x.available(spec.name)
@@ -226,6 +226,11 @@ func (x *run) stage() string {
 	return "制作"
 }
 
+// Leave the draft editable for one verification pass. Writes invalidate the seal.
+func (x *run) canPolish() bool {
+	return x.build.ContentReview != nil && x.build.ContentReview.Status != appsdata.ReviewWaived && x.build.Rejections == 0
+}
+
 func (x *run) needsReaudit() bool {
 	_, key, err := x.source()
 	return err != nil || !matchesAudit(x.build, key)
@@ -257,9 +262,9 @@ func (x *run) persist(ctx context.Context, b appsdata.Build) error {
 }
 
 func (x *run) invoke(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Result, error) {
-	if x.build.Reviewed() && (c.Name == "file.write" || c.Name == "file.edit" || c.Name == "file.apply_patch" || c.Name == "tool.exec" || c.Name == finalize) {
+	if x.build.Reviewed() && !x.canPolish() && (c.Name == "file.write" || c.Name == "file.edit" || c.Name == "file.apply_patch" || c.Name == "tool.exec" || c.Name == finalize) {
 		if !x.needsReaudit() {
-			return problem(errors.New("当前版本已通过双审，请直接调用 app_builder.exit 提交。")), nil
+			return problem(errors.New("当前版本已允许交付，请直接调用 app_builder.exit 提交。")), nil
 		}
 	}
 	if !x.available(c.Name) {
@@ -387,11 +392,21 @@ func (x *run) Resolve(ctx context.Context, items []agent.Item) ([]agent.Item, er
 			}
 		}
 	}
-	for i := range items {
-		if len(items[i].Images) == 0 {
+	remaining := 3
+	for i := len(items) - 1; i >= 0; i-- {
+		it := &items[i]
+		refs := it.Images
+		it.Images = nil
+		if len(refs) != 1 || it.Role != "tool" || tools[it.CallID()] != "file.read" || !x.Agent.Model.ImageInput || remaining == 0 {
 			continue
 		}
-		items[i].Images = nil
+		img, err := x.Files.ResolveModelImage(ctx, x.Work.SessionID, refs[0])
+		if err != nil {
+			it.SetText("参考图片快照不可用，需要时重新读取。")
+			continue
+		}
+		it.Images = []media.ModelImage{img}
+		remaining--
 	}
 	if !x.Agent.Model.ImageInput || len(x.build.Images) == 0 {
 		return items, nil

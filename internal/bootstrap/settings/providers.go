@@ -19,8 +19,20 @@ func declaredSpec(v settings.ModelSpec) llm.ModelSpec {
 	return llm.ModelSpec{Name: v.Name, Inputs: v.Inputs, Thinking: v.Thinking, ForceTool: v.ForceTool, ContextWindow: v.ContextWindow, MaxOutputTokens: v.MaxOutputTokens}
 }
 
-func textSpec(p settings.ModelProvider, name string) (llm.ModelSpec, bool) {
+func (cfg Options) textSpec(p settings.ModelProvider, name string) (llm.ModelSpec, bool) {
 	if m, preset := modelsettings.PresetSpec(p.BaseURL, name); preset {
+		if extra, found := cfg.Capabilities.Lookup(modelsettings.PublicProvider(p.BaseURL), name); found {
+			if m.ContextWindow == 0 {
+				m.ContextWindow = extra.ContextWindow
+			}
+			if m.MaxOutputTokens == 0 {
+				m.MaxOutputTokens = extra.MaxOutputTokens
+			}
+			if !modelsettings.HasPresetCapabilities(p.BaseURL, name) {
+				m.Inputs = extra.Inputs
+				m.Thinking = extra.Thinking
+			}
+		}
 		return m, true
 	}
 	for _, v := range p.Models {
@@ -29,6 +41,20 @@ func textSpec(p settings.ModelProvider, name string) (llm.ModelSpec, bool) {
 		}
 	}
 	return llm.ModelSpec{}, false
+}
+
+// An enabled switch without an explicit effort follows the role preference.
+// Keep provider defaults, opt-outs and unsupported transports intact.
+func effectiveBuiltin(cfg Options, name string) settings.TextSelection {
+	v := cfg.BuiltinRole(name)
+	if (name != "main" && name != "background") || cfg.Roles[name].Thinking == llm.ThinkingDefault || (v.Thinking != "" && v.Thinking != llm.ThinkingEnabled) {
+		return v
+	}
+	p := cfg.ModelProviders[v.Provider]
+	if spec, ok := cfg.textSpec(p, v.Model); ok && p.Protocol == "chat_completions" && slices.Contains(spec.Thinking, llm.ThinkingLow) {
+		v.Thinking = llm.ThinkingLow
+	}
+	return v
 }
 
 func registerSpec(cfg *inference.Config, m llm.ModelSpec) {
@@ -75,7 +101,7 @@ func (c *Options) resolveModelProviders() error {
 		cfg.APIKey = p.APIKey
 		cfg.CacheControl = p.CacheControl
 		cfg.Endpoint = strings.TrimRight(p.BaseURL, "/") + "/" + map[string]string{"chat_completions": "chat/completions", "responses": "responses"}[p.Protocol]
-		if m, ok := textSpec(p, r.Model); ok {
+		if m, ok := c.textSpec(p, r.Model); ok {
 			if r.ImageInput && !slices.Contains(m.Inputs, "image") {
 				return fmt.Errorf("%s: provider does not declare image input", key)
 			}

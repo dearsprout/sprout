@@ -16,7 +16,8 @@ import (
 
 type Tools struct {
 	*assistantdata.Registration
-	Store any
+	Store   any
+	Preview func(context.Context, assistantdata.Invocation, rttool.Arguments) (any, error)
 }
 
 const List = "app.list"
@@ -40,12 +41,22 @@ func (r *Tools) RegisterApps() {
 	entry := r.Entries.Get(List)
 	entry.Allowed = func(w workdata.Work) bool { return w.InteractiveChat() }
 	r.Entries.Set(List, entry)
+	if r.Preview != nil {
+		const preview = "app.preview"
+		r.Add(preview, "tools/app-preview", tooldata.Use(tooldata.Change, tooldata.Foreground, tooldata.Deferred, tooldata.Standard, tooldata.Show(tooldata.Plain, "发送草稿截图", tooldata.Generic, tooldata.NoActivity)), []rttool.Field{rttool.Required("build_id"), {Name: "frame", Kind: "integer", Schema: map[string]any{"type": "integer", "minimum": 1}}}, r.Preview)
+		e := r.Entries.Get(preview)
+		e.Allowed = func(w workdata.Work) bool { return w.InteractiveChat() }
+		r.Entries.Set(preview, e)
+	}
 	r.Add(Build, "tools/app-build", tooldata.Use(tooldata.Change, tooldata.Foreground, tooldata.Deferred, tooldata.Standard, tooldata.Show(tooldata.Dispatch, "安排应用搭建", tooldata.Generic, tooldata.NoActivity)), []rttool.Field{rttool.Required("title"), rttool.Required("request"),
-		{Name: "kind", Kind: "string", Required: true, Schema: staticChoice("static", "dynamic")}, rttool.Optional("app_id"), rttool.Optional("materials"), rttool.Optional("refresh"), {Name: "force_new", Kind: "boolean"}},
+		{Name: "kind", Kind: "string", Schema: staticChoice("static", "dynamic")}, rttool.Optional("app_id"), {Name: "upgrade_to_dynamic", Kind: "boolean"}, rttool.Optional("materials"), rttool.Optional("refresh"), {Name: "force_new", Kind: "boolean"}},
 		func(ctx context.Context, w assistantdata.Invocation, a rttool.Arguments) (any, error) {
-			b := appsdata.Brief{ForceNew: a.Boolean("force_new"), Title: strings.TrimSpace(a.Text("title")), Request: a.Text("request"), Kind: a.Text("kind"), AppID: a.Text("app_id"), Materials: a.Text("materials"), Refresh: a.Text("refresh")}
-			if !w.InteractiveChat() || !appsdata.ValidText(b.Title, 100) || (b.Kind != "static" && b.Kind != "dynamic") || (b.AppID != "" && !appsdata.ValidID(b.AppID)) {
-				return nil, rttool.InputError("invalid app brief")
+			b := appsdata.Brief{UpgradeToDynamic: a.Boolean("upgrade_to_dynamic"), ForceNew: a.Boolean("force_new"), Title: strings.TrimSpace(a.Text("title")), Request: a.Text("request"), Kind: a.Text("kind"), AppID: a.Text("app_id"), Materials: a.Text("materials"), Refresh: a.Text("refresh")}
+			if !w.InteractiveChat() || !appsdata.ValidText(b.Title, 100) || (b.AppID == "" && b.Kind != "static" && b.Kind != "dynamic") || (b.AppID != "" && !appsdata.ValidID(b.AppID)) {
+				return nil, rttool.InputError("请核对标题和应用标识，新建应用须指定 kind 为 static 或 dynamic")
+			}
+			if b.UpgradeToDynamic && (b.AppID == "" || b.Kind == "static" || b.ForceNew) {
+				return nil, rttool.InputError("原地升级请提供已有静态应用的 app_id，省略 kind 和 force_new")
 			}
 			receipt, err := store.SubmitAppBuild(ctx, w.Work, w.EffectID(), b, delegation.Policy{}.Prepare)
 			if err == nil && !receipt.Accepted {

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from qa_environment import isolated_instance
 BOOT = ROOT / "internal/bootstrap"
 STORE = ROOT / "internal/adapters/sqlite/common"
 SCHEMA = int(re.search(r"^const SchemaVersion = (\d+)$", (STORE / "store.go").read_text(), re.M)[1])
+AGENT = f"local.sprout.qa.update.{os.getpid()}"
 PROBE = "CREATE TABLE upgrade_probe(id INTEGER PRIMARY KEY)"
 
 
@@ -42,6 +44,7 @@ def build(directory, version, upgrade=False):
         temp.write_text(text)
         replacements[str(path)] = str(temp)
 
+    overlay(BOOT / "service/autostart.go", ('const agentLabel = "local.sprout.server"', f'const agentLabel = "{AGENT}"'))
     if upgrade:
         overlay(STORE / 'store.go', (f'const SchemaVersion = {SCHEMA}', f'const SchemaVersion = {SCHEMA + 1}'))
         overlay(STORE / 'schema.sql', ('CREATE TABLE', PROBE + ';\nCREATE TABLE'))
@@ -76,7 +79,10 @@ def build(directory, version, upgrade=False):
   return errors.New("migration failed")
  }
  if err := store.Migrate(ctx);'''))
-    overlay(BOOT / 'reset.go', ('cfg.Maintenance.Staging.Store(true)', '''if os.Getenv("FAIL_AT")=="start" {return errors.New("failed before readiness")}
+    overlay(BOOT / 'reset.go',
+            ('go func() { servers <- privateServer.Serve(private)', '''go func() {
+ if os.Getenv("SPROUT_MANAGED")=="1" && releaseinfo.BuildVersion=="0.2.0" {time.Sleep(1800*time.Millisecond)}
+ servers <- privateServer.Serve(private)'''), ('cfg.Maintenance.Staging.Store(true)', '''if os.Getenv("FAIL_AT")=="start" {return errors.New("failed before readiness")}
  cfg.Maintenance.Staging.Store(true)'''))
     patch = directory / "overlay.json"
     patch.write_text(json.dumps({"Replace": replacements}))
@@ -305,6 +311,46 @@ class ReleaseTest(unittest.TestCase):
             self.assertNotIn("?", url)
             self.assertFalse({"Cookie","Authorization","Sprout-Client"} & set(headers))
 
+    @unittest.skipUnless(sys.platform == "darwin" and os.getenv("SPROUT_TEST_LAUNCHD") == "1", "requires a macOS GUI session")
+    def test_launchd_same_port_delayed_control(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            self.env["SPROUT_LISTEN"] = "127.0.0.1:%d" % sock.getsockname()[1]
+        self.install("--no-start")
+        self.addCleanup(subprocess.run, ["launchctl", "bootout", f"gui/{os.getuid()}/{AGENT}"], capture_output=True)
+        self.cli("autostart", "enable")
+        old = self.status()
+        self.assertTrue(old["managed"])
+        self.publish("0.2.0")
+        self.cli("update")
+        new = self.status()
+        self.assertEqual(new["version"], "0.2.0")
+        self.assertEqual(new["url"], old["url"])
+        self.assertNotEqual(new["pid"], old["pid"])
+        self.assertTrue(new["managed"] and new["ready"])
+
+    def test_authenticated_upgrade(self):
+        self.install("--no-start")
+        self.publish("0.2.0")
+        self.env["SPROUT_AUTH"] = "required"
+        self.requests.clear()
+        result = json.loads(self.cli("update", "--json", success=False))
+        self.assertEqual(result["error"]["code"], "update_token_required")
+        self.assertFalse(any("/0.2.0/" in path for path, _ in self.requests))
+        (self.home / "access.sha256").write_text(hashlib.sha256(os.urandom(32)).hexdigest())
+        (self.home / "access.sha256").chmod(0o600)
+        self.cli("start")
+        self.cli("update")
+        self.check("0.2.0")
+        base = self.status()["url"]
+        client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with client.open(urllib.request.Request(base + "/", headers={"Accept": "text/html"}), timeout=5) as page:
+            self.assertIn(b"/_sprout/access", page.read())
+        for path in ("/healthz", "/api/v1/server"):
+            with self.assertRaises(urllib.error.HTTPError) as response:
+                client.open(base + path, timeout=5)
+            self.assertEqual(response.exception.code, 401)
+
     def test_failures(self):
         self.publish("0.1.0", bad=True)
         self.install(success=False)
@@ -319,7 +365,10 @@ class ReleaseTest(unittest.TestCase):
                 self.cli("update", success=False, FAIL_AT=kind)
                 self.check("0.1.0")
                 self.assertEqual((self.home / "config.yaml").read_bytes(), original)
-                self.assertEqual(self.api()["lastResult"]["error"]["code"], "update_" + code)
+                result = self.api()["lastResult"]["error"]
+                self.assertEqual(result["code"], "update_" + code)
+                if kind == "start":
+                    self.assertIn("旧服务已恢复", result["error"])
 
     def test_crash_recovery(self):
         self.install()

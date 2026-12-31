@@ -37,8 +37,8 @@
       {"use":"other","components":["asr","tts","realtime","audio","image","video","embedding","rerank","moderation","guard"]}
     ],
     "capabilities":{
-      "qwen3.8-max":{"inputs":["text","image"],"thinking":["default","enabled","disabled"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072},
-      "qwen3.8-flash":{"inputs":["text","image"],"thinking":["default","enabled","disabled"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072},
+      "qwen3.8-max":{"inputs":["text","image"],"thinking":["default","enabled","disabled","low"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072},
+      "qwen3.8-flash":{"inputs":["text","image"],"thinking":["default","enabled","disabled","low"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072},
       "auto":{"inputs":["text"],"thinking":["default","enabled"],"forceTool":true}
     }
   },
@@ -74,8 +74,8 @@
     "capabilities":{
       "qwen-plus":{"inputs":["text"],"thinking":["default","enabled","disabled"]},
       "qwen-flash":{"inputs":["text"],"thinking":["default","enabled","disabled"]},
-      "qwen3.8-max":{"inputs":["text","image"],"thinking":["default","enabled","disabled"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072},
-      "qwen3.8-flash":{"inputs":["text","image"],"thinking":["default","enabled","disabled"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072}
+      "qwen3.8-max":{"inputs":["text","image"],"thinking":["default","enabled","disabled","low"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072},
+      "qwen3.8-flash":{"inputs":["text","image"],"thinking":["default","enabled","disabled","low"],"forceTool":true,"contextWindow":1000000,"maxOutputTokens":131072}
     }
   },
   {

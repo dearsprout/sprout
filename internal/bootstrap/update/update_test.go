@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -230,7 +231,7 @@ func TestManualUpdateWaitsForBackgroundCheck(t *testing.T) {
 	if took, err := run("checking"); took < 300*time.Millisecond || err == nil || err.Error() == Busy().Error() {
 		t.Fatal("did not wait for the check", took, err)
 	}
-	if _, err := run("installing"); err == nil || err.Error() != Busy().Error() {
+	if _, err := run("installing"); err == nil || !strings.Contains(err.Error(), "切换版本") || failure(err).Code != "update_busy" {
 		t.Fatal("running installation was not reported", err)
 	}
 }
@@ -281,5 +282,108 @@ func TestReleaseRejectsInconsistentMetadata(t *testing.T) {
 	status, err := cfg.Command(t.Context(), control.UpdateOptions{Check: true, URL: "http://example.invalid"})
 	if err == nil || status.Error == nil || status.Error.Code != "release_url_invalid" {
 		t.Fatal(status)
+	}
+}
+
+func TestDownloadFailureReason(t *testing.T) {
+	for _, tc := range []struct{ name, body, reason string }{
+		{"short", "short", "大小不符"},
+		{"interrupted", "partial", "下载中断"},
+		{"digest", "changed", "SHA-256"},
+		{"exec", "invalid", "未能运行"},
+		{"json", "#!/bin/sh\necho invalid", "无法解析"},
+		{"version", "#!/bin/sh\necho '{}'", "程序版本"},
+		{"schema", `#!/bin/sh
+echo '{"version":"1.2.3"}'`, "数据库"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.name == "interrupted" {
+					w.Header().Set("Content-Length", "20")
+				}
+				io.WriteString(w, tc.body)
+			}))
+			defer srv.Close()
+			var cfg Options
+			cfg.Home = t.TempDir()
+			cfg.CacheRoot = t.TempDir()
+			asset := Asset{File: "sprout", Size: int64(len(tc.body)), SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(tc.body)))}
+			if tc.name == "short" {
+				asset.Size++
+			}
+			if tc.name == "digest" {
+				asset.SHA256 = strings.Repeat("0", 64)
+			}
+			s := Record{Source: srv.URL, Release: Manifest{Version: "1.2.3", Schema: 59, ConfigVersion: 1, Platforms: map[string]Asset{runtime.GOOS + "-" + runtime.GOARCH: asset}}}
+			s.OperationID = "probe"
+			_, err := cfg.download(t.Context(), &s)
+			if err == nil || !strings.Contains(err.Error(), tc.reason) {
+				t.Fatalf("got %v, want %s", err, tc.reason)
+			}
+			if _, err := os.Stat(s.Download); !os.IsNotExist(err) {
+				t.Fatal("failed download retained")
+			}
+		})
+	}
+}
+
+func TestUpdateReadiness(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			w.WriteHeader(503)
+			return
+		}
+		fmt.Fprint(w, `{"name":"sprout","ready":true}`)
+	}))
+	defer srv.Close()
+	status := control.Status{Ready: true, PID: os.Getpid(), Version: "1.2.3", URL: srv.URL, StartedAt: time.Now()}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	if err := waitReady(ctx, status, false, func(context.Context) (control.Status, error) { return status, nil }, time.Now()); err != nil || requests.Load() != 2 {
+		t.Fatal(err, requests.Load())
+	}
+	if err := waitReady(ctx, status, false, func(context.Context) (control.Status, error) { other := status; other.PID++; return other, nil }, time.Now()); err == nil {
+		t.Fatal("accepted a different process")
+	}
+}
+
+func TestUpdateTokenPreflight(t *testing.T) {
+	var cfg Options
+	cfg.Listen = "127.0.0.1:8888"
+	cfg.Auth = "auto"
+	cfg.CheckToken = func() error { return os.ErrNotExist }
+	if err := cfg.preflight(Manifest{AuthDefault: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.preflight(Manifest{AuthDefault: "required"}); err == nil || failure(err).Code != "update_token_required" {
+		t.Fatal(err)
+	}
+	cfg.Listen = "[::]:8888"
+	if err := cfg.preflight(Manifest{AuthDefault: "auto"}); err == nil {
+		t.Fatal("missing token accepted")
+	}
+	cfg.Auth = "off"
+	if err := cfg.preflight(Manifest{AuthDefault: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOlderLatestReleaseIsNotAnInstallRequest(t *testing.T) {
+	old := releaseinfo.BuildVersion
+	defer func() { releaseinfo.BuildVersion = old }()
+	releaseinfo.BuildVersion = "0.1.0-dev+local"
+	m := Manifest{Version: "0.1.0-beta.2", Schema: releaseinfo.BuildInfo().Schema, ConfigVersion: config.Version, Platforms: map[string]Asset{runtime.GOOS + "-" + runtime.GOARCH: {File: "sprout", Size: 1, SHA256: strings.Repeat("a", 64)}}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(m) }))
+	defer server.Close()
+	cfg := Options{Config: config.Config{Home: t.TempDir()}}
+	sqltest.Require(t, os.Chmod(cfg.Home, 0700))
+	status, err := cfg.Command(t.Context(), control.UpdateOptions{Check: true, URL: server.URL})
+	if err != nil || status.State != "idle" || status.Error != nil || status.LatestVersion != "" || status.LastCheckedAt == nil {
+		t.Fatal(status, err)
+	}
+	_, err = cfg.Command(t.Context(), control.UpdateOptions{Check: true, URL: server.URL, Version: m.Version})
+	if err == nil || failure(err).Code != "update_downgrade" {
+		t.Fatal(err)
 	}
 }

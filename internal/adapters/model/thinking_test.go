@@ -10,7 +10,7 @@ import (
 )
 
 func TestThinkingWireContract(t *testing.T) {
-	for _, mode := range []llm.ThinkingMode{llm.ThinkingDefault, llm.ThinkingEnabled, llm.ThinkingDisabled} {
+	for _, mode := range []llm.ThinkingMode{llm.ThinkingDefault, llm.ThinkingEnabled, llm.ThinkingLow, llm.ThinkingDisabled} {
 		t.Run(string(mode), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var body map[string]any
@@ -18,8 +18,11 @@ func TestThinkingWireContract(t *testing.T) {
 					t.Fatal(err)
 				}
 				v, found := body["enable_thinking"]
-				if found != (mode != llm.ThinkingDefault) || found && v != (mode == llm.ThinkingEnabled) {
+				if found != (mode != llm.ThinkingDefault) || found && v != (mode != llm.ThinkingDisabled) {
 					t.Errorf("thinking=%v", v)
+				}
+				if effort, ok := body["reasoning_effort"]; ok != (mode == llm.ThinkingLow) || ok && effort != "low" {
+					t.Errorf("unexpected effort %v", effort)
 				}
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))

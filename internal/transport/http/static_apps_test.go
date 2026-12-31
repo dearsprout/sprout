@@ -79,6 +79,11 @@ assert.equal(style['--sprout-accent'][0], '#ffffff');
 assert.equal(style['--sprout-on-accent'][0], '#000');
 relay({source:host,data:{type:"sprout.app.theme",theme:"dark",accent:""}});
 assert.equal(style['--sprout-accent'],undefined);
+for (const [hasTabBar, offset] of [[true, "10px"], [false, "-14px"], [true, "10px"], [undefined, "-14px"], ["true", "-14px"]]) {
+  relay({source: host, data: {...insets(91, 34), hasTabBar}});
+  assert.equal(style["--sprout-dock-offset"][0], offset);
+  assert.equal(style["--sprout-safe-bottom"][0], "34px");
+}
 for (const [top, bottom, t, b] of [[63.5, 21, "63.5px", "21px"], [-1, 550, "0px", "400px"]]) {
   relay({source: host, data: insets(top, bottom)});
   assert.equal(style["--sprout-safe-top"][0], t);

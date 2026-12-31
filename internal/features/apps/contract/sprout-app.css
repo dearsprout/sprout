@@ -429,3 +429,27 @@ SOFTWARE.
 .sp-icon[data-icon="languages"] { --icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgYXJpYS1oaWRkZW49InRydWUiPjxwYXRoIGQ9Im01IDggNiA2Ij48L3BhdGg+PHBhdGggZD0ibTQgMTQgNi02IDItMyI+PC9wYXRoPjxwYXRoIGQ9Ik0yIDVoMTIiPjwvcGF0aD48cGF0aCBkPSJNNyAyaDEiPjwvcGF0aD48cGF0aCBkPSJtMjIgMjItNS0xMC01IDEwIj48L3BhdGg+PHBhdGggZD0iTTE0IDE4aDYiPjwvcGF0aD48L3N2Zz4="); }
 .sp-icon[data-icon="quote"] { --icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgYXJpYS1oaWRkZW49InRydWUiPjxwYXRoIGQ9Ik0xNiAzYTIgMiAwIDAgMC0yIDJ2NmEyIDIgMCAwIDAgMiAyIDEgMSAwIDAgMSAxIDF2MWEyIDIgMCAwIDEtMiAyIDEgMSAwIDAgMC0xIDF2MmExIDEgMCAwIDAgMSAxIDYgNiAwIDAgMCA2LTZWNWEyIDIgMCAwIDAtMi0yeiI+PC9wYXRoPjxwYXRoIGQ9Ik01IDNhMiAyIDAgMCAwLTIgMnY2YTIgMiAwIDAgMCAyIDIgMSAxIDAgMCAxIDEgMXYxYTIgMiAwIDAgMS0yIDIgMSAxIDAgMCAwLTEgMXYyYTEgMSAwIDAgMCAxIDEgNiA2IDAgMCAwIDYtNlY1YTIgMiAwIDAgMC0yLTJ6Ij48L3BhdGg+PC9zdmc+"); }
 .sp-icon[data-icon="shuffle"] { --icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgYXJpYS1oaWRkZW49InRydWUiPjxwYXRoIGQ9Im0xOCAxNCA0IDQtNCA0Ij48L3BhdGg+PHBhdGggZD0ibTE4IDIgNCA0LTQgNCI+PC9wYXRoPjxwYXRoIGQ9Ik0yIDE4aDEuOTczYTQgNCAwIDAgMCAzLjMtMS43bDUuNDU0LTguNmE0IDQgMCAwIDEgMy4zLTEuN0gyMiI+PC9wYXRoPjxwYXRoIGQ9Ik0yIDZoMS45NzJhNCA0IDAgMCAxIDMuNiAyLjIiPjwvcGF0aD48cGF0aCBkPSJNMjIgMThoLTYuMDQxYTQgNCAwIDAgMS0zLjMtMS44bC0uMzU5LS40NSI+PC9wYXRoPjwvc3ZnPg=="); }
+
+/* Opt-in full viewport. Keep the scroll surface behind the host controls. */
+body.sp-immersive {
+  position: fixed; inset: 0; margin: 0; overflow: hidden;
+  --sp-top: max(env(safe-area-inset-top, 0px), var(--sprout-safe-top, 0px));
+  --sp-bottom: max(env(safe-area-inset-bottom, 0px), var(--sprout-safe-bottom, 0px));
+  --sp-dock-gap: max(12px, var(--sp-bottom) + var(--sprout-dock-offset, -14px));
+}
+body.sp-immersive > .sp-page {
+  height: 100%; overflow-y: auto; overscroll-behavior-y: contain;
+  padding-top: calc(24px + var(--sp-top));
+  padding-bottom: calc(40px + var(--sp-bottom));
+  scroll-padding-block: var(--sp-top) var(--sp-bottom);
+}
+body.sp-immersive:has(> .sp-dock) > .sp-page {
+  --sp-clearance: calc(var(--sp-dock-height, 80px) + var(--sp-dock-gap) + 16px);
+  padding-bottom: var(--sp-clearance); scroll-padding-bottom: var(--sp-clearance);
+}
+body.sp-immersive > .sp-dock {
+  position: fixed; z-index: 10; bottom: var(--sp-dock-gap);
+  inset-inline: max(14px, env(safe-area-inset-left, 0px)) max(14px, env(safe-area-inset-right, 0px));
+  margin: 0 auto; max-width: 560px; box-sizing: border-box;
+  padding-bottom: max(6px, var(--sp-bottom) - var(--sp-dock-gap));
+}

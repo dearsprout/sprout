@@ -77,3 +77,24 @@ func TestDirectoryCacheRefreshAndValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestCapabilityRefreshOnDemand(t *testing.T) {
+	calls := 0
+	svc := Service{RefreshCapabilities: func(ctx context.Context, base, model string) bool {
+		if model == "known" {
+			return false
+		}
+		calls++
+		return true
+	}}
+	svc.refresh(t.Context(), "base", "known")
+	svc.refresh(t.Context(), "base", "missing")
+	svc.refresh(t.Context(), "base", "missing")
+	if calls != 1 {
+		t.Fatal(calls)
+	}
+	svc.refresh(t.Context(), "", "")
+	if calls != 2 {
+		t.Fatal(calls)
+	}
+}

@@ -1,4 +1,5 @@
-import { Archive, CircleAlert, Keyboard, PanelLeft, Plus, Search } from "@/components/ui/icons";
+import { Archive, CircleAlert, Download, Keyboard, PanelLeft, Plus, Search } from "@/components/ui/icons";
+import { useAvailableUpdate } from "@/features/settings/update-status";
 import { DropdownMenu, Popover } from "radix-ui";
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -49,7 +50,7 @@ type RailItem = { id: DesktopPage | "search"; label: string; shortcut?: string; 
  * the apps that fit the window's height with the others under 更多, 创建应用; 下载 and 设置 stay at the bottom. Hover shows a small card beside the icon at once, with the shortcut.
  * Off the chat page the top of the rail shows the assistant, which opens the status panel.
  */
-export function Rail({ page, chat, search, library, feed, ideas, goals, apps, app, openApp, createApp, openSettings, openShortcuts, serviceAddress: _serviceAddress, avatar }: {
+export function Rail({ page, chat, search, library, feed, ideas, goals, apps, app, openApp, createApp, openSettings, openShortcuts, updatesReady, openUpdates, avatar }: {
   page: DesktopPage;
   chat: () => void;
   search: () => void;
@@ -64,11 +65,13 @@ export function Rail({ page, chat, search, library, feed, ideas, goals, apps, ap
   createApp?: () => void;
   openSettings: () => void;
   openShortcuts: () => void;
-  /** Shown on the 下载 card so a phone can join the same instance. */
-  serviceAddress: string;
+  updatesReady: boolean;
+  openUpdates: () => void;
   /** Shown above the items. */
   avatar?: ReactNode;
 }) {
+  const { server, mac } = useAvailableUpdate(updatesReady);
+  const updateLabel = server && mac ? "服务端和 Mac 客户端有更新" : mac ? "Mac 客户端有更新" : "服务端有更新";
   const [tip, setTip] = useState<{ label: string; shortcut?: string; top: number }>();
   const [menu, setMenu] = useState(false);
   // Pinned apps first, then the ones changed last; those moved into the library are only there.
@@ -158,7 +161,9 @@ export function Rail({ page, chat, search, library, feed, ideas, goals, apps, ap
           <DesktopIcon name="appNew" size={railIcon} />
         </RailButton>
       </nav>
-      {/* 下载入口暂隐藏，待 iOS 应用上线后恢复并展示二维码 */}
+      {(server || mac) && <RailButton label={updateLabel} {...hoverProps(updateLabel)} onClick={() => { setTip(undefined); openUpdates(); }}>
+        <Download size={railIcon} strokeWidth={1.65} />
+      </RailButton>}
       <Popover.Root open={menu} onOpenChange={setMenu}>
         <Popover.Trigger asChild>
           <RailButton label="设置" {...hoverProps("设置")} onClick={() => setTip(undefined)}>

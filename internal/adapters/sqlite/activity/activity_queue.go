@@ -146,7 +146,7 @@ func (s *ActivityStore) ClaimActivityMonitor(ctx context.Context, lease time.Dur
 
 func readBatch(ctx context.Context, tx *common.Tx, task *data.Observation) error {
 	rows, err := tx.QueryContext(ctx, `SELECT position,source_sha256,substr(presentation_json->>'section_title',1,80),
- substr(presentation_json->>'title',1,72),presentation_json->>'status',substr(report,1,280)
+ substr(presentation_json->>'title',1,72),presentation_json->>'status',CASE WHEN length(report)>420 THEN substr(report,1,300)||' … '||substr(report,-115) ELSE report END
  FROM activity_actions WHERE thread_id=? AND summary_status='pending' ORDER BY position LIMIT ?`, task.RootID, data.BatchSize)
 	if err != nil {
 		return err

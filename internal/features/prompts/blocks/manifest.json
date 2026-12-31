@@ -1,11 +1,11 @@
 [
   {
     "id": "session/instruction",
-    "sha256": "c8b4c1e67030907fb185af10d0edade26ce8be04c40128c35749866a408969d4"
+    "sha256": "f7d5c5242efad1ad5fa1feda5a3a8b71a88aa9e0ad112a8facc75233d246eae3"
   },
   {
     "id": "session/continuation",
-    "sha256": "b3d98877c5c004dd188400b90d92231da04a650b24110a3df310b30eef1525dd"
+    "sha256": "fd56d64768502c41e53177421b0601743b74afc905697a61f3f6d52f8dec98a7"
   },
   {
     "id": "session/identity",
@@ -13,7 +13,7 @@
   },
   {
     "id": "session/routing",
-    "sha256": "9b9f706ece52fad30e752944d2a6e92b17116c22e7a4a8a90eff7d13d05dc51d"
+    "sha256": "133ed3cc30918cf10e0e54a38c88fc7487ed3ae05cd164a5b95f09b65b545f49"
   },
   {
     "id": "browser/task",
@@ -49,7 +49,7 @@
   },
   {
     "id": "activity/steps",
-    "sha256": "84daf4bde9f38f2b3022645dd40facd4ec849a3af2227b49fa0873544e555a2a"
+    "sha256": "96ef411dbdeb5b7bf481c5e75fc5b0df7fe21e83dd486d5fca634b7a70a080c2"
   },
   {
     "id": "activity/thread",
@@ -77,7 +77,7 @@
   },
   {
     "id": "tools/file-read",
-    "sha256": "2bb33ee3a1064083258795de6e5f848d5e5a2f59e910e49e1fa160d0e0e9d38f"
+    "sha256": "a1bda78bd5abc5717ea7701d0b6d7caf3c363da19c8d71445e309dcc2fdb4dd4"
   },
   {
     "id": "file/read-documents",
@@ -129,7 +129,7 @@
   },
   {
     "id": "tools/process-exec",
-    "sha256": "c18fd4fa4fd6ad39c711cc6ec53808b6d144da85823a5d04c7cdd58aadf0b7a9"
+    "sha256": "7f81b3e0080d1ced91ac38fb030b73e0902a8683b609f981ac1f83bbfef9a8e8"
   },
   {
     "id": "tools/process-clear",
@@ -397,7 +397,7 @@
   },
   {
     "id": "tools/subagent-send",
-    "sha256": "f48627874af2e7d706620e6099ffef08418ecadba733f4fe418e941eb1334590"
+    "sha256": "bf5fe0678e60ae55adf5a6eccfb98f42d7b0ac54795d512fb7f8d1137bb8fee9"
   },
   {
     "id": "tools/subagent-close",
@@ -797,7 +797,7 @@
   },
   {
     "id": "tools/app-inspect",
-    "sha256": "a395471dfa7926055438290ed59289b4a40f863cbbe70b5b43e4a018f869e8d4"
+    "sha256": "d8b9fe107ada2d10f3572ad4f8c2fe1bb7f6b69a4ae64e9d48c9686553075828"
   },
   {
     "id": "tools/app-schedule-refresh",
@@ -849,7 +849,7 @@
   },
   {
     "id": "session/environment",
-    "sha256": "17376563dc66ca4ab4d0203407e2d31336e9cbe5d8ce7f2cf79a0a8612baa981"
+    "sha256": "4f396fc57ffee3f1d9967c3e44db13b378aae47674a5315a9a8d9648b83ec39d"
   },
   {
     "id": "session/personality",
@@ -873,7 +873,7 @@
   },
   {
     "id": "tools/browser-open",
-    "sha256": "b8987f05a117a7d4887ad6b7775bbb032def313dc2b192d3b14ff1a28ff04c1f"
+    "sha256": "205cb612bf7209710cd926514b9fcf72090b151bbb37a84c8d59f55a9ab5aed2"
   },
   {
     "id": "tools/browser-research",
@@ -1237,19 +1237,19 @@
   },
   {
     "id": "app-builder/completion",
-    "sha256": "89a75de9ac8311f574dd41e0856fdd5b33eb5f461766e63f62e4352171614214"
+    "sha256": "091f7ef9b616696a0fae87f9df603efcce917767be7a4798eb39c2f3bd4ba10b"
   },
   {
     "id": "app-builder/dynamic-authoring",
-    "sha256": "472a4908357ecd9f42ed86cf832945914b0fcd99671e109952a271f8dd9684b7"
+    "sha256": "c950a8a2b1ee52a841119a46c37eac77abd51536fc457c8cf1737e8696f470c3"
   },
   {
     "id": "app-builder/edit",
-    "sha256": "e305c95e2007c5e6ede6f6709c320a844a83306641a41d0021cafa6dddbd0b66"
+    "sha256": "3500858417f6c58838586d76d7fd9a487eefb852eb3e0c30b2740b92491b46c9"
   },
   {
     "id": "app-builder/environment",
-    "sha256": "472e2b5e40ec2ac0de0d5308601f49d5478efe42dbf64bc708fdb169c82b43cd"
+    "sha256": "fa41f3e16f0e6279edfc9f796fde3e7491818d1b201c45748daece5b53af6abe"
   },
   {
     "id": "app-builder/house-style",
@@ -1257,27 +1257,27 @@
   },
   {
     "id": "app-builder/review-content",
-    "sha256": "f6cdcb4db820312c47275bbe41f67ec1dbfc2ff90f71630bf72309536e4598fb"
+    "sha256": "eee8c035fea7e2a58efe289c16ba44cfcebf6ec90df5296808f7c8721bdee247"
   },
   {
     "id": "app-builder/review-dynamic",
-    "sha256": "44fff6e4174fdab4b348b4bd2546e8ce613d2f6a3e62b62734885327ca1405f7"
+    "sha256": "f4a455f7cdbe222a2a2325a2201bf202bb644ba088e54b491ed855db3ac6b217"
   },
   {
     "id": "app-builder/review-repair",
-    "sha256": "0edb009a7d1e95424da644740ba6ecb0d2410bcf058bf258f590627c69b87e99"
+    "sha256": "d95ef8f0cb1b87218f4bacf537f554cab7682baf0f7339f450c644d8aa87c38d"
   },
   {
     "id": "app-builder/review-security",
-    "sha256": "f88fc4ddcb225ecd44b71aa1cc874569b8c1c88efa9d5bc99aabf47a9bc55d0e"
+    "sha256": "cb1d4f08de996267ddeffc24fc537a8e462930e1963d2402222824a7092ddf0e"
   },
   {
     "id": "app-builder/review-static",
-    "sha256": "339dfb9b8496173413fb1658cae41562fe2c79dccff6687081343deb51bb96c3"
+    "sha256": "6f3b123e7a1a9467815a4c28900e6e5c5353e88720d73285db4b2485c963de8f"
   },
   {
     "id": "app-builder/role",
-    "sha256": "a75b7b56b2a5f4d34ececb6e294c4864843e8e35f4d7e3678cad2c1e1dc3314a"
+    "sha256": "c0572394b815117795891fc25223a6dcbd4b83719cee9eb616709838b8acf67f"
   },
   {
     "id": "app-builder/sourcing",
@@ -1285,7 +1285,7 @@
   },
   {
     "id": "app-builder/standing-rules",
-    "sha256": "4082270dab12009155dcde2c3590b3ba72c619a3c69528dde3defbfa5675c2c1"
+    "sha256": "0ec0be3401654a272ae1131d68ae94a0cb2fb3cb1376ab59112dc32b737dfbe8"
   },
   {
     "id": "app-builder/static-limits",
@@ -1293,19 +1293,23 @@
   },
   {
     "id": "app-builder/verify",
-    "sha256": "cb3f0abf038648f988e8b0c58ad52412250891c3caf31a6365ae7b754d10e596"
+    "sha256": "8f83c8631a18ac5572a1cac1291bc1d933eea9069dfec950d2dca095d32369fa"
   },
   {
     "id": "app-builder/visual-check",
-    "sha256": "d0fbc9e179d3b166a7539d9c48e25030fc1ea169fed878f570b625ed4367cfaf"
+    "sha256": "ce1ada389fe7f34d4ae75120ee327d6b3e8a1188fb55d7ef93c048896238fe75"
   },
   {
     "id": "app-builder/visual-design",
-    "sha256": "8e14c6e81d442028c1f985ae1dae317fe0973d7be9433409b9eb3aab9eb055d2"
+    "sha256": "2d66b36965396245dfc5689489782bfbed9fdcc97e582bca008795ad057b1d17"
   },
   {
     "id": "app-builder/workflow",
-    "sha256": "6dd2e7c287564bd71dd5404eccf9cb4a7100a0367872c0a28a2f2100bae23ee3"
+    "sha256": "e2bb367a4e2b1b7b9a0d8aa777064f669a7a9965bca9ff5b0ce74b226ee0c6f0"
+  },
+  {
+    "id": "tools/app-preview",
+    "sha256": "5288cbf53f7f829d5e6696bec960d9dc27e4867efe7bf8be6307524e935743b8"
   },
   {
     "id": "tools/app-list",
@@ -1313,19 +1317,19 @@
   },
   {
     "id": "tools/app-build",
-    "sha256": "4becc7a9b504272490fe11a0b2d26917668e2463d64c353749efc058e15a97be"
+    "sha256": "01564f55490535ed2feb326b8b4c98ec69c02f0a56577231d0d440bc76188e00"
   },
   {
     "id": "tools/app-builder-audit",
-    "sha256": "c056730b0dd1e51984bf60d5366b18fbff69883f7540b95db476e645085a1572"
+    "sha256": "ae4e45f123474b0e018aa616a86fcc511fbafa717fe00950b8eb009ad0826591"
   },
   {
     "id": "tools/app-builder-exit",
-    "sha256": "7b38b3f90b82473ee7865e6847a2e18228efd0a60e93d04462a09c0be87b10a4"
+    "sha256": "793000b7f68fe9acbc90db0eeac5cef5a75bb3b46461b40cc3c846549fdfda4c"
   },
   {
     "id": "tools/app-builder-finalize-plan",
-    "sha256": "a3efd080fe3db2ed0d58ba04ff50f31e2b42ddac802f8d2f6d41b39e3b7a7f12"
+    "sha256": "cdcb80a1ecb47687b962ce87685ac478bad9b0b275b3f644bb7e306bd5eb1f1c"
   },
   {
     "id": "goals/current",
@@ -1449,7 +1453,7 @@
   },
   {
     "id": "app-builder/resume",
-    "sha256": "1f19c21e32ae1664132897ba5615e80207f5f6d014c0d09da7279979455c9ec0"
+    "sha256": "cfaa7762ed76d3e3af601c1cf8683d4e1c6465ae643c61e988e76fa0481ac021"
   },
   {
     "id": "tools/chat-react",
@@ -1609,10 +1613,14 @@
   },
   {
     "id": "tools/file-apply-patch",
-    "sha256": "7e1a1c3e75bf7b6f5293e294e5f9ac7f56649c0979d4ca96350281d3999e12c1"
+    "sha256": "d21d5b08236a5c8506be00e3aa949e13222fd9c6c748acc1ca8b158a22be54ed"
   },
   {
     "id": "tools/tool-exec",
-    "sha256": "1fba6b58e7c477b83bddc274d50802ec59499d3b8196a329775a417c76bbf0ad"
+    "sha256": "ea3a15bb1b84e05b70d813a1205469d6470258920fcdde12b9334d17f4b667a7"
+  },
+  {
+    "id": "session/compact-results",
+    "sha256": "58fc08ff8d39f7cbcb0ef0064fcd395630d2cbd72740c66f64dbd829b31d401f"
   }
 ]

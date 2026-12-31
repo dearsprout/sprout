@@ -32,6 +32,14 @@ func AppPreviewVersion(ctx context.Context, db RowQueryer, id string) (string, e
 	return version, Missing(err)
 }
 
+// AppHead reads only publication metadata, including for static pages.
+func AppHead(ctx context.Context, db RowQueryer, id string) (kind, version string, err error) {
+	err = db.QueryRowContext(ctx, `SELECT CASE WHEN pub.publication_id IS NULL THEN 'static' ELSE 'dynamic' END,
+ coalesce(pub.publication_id,r.resource_id) `+currentAppSources+` WHERE p.session_id=?1 AND `+currentPageFilter,
+		id, StaticAppCurrent, StaticAppVersion).Scan(&kind, &version)
+	return kind, version, Missing(err)
+}
+
 // DynamicPublication decodes both the definition and publication time.
 func readableDynamicPublication(definition []byte, at any) bool {
 	var published common.Time

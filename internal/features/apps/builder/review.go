@@ -40,13 +40,28 @@ type Reviews struct {
 	Security    appsdata.ReviewResult `json:"security"`
 }
 
+func (r *Reviews) unavailable(id, reason string) {
+	if r.Unavailable == nil {
+		r.Unavailable = map[string]string{}
+	}
+	name := "内容"
+	if id == securityID {
+		name = "安全"
+	}
+	r.Unavailable[name] = reason
+}
+
 func (r Reviews) passed() bool { return r.allows(r.Released) }
 
 func (r Reviews) allows(allowImprovements bool) bool {
 	allows := func(status string) bool {
 		return status == appsdata.ReviewPassed || allowImprovements && status == appsdata.ReviewImprove
 	}
-	return allows(r.Content.Status) && allows(r.Security.Status)
+	switch r.Content.Status {
+	case appsdata.ReviewPassed, appsdata.ReviewWaived, appsdata.ReviewAdvisory, appsdata.ReviewUnavailable:
+		return allows(r.Security.Status)
+	}
+	return false
 }
 
 func (r Reviews) incomplete() bool {
@@ -65,9 +80,30 @@ func (r Reviews) hint() string {
 		return strings.Join(missing, "和") + "审查未完成，请勿改稿，用相同参数再调用一次 audit。"
 	}
 	if !r.passed() {
-		return "审查未通过，请按 reviews 中的 [必须修复] 和 [需改进] 集中修改源码后重新调用 audit，不要直接以 failure 退出。"
+		return "安全审查未通过，请集中修复风险，误判可在 reconsideration.security 中提供依据。"
 	}
 	return ""
+}
+
+// Legacy reports sometimes put a code location before the user impact.
+func reviewImpact(issue string) string {
+	text := strings.TrimSpace(strings.TrimPrefix(issue, "[必须修复]"))
+	first, _, _ := strings.Cut(text, "。")
+	if strings.ContainsAny(first, "<>`") || strings.Contains(first, "index.html") || strings.Contains(first, "server.js") || strings.Contains(first, "行") && strings.Contains(first, "第") {
+		if _, rest, ok := strings.Cut(first, "："); ok {
+			first = rest
+		}
+	}
+	if len([]rune(first)) > 50 {
+		if _, impact, ok := strings.Cut(first, "，导致"); ok && len([]rune(impact)) >= 5 {
+			first = impact
+		}
+	}
+	first = strings.TrimSpace(first)
+	if first == "" || len([]rune(first)) > 120 || strings.ContainsAny(first, "<>`/\\") || strings.Contains(first, "index.html") || strings.Contains(first, "server.js") {
+		return "具体问题请查看活动中的审查详情"
+	}
+	return first
 }
 
 func rejectedSummary(b appsdata.Build) string {
@@ -78,12 +114,9 @@ func rejectedSummary(b appsdata.Build) string {
 		}
 		for _, issue := range record.Issues {
 			if strings.HasPrefix(issue, "[必须修复]") {
-				summary, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(issue, "[必须修复]")), "。")
-				if len([]rune(summary)) > 80 {
-					summary = string([]rune(summary)[:80]) + "…"
-				}
+				summary := reviewImpact(issue)
 				label := []string{"内容", "安全"}[i]
-				issues = append(issues, label+"审查发现"+summary+"。")
+				issues = append(issues, label+"审查未通过，"+summary+"。")
 				break
 			}
 		}
@@ -118,6 +151,46 @@ func incompleteReason(b appsdata.Build) string {
 	}
 	return strings.Join(missing, "，") + "。本次未发布，草稿已保留，可以重试。"
 }
+
+func (r Reviews) contentHint() string {
+	if r.Content.Status == appsdata.ReviewUnavailable {
+		return "内容审查不可用，按现有证据验收并注明缺项，无需重试内容审查。"
+	}
+	for _, issue := range r.Content.Issues {
+		if strings.HasPrefix(issue, "[P0]") {
+			return "核实 P0。确认后集中修复一次并重新检查，误判可直接提交。P1/P2 不单独返工。"
+		}
+	}
+	return ""
+}
+
+// Only the content lane can turn findings into advice. Older in-flight
+// prompts may still emit the former severity labels.
+func contentVerdict(text string) appsdata.ReviewResult {
+	result := appsdata.ReviewResult{Status: appsdata.ReviewIncomplete, Issues: []string{}}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		for _, pair := range [][2]string{{"[P0]", "[P0]"}, {"[P1]", "[P1]"}, {"[P2]", "[P2]"}, {"[必须修复]", "[P0]"}, {"[需改进]", "[P1]"}, {"[建议]", "[P2]"}} {
+			if body, ok := strings.CutPrefix(line, pair[0]); ok && strings.TrimSpace(body) != "" {
+				result.Status = appsdata.ReviewAdvisory
+				result.Issues = append(result.Issues, pair[1]+" "+strings.TrimSpace(body))
+				break
+			}
+		}
+	}
+	if len(result.Issues) == 0 && (strings.TrimSpace(text) == "NO_FINDINGS" || verdict(text).Status == appsdata.ReviewPassed) {
+		result.Status = appsdata.ReviewPassed
+	}
+	return result
+}
+
+func (r request) decision(text string) appsdata.ReviewResult {
+	if r.id == contentID {
+		return contentVerdict(text)
+	}
+	return verdict(text)
+}
+
 func verdict(text string) appsdata.ReviewResult {
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	last := strings.TrimSpace(lines[len(lines)-1])
@@ -193,6 +266,8 @@ func sourceDiff(previous, current dynamicdata.Source) []change {
 }
 
 type request struct {
+	lookup  func(context.Context, string) []string
+	full    string
 	id      string
 	digest  string
 	observe func(context.Context, observation.Task) (string, error)
@@ -211,18 +286,28 @@ func (x *run) observation(id, prompt, input string, images []media.ModelImage) r
 	}}
 }
 
-func (x *run) reviewRequests(ctx context.Context, src dynamicdata.Source, sourceDigest string, images []media.ModelImage, report Report, results *Reviews) ([]request, error) {
+func (x *run) reviewRequests(ctx context.Context, src dynamicdata.Source, sourceDigest string, images []media.ModelImage, report Report, results *Reviews, reasons map[string]string) ([]request, error) {
 	b := x.build
 	mode := "new"
 	if b.Brief.AppID != "" {
 		mode = "edit"
+		if b.Brief.UpgradeToDynamic {
+			mode = "upgrade"
+		}
 	}
 	// Keep transient feedback out of the diagnostics. The current evidence,
 	// not the timing of parallel jobs or a previous hint, identifies a draft.
 	audit := Report{Phase: report.Phase, Frames: report.Frames, Queries: report.Queries}
-	content := map[string]any{"mode": mode, "brief": b.Brief, "answer": b.Answer, "plan": b.Plan, "source": src, "audit": audit}
-	if err := x.addStyleContext(ctx, content); err != nil {
-		return nil, &agent.PersistenceError{Cause: err}
+	content := map[string]any{"mode": mode, "brief": b.Brief, "answer": b.Answer, "source": src, "audit": audit}
+	if b.ContentReview != nil && !b.ContentReview.NeedsFull && b.ContentReview.InputDigest != "" && b.ContentReview.SourceDigest != "" {
+		switch b.ContentReview.Status {
+		case appsdata.ReviewPassed, appsdata.ReviewAdvisory, appsdata.ReviewUnavailable, appsdata.ReviewWaived, appsdata.ReviewImprove, appsdata.ReviewRejected:
+			if b.ContentReview.SourceDigest == sourceDigest && b.Rejections == 0 {
+				results.Content = b.ContentReview.ReviewResult
+				break
+			}
+			results.Content = appsdata.ReviewResult{Status: appsdata.ReviewWaived, Issues: []string{}}
+		}
 	}
 	capabilities := b.Plan.Capabilities
 	if capabilities == nil {
@@ -230,7 +315,7 @@ func (x *run) reviewRequests(ctx context.Context, src dynamicdata.Source, source
 	}
 	security := map[string]any{"mode": mode, "brief": b.Brief, "plan": map[string]any{"capabilities": capabilities}, "source": src}
 	if mode == "edit" && b.Base != "" {
-		base, version, _, err := x.store.AppBuildSource(ctx, b.Brief)
+		base, version, def, err := x.store.AppBuildSource(ctx, b.Brief)
 		if err != nil {
 			return nil, &agent.PersistenceError{Cause: err}
 		}
@@ -238,7 +323,20 @@ func (x *run) reviewRequests(ctx context.Context, src dynamicdata.Source, source
 			base.HTML = icons.ShortenIllustrations(base.HTML)
 			// Live user state is mutable and cannot be edited by the builder.
 			base.InitialState = src.InitialState
-			diff := sourceDiff(base, src)
+			diff := reviewDiff(base, src)
+			needsFull := b.ContentReview != nil && b.ContentReview.NeedsFull || b.SecurityReview != nil && b.SecurityReview.NeedsFull
+			if contextLines := excerpts(src, diff); !needsFull && len(contextLines) > 0 && len(encode(contextLines))+len(encode(diff)) < len(encode(src))/2 {
+				delete(content, "source")
+				content["current_excerpts"] = contextLines
+				if base.Program == src.Program && encode(def.Capabilities) == encode(b.Plan.Capabilities) {
+					old, ok := outsideStyles(base.HTML)
+					next, valid := outsideStyles(src.HTML)
+					if ok && valid && old == next && base.HTML != src.HTML {
+						delete(security, "source")
+						security["current_excerpts"] = contextLines
+					}
+				}
+			}
 			content["published_diff"], security["published_diff"] = diff, diff
 		}
 	}
@@ -260,9 +358,15 @@ func (x *run) reviewRequests(ctx context.Context, src dynamicdata.Source, source
 		{contentID, content, images, b.ContentReview, &results.Content},
 		{securityID, security, nil, b.SecurityReview, &results.Security},
 	} {
+		if item.id == contentID && results.Content.Status != "" {
+			continue
+		}
 		prompt := promptdata.Resolve(ctx, "app-builder/"+item.id)
 		if item.id == contentID {
 			prompt = promptdata.Resolve(ctx, "app-builder/review-"+b.Brief.Kind) + "\n\n" + prompt
+		}
+		if reason := reasons[strings.TrimPrefix(item.id, "review-")]; reason != "" {
+			item.payload["reconsideration"] = reason
 		}
 		// The repair guide and diff are derived from the previous decision.
 		// Hash the complete current evidence before adding that history.
@@ -273,26 +377,35 @@ func (x *run) reviewRequests(ctx context.Context, src dynamicdata.Source, source
 		}
 		key := digest(string(raw))
 		last := item.last
+
 		if last != nil && (last.Status == appsdata.ReviewPassed || last.Status == appsdata.ReviewRejected || last.Status == appsdata.ReviewImprove) {
 			if previous, ok := b.ReviewSources[last.SourceDigest]; ok {
 				if last.NeedsFull {
-					item.payload["previous_review"] = map[string]any{"issues": last.Issues, "diff": sourceDiff(previous, src)}
+					item.payload["previous_review"] = map[string]any{"issues": last.Issues, "diff": reviewDiff(previous, src)}
 				} else if last.InputDigest == key && last.SourceDigest == sourceDigest &&
 					(last.Status != appsdata.ReviewImprove || last.AfterRepair == (b.Rejections == 1)) {
 					*item.result = last.ReviewResult
 					continue
 				} else {
-					item.payload["repair"] = map[string]any{"issues": last.Issues, "diff": sourceDiff(previous, src)}
+					item.payload["repair"] = map[string]any{"issues": last.Issues, "diff": reviewDiff(previous, src)}
 					prompt += "\n\n" + repairPrompt
 				}
 			}
 		}
 		*item.result = appsdata.ReviewResult{Status: appsdata.ReviewIncomplete, Issues: []string{}}
 		req := x.observation(item.id, prompt, encode(item.payload), item.images)
+		if _, compact := item.payload["current_excerpts"]; compact {
+			delete(item.payload, "current_excerpts")
+			item.payload["source"] = src
+			req.full = encode(item.payload)
+		}
+		if !b.FromIdea && x.Work.DelegationRecipientID != "" {
+			req.lookup = x.userIntent
+		}
 		req.digest = key
 		requests = append(requests, req)
 	}
-	if !x.Agent.Model.ImageInput && !b.DesignReviewed && b.IncompleteReviews == 0 {
+	if b.Rejections == 0 && !x.Agent.Model.ImageInput && !b.DesignReviewed && b.IncompleteReviews == 0 {
 		requests = append(requests, x.observation(visualID, promptdata.Resolve(ctx, "app-builder/"+visualID), x.visualInput(Report{Frames: report.Frames}), images))
 	}
 	return requests, nil
@@ -300,7 +413,7 @@ func (x *run) reviewRequests(ctx context.Context, src dynamicdata.Source, source
 
 // The workers only see immutable inputs. The caller is the sole owner of
 // build state and checkpoints each completed decision under the work lease.
-func (x *run) review(ctx context.Context, src dynamicdata.Source, images []media.ModelImage, report *Report) error {
+func (x *run) review(ctx context.Context, src dynamicdata.Source, images []media.ModelImage, report *Report, reasons map[string]string) error {
 	// Bind the expanded source too, so an illustration catalogue change
 	// cannot hit a decision for the same short name.
 	sourceDigest := appsdata.ReviewSourceDigest(src)
@@ -312,7 +425,7 @@ func (x *run) review(ctx context.Context, src dynamicdata.Source, images []media
 		src.InitialState = json.RawMessage(encode(src.InitialState))
 	}
 	results := &Reviews{}
-	requests, err := x.reviewRequests(ctx, src, sourceDigest, images, *report, results)
+	requests, err := x.reviewRequests(ctx, src, sourceDigest, images, *report, results, reasons)
 	if err != nil {
 		return err
 	}
@@ -332,7 +445,7 @@ func (x *run) review(ctx context.Context, src dynamicdata.Source, images []media
 			if req.observe == nil {
 				reply.err = errors.New("审查岗位不可用")
 			} else {
-				reply.text, reply.err = req.observe(telemetry.With(workers, "observation", req.id), req.task)
+				reply.text, reply.err = req.runReview(telemetry.With(workers, "observation", req.id))
 			}
 			done <- reply
 		}()
@@ -345,24 +458,20 @@ func (x *run) review(ctx context.Context, src dynamicdata.Source, images []media
 		}
 		if reply.err != nil {
 			if reply.id == contentID || reply.id == securityID {
-				if results.Unavailable == nil {
-					results.Unavailable = map[string]string{}
-				}
-				name := "内容"
-				if reply.id == securityID {
-					name = "安全"
-				}
 				reason := "服务请求失败"
 				if errors.Is(reply.err, context.DeadlineExceeded) {
 					reason = "超时"
 				}
-				results.Unavailable[name] = reason
+				results.unavailable(reply.id, reason)
 			}
 			if errors.Is(reply.err, job.ErrLease) {
 				stopped = reply.err
 				cancel()
 			}
-			continue
+			if reply.id != contentID || stopped != nil || ctx.Err() != nil {
+				continue
+			}
+			reply.text = ""
 		}
 		b := x.build
 		if reply.id == visualID {
@@ -373,8 +482,17 @@ func (x *run) review(ctx context.Context, src dynamicdata.Source, images []media
 			b.DesignReviewed = true
 			b.Diagnostics = json.RawMessage(encode(report))
 		} else {
-			decision := verdict(reply.text)
+			decision := reply.decision(reply.text)
+			if reply.id == contentID && decision.Status == appsdata.ReviewIncomplete {
+				reason := results.Unavailable["内容"]
+				if reason == "" {
+					reason = "未返回有效结论"
+					results.unavailable(contentID, reason)
+				}
+				decision = appsdata.ReviewResult{Status: appsdata.ReviewUnavailable, Issues: []string{reason}}
+			}
 			if decision.Status == appsdata.ReviewIncomplete {
+				results.unavailable(reply.id, "未返回格式有效且一致的审查结论")
 				continue
 			}
 			record := &appsdata.ReviewRecord{ReviewResult: decision, AfterRepair: b.Rejections == 1, InputDigest: reply.digest, SourceDigest: sourceDigest}

@@ -145,6 +145,7 @@ type Modality string
 const (
 	ThinkingDefault  ThinkingMode = "default"
 	ThinkingEnabled  ThinkingMode = "enabled"
+	ThinkingLow      ThinkingMode = "low"
 	ThinkingDisabled ThinkingMode = "disabled"
 )
 

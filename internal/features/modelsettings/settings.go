@@ -74,13 +74,16 @@ type directory struct {
 	failure string
 }
 type Service struct {
-	source       Source
-	usage        UsageRepository
-	directoryFor DirectoryFor
-	readQuota    QuotaReader
-	mu           sync.Mutex
-	directories  map[string]*directory
-	quotas       map[string]*quotaEntry
+	RefreshCapabilities func(context.Context, string, string) bool
+	refreshMu           sync.Mutex
+	lastRefresh         time.Time
+	source              Source
+	usage               UsageRepository
+	directoryFor        DirectoryFor
+	readQuota           QuotaReader
+	mu                  sync.Mutex
+	directories         map[string]*directory
+	quotas              map[string]*quotaEntry
 }
 
 func New(source Source, directoryFor DirectoryFor, usage UsageRepository, quota QuotaReader) *Service {
@@ -255,7 +258,24 @@ func (s *Service) snapshot(ctx context.Context, cfg Configuration, force bool) (
 	wg.Wait()
 	return snap, ctx.Err()
 }
+func (s *Service) refresh(ctx context.Context, base, model string) {
+	if s.RefreshCapabilities == nil {
+		return
+	}
+	started := time.Now()
+	s.refreshMu.Lock()
+	defer s.refreshMu.Unlock()
+	if started.Before(s.lastRefresh) || model != "" && time.Since(s.lastRefresh) < 24*time.Hour {
+		return
+	}
+	if s.RefreshCapabilities(ctx, base, model) {
+		s.lastRefresh = time.Now()
+	}
+}
 func (s *Service) Snapshot(ctx context.Context, force bool) (Snapshot, error) {
+	if force {
+		s.refresh(ctx, "", "")
+	}
 	return s.snapshot(ctx, s.source.Current(), force)
 }
 func (s *Service) Set(ctx context.Context, role data.Role, provider, model string, revision int64) (Snapshot, error) {
@@ -312,6 +332,10 @@ func (s *Service) checkCandidate(ctx context.Context, snap Configuration, role d
 			}
 			return fmt.Errorf("%w: 该提供商的目录中没有此模型", recorderr.ErrInvalid)
 		}
+	}
+	c := snap.Connections[provider]
+	if (c.Protocol == "chat_completions" || c.Protocol == "responses") && PublicProvider(c.BaseURL) != "" && !HasPresetCapabilities(c.BaseURL, model) {
+		s.refresh(ctx, c.BaseURL, model)
 	}
 	return nil
 }

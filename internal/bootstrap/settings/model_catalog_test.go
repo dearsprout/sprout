@@ -302,3 +302,42 @@ roles:
 	}
 	t.Fatal("missing video template")
 }
+
+func TestBuiltinLowEffortByRole(t *testing.T) {
+	fixture := strings.Replace(presetFixture, "thinking: disabled", "thinking: enabled", 1)
+	fixture = strings.Replace(fixture, "provider: mini, model: MiniMax-M4", "provider: plan, model: qwen3.8-flash", 1)
+	for _, mode := range []string{"", "disabled", "default", "low"} {
+		t.Run("background-"+mode, func(t *testing.T) {
+			raw := fixture
+			if mode != "" {
+				raw = strings.Replace(raw, "background: {", "background: {thinking: "+mode+", ", 1)
+			}
+			src, _, _ := testModelSettings(t, raw)
+			active := src.Catalogs.Load()
+			want := llm.ThinkingMode(mode)
+			if mode == "" {
+				want = llm.ThinkingLow
+			}
+			for name, expected := range map[string]llm.ThinkingMode{"chat": "low", "subagent": want, "app_builder": want, "activity": "disabled"} {
+				if got := active.Agents[name].Agent.Model.Thinking; got != expected {
+					t.Errorf("%s got %q want %q", name, got, expected)
+				}
+			}
+		})
+	}
+}
+
+func TestPublicCapabilityDefaults(t *testing.T) {
+	raw := strings.Replace(presetFixture, "provider: mini, model: MiniMax-M4", "provider: plan, model: qwen4-max", 1)
+	src, _, _ := testModelSettings(t, raw)
+	m, ok := src.Client.Model("plan/qwen4-max")
+	if !ok || m.ContextWindow != 1000000 || !slices.Contains(m.Thinking, "low") || src.Catalogs.Load().Agents["app_builder"].Agent.Model.Thinking != "low" {
+		t.Fatal(m)
+	}
+	if _, ok := src.Client.Model("plan/deepseek-v4.1-flash"); ok {
+		t.Fatal("public metadata granted an unconfigured model")
+	}
+	if src.refreshCapabilities(t.Context(), "https://token-plan.cn-beijing.maas.aliyuncs.com", "qwen4-max") {
+		t.Fatal("cache hit triggered download")
+	}
+}

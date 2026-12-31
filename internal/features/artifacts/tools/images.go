@@ -139,6 +139,59 @@ func (r *Tools) generateArtifactImage(ctx context.Context, w assistantdata.Invoc
 	return generatedImageResult(item)
 }
 
+func (r *Tools) DraftPreview(ctx context.Context, w assistantdata.Invocation, a rttool.Arguments) (any, error) {
+	store, ok := r.Store.(interface {
+		DraftFrame(context.Context, string, string, int) (media.ModelImage, error)
+	})
+	if !ok || !w.InteractiveChat() || r.Artifacts == nil || r.WorkspaceFiles == nil {
+		return nil, rttool.InputError("当前无法发送草稿截图")
+	}
+	id := a.Text("build_id")
+	frame := 1
+	if a.Has("frame") {
+		frame = int(a.Integer("frame"))
+	}
+	key := w.EffectID()
+	signature := artifactSignature("app.preview", id, strconv.Itoa(frame))
+	saved, err := r.Artifacts.ArtifactWriteResult(ctx, w.Work, key, signature)
+	if err == nil {
+		return generatedImageResult(saved)
+	}
+	if !errors.Is(err, recorderr.ErrNotFound) {
+		return nil, err
+	}
+	ref, err := store.DraftFrame(ctx, w.SessionID, id, frame-1)
+	if errors.Is(err, recorderr.ErrNotFound) {
+		return nil, rttool.InputError("本会话该草稿没有对应的有效检查截图，不能预览")
+	}
+	if err != nil {
+		return nil, err
+	}
+	img, err := r.WorkspaceFiles.ResolveModelImage(ctx, w.SessionID, ref)
+	if err != nil {
+		return nil, err
+	}
+	if img.MediaType != "image/png" {
+		return nil, rttool.InputError("检查截图格式不可用")
+	}
+	filename, err := deliveryPath("草稿预览-" + key + ".png")
+	if err != nil {
+		return nil, err
+	}
+	if err = r.checkDelivery(ctx, w.SessionID, filename); err != nil {
+		return nil, err
+	}
+	thumb, err := artifacts.ImageThumbnail(img.Data, "png")
+	if err != nil {
+		return nil, err
+	}
+	item, err := r.deliver(ctx, w.Work, artifactsdata.ArtifactWrite{Key: key, Signature: signature, Path: filename, MediaType: img.MediaType, Content: img.Data, Thumbnail: thumb, Exclusive: true, PresentNow: true})
+	if err != nil {
+		return nil, err
+	}
+	return generatedImageResult(item)
+}
+
 func generatedImageResult(item artifactsdata.Artifact) (artifactsdata.Generated, error) {
 	if item.Status == artifactsdata.ArtifactDeleted {
 		return artifactsdata.Generated{}, rttool.InputError("这次生成的图片已删除，请换新路径重试")

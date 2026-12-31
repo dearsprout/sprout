@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { Loading } from "@/components/ui/feedback";
 import { blend, canvasColor, useCanvasCover } from "@/lib/canvas";
@@ -7,13 +7,15 @@ import { rememberAppBackdrop, appBackdrop } from "./app-backdrop";
 import { term } from "@/lib/skin-theme";
 
 /** Space a page leaves free at its top and bottom edges, in CSS pixels (`sprout.app.insets`). */
-export type AppInsets = { top: number; bottom: number };
+export type AppInsets = { top: number; bottom: number; hasTabBar?: boolean };
+export const AppTabBar = createContext(false);
 
 /**
  * Measures the bars the surrounding surface declares (`--sprout-app-top`, `--sprout-app-bottom`) in pixels. The
  * page runs under those bars and pads its content by these values. `latest` is read when a page is built.
  */
 export function useAppInsets() {
+  const hasTabBar = useContext(AppTabBar);
   const [upper, setUpper] = useState<HTMLSpanElement | null>(null);
   const [lower, setLower] = useState<HTMLSpanElement | null>(null);
   const [value, setValue] = useState<AppInsets>({ top: 0, bottom: 0 });
@@ -21,8 +23,8 @@ export function useAppInsets() {
   useLayoutEffect(() => {
     if (!upper || !lower) return;
     const measure = () => {
-      const next = { top: upper.getBoundingClientRect().height, bottom: lower.getBoundingClientRect().height };
-      if (next.top === latest.current.top && next.bottom === latest.current.bottom) return;
+      const next = { hasTabBar, top: upper.getBoundingClientRect().height, bottom: lower.getBoundingClientRect().height };
+      if (next.hasTabBar === latest.current.hasTabBar && next.top === latest.current.top && next.bottom === latest.current.bottom) return;
       latest.current = next;
       setValue(next);
     };
@@ -31,7 +33,7 @@ export function useAppInsets() {
     observer.observe(upper);
     observer.observe(lower);
     return () => observer.disconnect();
-  }, [upper, lower]);
+  }, [upper, lower, hasTabBar]);
   const probes = <>
     <span ref={setUpper} aria-hidden="true" className="invisible absolute start-0 top-0 h-[var(--sprout-app-top,0px)] w-px" />
     <span ref={setLower} aria-hidden="true" className="invisible absolute start-0 bottom-0 h-[var(--sprout-app-bottom,0px)] w-px" />

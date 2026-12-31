@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -55,37 +56,98 @@ func (cfg Options) waitIdle(ctx context.Context, s *Record) (bool, error) {
 }
 
 func (cfg Options) startVersion(binary, version string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	const limit = 35 * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
+	start := time.Now()
 	status, err := control.StartLocked(ctx, service.Host(), control.Instance{Executable: binary, Home: cfg.Home, ConfigPath: cfg.ConfigPath, Overrides: cfg.Overrides})
 	if err != nil {
-		return err
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			return fmt.Errorf("新进程已退出（退出码 %d）", exit.ExitCode())
+		}
+		if ctx.Err() != nil {
+			return fmt.Errorf("等待本地管理接口 %s 超时", limit)
+		}
+		return errors.New("无法启动服务或连接本地管理接口")
 	}
 	if status.Version != version {
-		return errors.New("unexpected service version")
+		return errors.New("管理接口返回的版本与目标版本不一致")
 	}
-	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(probe, "GET", status.URL+"/healthz", nil)
-	if err != nil {
-		return err
+	return waitReady(ctx, status, status.DirectAuth || cfg.DirectAuthEnabled(), func(ctx context.Context) (control.Status, error) { return service.Probe(ctx, cfg.Home) }, start)
+}
+
+func waitReady(ctx context.Context, expected control.Status, auth bool, probe func(context.Context) (control.Status, error), start time.Time) error {
+	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	stage := "HTTP /healthz"
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, expected.URL+"/healthz", nil)
+		if err != nil {
+			return errors.New("服务监听地址无效")
+		}
+		res, err := client.Do(req)
+		stage = "HTTP /healthz"
+		if err == nil {
+			var health struct {
+				Name  string
+				Ready bool
+			}
+			ok := res.StatusCode == 200 && !auth && json.NewDecoder(res.Body).Decode(&health) == nil && health.Name == "sprout" && health.Ready
+			if auth {
+				ok = res.StatusCode == 401 && res.Header.Get("WWW-Authenticate") == `Bearer realm="Sprout"`
+			}
+			res.Body.Close()
+			stage = fmt.Sprintf("HTTP /healthz（状态码 %d）", res.StatusCode)
+			if ok {
+				stage = "本地管理接口复核"
+				current, e := probe(ctx)
+				if e == nil {
+					if current.PID != expected.PID || current.Version != expected.Version || current.URL != expected.URL || !current.StartedAt.Equal(expected.StartedAt) {
+						return errors.New("就绪检查期间服务进程、版本或监听地址发生变化")
+					}
+					if current.Ready {
+						return nil
+					}
+				}
+			}
+		}
+		if syscall.Kill(expected.PID, 0) == syscall.ESRCH {
+			return fmt.Errorf("等待%s时进程已退出", stage)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("等待%s超时（共 %s）", stage, time.Since(start).Round(time.Second))
+		case <-time.After(250 * time.Millisecond):
+		}
 	}
-	c := http.Client{Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, err := c.Do(req)
-	if err != nil {
-		return err
+}
+
+func (cfg Options) preflight(m Manifest) error {
+	target := cfg.Config
+	if target.Auth == "" || target.Auth == "auto" {
+		switch m.AuthDefault {
+		case "", "auto", "required":
+			target.Auth = m.AuthDefault
+		default:
+			return releaseinfo.Problem("update_invalid_manifest", "暂不支持目标版本的认证策略。")
+		}
 	}
-	defer res.Body.Close()
-	var health struct {
-		Name  string
-		Ready bool
-	}
-	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&health) != nil || health.Name != "sprout" || !health.Ready {
-		return errors.New("health check failed")
+	if cfg.CheckToken != nil && (target.DirectAuthEnabled() || target.ExternalAccess != nil) {
+		if err := cfg.CheckToken(); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return releaseinfo.Problem("update_token_required", "目标版本需要访问令牌。请在服务主机运行 sprout access-token 并保存仅显示一次的令牌，再重试更新。")
+			}
+			return releaseinfo.Problem("update_token_invalid", "无法读取访问令牌，请检查令牌摘要文件和权限。")
+		}
 	}
 	return nil
 }
+
 func (cfg Options) applyUpdate(ctx context.Context, s *Record, noStart bool) error {
+	cfg.report("预检目标版本的访问认证…")
+	if err := cfg.preflight(s.Release); err != nil {
+		return err
+	}
 	download, err := cfg.download(ctx, s)
 	if err != nil {
 		return err
@@ -104,6 +166,7 @@ func (cfg Options) applyUpdate(ctx context.Context, s *Record, noStart bool) err
 		return err
 	}
 	defer unlock()
+	cfg.report("等待服务空闲…")
 	running, err := cfg.waitIdle(ctx, s)
 	if err != nil {
 		return err
@@ -112,6 +175,7 @@ func (cfg Options) applyUpdate(ctx context.Context, s *Record, noStart bool) err
 	if err = j.mark(cfg.Home, "prepared"); err != nil {
 		return err
 	}
+	cfg.report("正在切换版本，服务将短暂中断…")
 	s.State = "installing"
 	s.Progress = 85
 	if err = s.Save(cfg.Home); err == nil && running {
@@ -123,6 +187,7 @@ func (cfg Options) applyUpdate(ctx context.Context, s *Record, noStart bool) err
 	if err != nil {
 		_ = os.Remove(download)
 		_ = removeFile(j.stage())
+		cfg.report("升级未完成，正在回滚…")
 		cause := failure(err)
 		if errors.Is(err, syscall.ENOSPC) {
 			cause = releaseinfo.Problem("update_no_space", "磁盘空间不足，已取消升级。")
@@ -141,6 +206,15 @@ func (cfg Options) applyUpdate(ctx context.Context, s *Record, noStart bool) err
 		*s = Read(cfg.Home)
 		if running {
 			if e := cfg.startVersion(binary, releaseinfo.BuildVersion); e != nil {
+				cause.Message += " 原文件已恢复，但旧服务启动失败：" + e.Error() + "。"
+			} else {
+				cause.Message += " 旧服务已恢复。"
+			}
+			s.Error = cause
+			if s.LastResult != nil {
+				s.LastResult.Error = cause
+			}
+			if e := s.Save(cfg.Home); e != nil {
 				return errors.Join(cause, e)
 			}
 		}
@@ -202,8 +276,9 @@ func (cfg Options) install(ctx context.Context, j *updateJournal, download strin
 		return err
 	}
 	if start {
+		cfg.report("检查目标进程、管理接口和 HTTP 就绪状态…")
 		if err := cfg.startVersion(j.Binary, m.Version); err != nil {
-			return releaseinfo.Problem("update_start_failed", "新版本未通过启动检查。")
+			return releaseinfo.Problem("update_start_failed", "新版本未通过启动检查："+err.Error()+"。")
 		}
 	}
 	return j.mark(cfg.Home, "committed")

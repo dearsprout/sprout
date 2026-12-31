@@ -296,12 +296,10 @@ function AppFrame({ view, changed, insets, retry }: {
     }, window.origin);
   }, [dark, ready, accent, view.frame.pageNonce]);
 
-  const insetTop = insets.top;
-  const insetBottom = insets.bottom;
   useEffect(() => {
     if (!transport.current) return;
-    iframe.current?.contentWindow?.postMessage({ type: "sprout.app.insets", pageNonce: view.frame.pageNonce, top: insetTop, bottom: insetBottom }, window.origin);
-  }, [insetTop, insetBottom, view.frame.pageNonce]);
+    iframe.current?.contentWindow?.postMessage({ type: "sprout.app.insets", pageNonce: view.frame.pageNonce, ...insets }, window.origin);
+  }, [insets, view.frame.pageNonce]);
 
   function loadedFrame() {
     if (!loadedOnce.current) {

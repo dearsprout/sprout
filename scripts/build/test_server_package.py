@@ -68,6 +68,7 @@ class PackageTests(unittest.TestCase):
             self.assertIn(f'release.ReleaseURL={base}/latest/download', build.call_args.args[3])
             self.assertIn(f"default_url='{base}/latest/download'", (Path(tmp) / 'install.sh').read_text())
             manifest = json.loads((Path(tmp) / '1.0.0/manifest.json').read_text())
+            self.assertEqual(manifest['authDefault'], 'auto')
             self.assertEqual(manifest['releaseNotesUrl'], f'{base}/tag/v1.0.0')
 
     def test_default_requires_rust_before_publishing(self):

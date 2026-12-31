@@ -1,10 +1,11 @@
 import { ChevronRight } from "@/components/ui/icons";
+import { SettingsGroup } from "@/components/ui/settings-group";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ServiceConnection, ServiceStatus } from "@/features/connection/use-service-connection";
 import { QuotaBar, useMainQuota } from "@/features/models/quota";
-import { useAvailableUpdate } from "./service-update";
-import { nativeShell, postNative } from "@/lib/native-shell";
+import { useAvailableUpdate } from "./update-status";
+import { nativeShell, nativeUpdates, nativeVersion, postNative } from "@/lib/native-shell";
 
 const statusLabels: Record<ServiceStatus, { label: string; color: string }> = {
   checking: { label: "正在连接", color: "bg-stone-400" },
@@ -23,7 +24,7 @@ function ConnectionStatus({ connection }: { connection: ServiceConnection }) {
 /** The whole card opens 服务配置. */
 export function ServiceConnectionSummary({ connection, model, configure }: { connection: ServiceConnection; model?: string; configure: () => void }) {
   const quota = useMainQuota(connection.status === "ready");
-  const update = useAvailableUpdate(connection.status === "ready");
+  const { server: update } = useAvailableUpdate(connection.status === "ready");
   return <button type="button" onClick={configure}
     className="flex w-full flex-col settings-panel rounded-2xl bg-card px-[19px] text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
     <span className="flex w-full items-center gap-3 py-4">
@@ -44,6 +45,7 @@ export function ServiceConnectionSummary({ connection, model, configure }: { con
 }
 
 export function ServiceConnectionDetails({ connection, desktop = false, done }: { connection: ServiceConnection; desktop?: boolean; done?: () => void }) {
+  const { server } = useAvailableUpdate(connection.status === "ready", true);
   function recheck() {
     connection.check();
     done?.();
@@ -52,7 +54,9 @@ export function ServiceConnectionDetails({ connection, desktop = false, done }: 
   return (
     <div className="flex flex-col gap-3 settings-panel rounded-2xl bg-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-lg font-semibold">当前服务</h3>
+        <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold">当前服务
+          {server && <span className="rounded-full bg-link/10 px-2 py-0.5 text-xs font-medium text-link">可更新至 {server}</span>}
+        </h3>
         <ConnectionStatus connection={connection} />
       </div>
       <p className="text-base break-all text-muted-foreground">{connection.address}</p>
@@ -64,4 +68,17 @@ export function ServiceConnectionDetails({ connection, desktop = false, done }: 
       </div>
     </div>
   );
+}
+
+export function MacUpdate() {
+  const { mac } = useAvailableUpdate(false);
+  if (!nativeUpdates) return null;
+  return <SettingsGroup title="Mac 客户端更新">
+    <div className="flex min-h-(--spacing-row) items-center justify-between gap-2 py-1.5 text-base">
+      <span>{mac ? `可更新到 ${mac}` : `当前版本 ${nativeVersion}`}</span>
+      <Button type="button" variant="secondary" size="sm" onClick={() => postNative({ type: "update.check" })}>
+        {mac ? "查看更新" : "检查更新"}
+      </Button>
+    </div>
+  </SettingsGroup>;
 }

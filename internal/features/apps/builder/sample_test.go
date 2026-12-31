@@ -188,10 +188,10 @@ func TestAuditReportsBlockingReasonsAndWithholdsDigest(t *testing.T) {
 	x.Agent.Model.ImageInput = true
 	out, err := x.audit(t.Context(), tool.Call{ToolCall: llm.ToolCall{ID: "call"}}, tool.Arguments{"sample_script": json.RawMessage(`"draw()"`)})
 	var report Report
-	if err != nil || !out.IsError || json.Unmarshal([]byte(out.Text), &report) != nil || len(report.Errors) != 5 || f.b.AuditDigest != "" || len(f.b.Images) != 6 {
+	if err != nil || !out.IsError || json.Unmarshal([]byte(out.Text), &report) != nil || len(report.Errors) != 3 || report.Frames[2].Overflow != 12 || len(report.Frames[4].Obscured) != 1 || f.b.AuditDigest != "" || len(f.b.Images) != 6 {
 		t.Fatalf("audit: %v %s", err, out.Text)
 	}
-	for _, want := range []string{"initial 390×844 dark 字体未加载完成", "横向溢出 12px", "元素被顶栏遮挡", "首屏没有可见内容", "draw is not defined", "元素被底栏遮挡", "sample 390×1420 dark 1 个查询未返回"} {
+	for _, want := range []string{"initial 390×844 dark 字体未加载完成", "首屏没有可见内容", "draw is not defined", "sample 390×1420 dark 1 个查询未返回"} {
 		if !strings.Contains(strings.Join(report.Errors, "\n"), want) {
 			t.Errorf("missing %q in %v", want, report.Errors)
 		}

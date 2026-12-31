@@ -28,11 +28,12 @@ type NativeMessage =
   | { type: "prefs.get" }
   | { type: "prefs.set"; key: string; value: unknown }
   | { type: "permission.request"; kind: string }
+  | { type: "update.check" | "update.status" }
   | { type: "service.change" };
 
 export type NativeSurface = "main" | "quick";
 
-type Bridge = { platform: "macos"; version: string; surface: NativeSurface; post: (message: NativeMessage) => void };
+type Bridge = { platform: "macos"; version: string; sparkle?: boolean; surface: NativeSurface; post: (message: NativeMessage) => void };
 
 function bridge(): Bridge | undefined {
   return (window as unknown as { sproutNative?: Bridge }).sproutNative;
@@ -40,6 +41,8 @@ function bridge(): Bridge | undefined {
 
 /** True inside the Mac client. Menu key equivalents belong to the native menu there. */
 export const nativeShell = typeof window !== "undefined" && Boolean(bridge());
+export const nativeUpdates = nativeShell && bridge()?.sparkle === true;
+export const nativeVersion = nativeShell ? bridge()?.version : undefined;
 
 /** `?surface=quick` loads the compact quick-chat page in the Mac client's floating panel. */
 export const nativeSurface: NativeSurface = typeof window !== "undefined"

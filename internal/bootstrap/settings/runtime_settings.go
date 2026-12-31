@@ -30,7 +30,7 @@ func (m *ModelRoutes) runtimeSettings() {
 		c := m.Settings.Connections[provider]
 		p := cfg.ModelProviders[provider]
 		p.BaseURL = c.BaseURL
-		spec, declared := textSpec(p, id)
+		spec, declared := cfg.textSpec(p, id)
 		v := modelsettings.RuntimeModel{ProviderID: provider, ID: id, Name: id, ImageInput: slices.Contains(spec.Inputs, "image"), Thinking: []string{}}
 		if c.Protocol == "chat_completions" {
 			if !declared {
@@ -67,7 +67,7 @@ func (m *ModelRoutes) runtimeSettings() {
 			}
 		} else {
 			a.Explicit.ProviderID = r.Provider
-			b := cfg.BuiltinRole(name)
+			b := effectiveBuiltin(cfg, name)
 			if r.Model == "" && cfg.Models.TextRoles()[name] == (config.TextSelection{}) && name != "main" {
 				m.Settings.BuiltinFrom[a.ID] = cfg.BuiltinPath("main")
 				if parent == "background" && cfg.Models.Background.Provider != "" {

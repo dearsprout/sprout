@@ -67,7 +67,7 @@ type PreviewRenderer interface {
 	RenderAppPreview(context.Context, PreviewSource, PreviewVariant) ([]byte, error)
 }
 
-var previewStyle = sha256.Sum256([]byte("app-preview-v6\x00" + AppTheme + "\x00" + AppCSS))
+var previewStyle = sha256.Sum256([]byte("app-preview-v7\x00" + AppTheme + "\x00" + AppCSS))
 
 // PreviewKey covers both the publication address and the rendering inputs.
 func PreviewKey(version, accent string, variant PreviewVariant) string {

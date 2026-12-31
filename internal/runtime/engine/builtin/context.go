@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dearsprout/sprout/internal/runtime/agent"
 	"github.com/dearsprout/sprout/internal/runtime/llm"
@@ -56,6 +57,26 @@ func changeParts(keep int, edit func(llm.Part) (llm.Part, bool)) agent.Compactor
 		return out, ctx.Err()
 	}
 }
+
+// For large reads keep a small excerpt before resorting to complete omission.
+// Tool IDs, error flags and the original committed receipt remain intact.
+func ShortenOldResults() agent.Compactor {
+	return changeParts(0, func(p llm.Part) (llm.Part, bool) {
+		t := p.ToolResult
+		if t == nil || t.IsError || len(t.Content) != 1 || t.Content[0].Type != "text" || len(t.Content[0].Text) <= 4096 {
+			return p, false
+		}
+		text := []rune(t.Content[0].Text)
+		if len(text) < 1024 {
+			return p, false
+		}
+		copy := *t
+		copy.Content = []llm.Part{{Type: "text", Text: string(text[:384]) + " … " + string(text[len(text)-128:])}}
+		p.ToolResult = &copy
+		return p, true
+	})
+}
+
 func ClearOldToolResults(keep int) agent.Compactor {
 	return changeParts(keep, func(p llm.Part) (llm.Part, bool) {
 		if t := p.ToolResult; t != nil {
@@ -199,12 +220,44 @@ func (x *execution) request(ctx context.Context) (llm.Request, error) {
 
 // compact only edits committed, complete exchanges. The request path also
 // checks the first history and changes to the advertised tool schemas.
-func (x *execution) compact(ctx context.Context) error {
+func (x *execution) compact(ctx context.Context) error { return x.compactHistory(ctx, false) }
+
+func compactLimit(window int, at float64) int {
+	if window <= 0 {
+		return 0
+	}
+	return max(1, int(float64(window)*at))
+}
+
+// Keep compaction on the same guarded route and bound its cost across resumes.
+type compactModel struct{ x *execution }
+
+func (m compactModel) Complete(ctx context.Context, q llm.Request, _ llm.StreamSink) (llm.Response, error) {
+	x := m.x
+	if x.cp.SummaryAttempted || x.r.LLM == nil || x.in.Volatile {
+		return llm.Response{}, nil
+	}
+	x.cp.SummaryAttempted = true
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	q.Model = x.cp.Model
+	q.MaxOutputTokens = 1024
+	items := make([]agent.Item, len(q.Messages))
+	for i, msg := range q.Messages {
+		items[i] = agent.Item{Message: msg, Quoted: true}
+	}
+	ctx = agent.WithSnapshot(ctx, agent.Snapshot{Cursor: x.cp, Items: items})
+	res, err := x.r.LLM.Complete(llm.WithCategory(ctx, "summary"), q, nil)
+	x.cp.Usage.Add(res.Usage)
+	return res, err
+}
+
+func (x *execution) compactHistory(ctx context.Context, force bool) error {
 	a := x.a
 	if len(a.Compact) == 0 || a.Context.CompactAt == 0 || len(x.cp.Pending) > 0 || x.cp.Completed {
 		return nil
 	}
-	if x.compactedSeq == x.cp.ItemSeq && x.compactedOverhead >= x.overhead {
+	if !force && x.compactedSeq == x.cp.ItemSeq && x.compactedOverhead >= x.overhead {
 		return nil
 	}
 	items := agent.View(x.items)
@@ -216,44 +269,50 @@ func (x *execution) compact(ctx context.Context) error {
 	if models != nil {
 		spec, _ = models.Model(x.cp.Model)
 	}
-	limit := int(float64(spec.ContextWindow) * a.Context.CompactAt)
-	if limit > 0 {
-		for _, fn := range a.Compact {
-			raw, _ := json.Marshal(items)
-
-			excess := (len(raw)+x.overhead)/3 - limit
-			if excess <= 0 {
-				break
+	limit := compactLimit(spec.ContextWindow, a.Context.CompactAt)
+	if limit == 0 && !force {
+		return nil
+	}
+	keep, compactors := a.Context.KeepRecent, a.Compact
+	if force {
+		limit = 0
+		keep = min(keep, 1)
+		compactors = []agent.Compactor{DropOldReasoning(), ClearOldToolResults(keep)}
+	}
+	raw, _ := json.Marshal(items)
+	for _, fn := range compactors {
+		excess := (len(raw)+x.overhead)/3 - limit
+		if excess < 0 {
+			break
+		}
+		in := agent.CompactInput{Window: spec.ContextWindow, Estimated: excess + limit, LLM: compactModel{x}, Items: items, Budget: excess, KeepRecent: keep}
+		repl, err := fn(ctx, in)
+		if err != nil {
+			return err
+		}
+		allowed := map[int64]bool{}
+		for _, v := range items[:protected(items, in.KeepRecent)] {
+			allowed[v.Seq] = !v.Retain
+		}
+		for _, v := range repl {
+			if len(v.Replaces) == 0 {
+				return errors.New("missing replacement")
 			}
-			in := agent.CompactInput{LLM: models, Items: items, Budget: excess, KeepRecent: a.Context.KeepRecent}
-			repl, err := fn(ctx, in)
-			if err != nil {
-				return err
-			}
-			allowed := map[int64]bool{}
-			for _, v := range items[:protected(items, in.KeepRecent)] {
-				allowed[v.Seq] = !v.Retain
-			}
-			for _, v := range repl {
-				if len(v.Replaces) == 0 {
-					return errors.New("missing replacement")
+			for _, ref := range v.Replaces {
+				if !allowed[ref] {
+					return errors.New("invalid replacement")
 				}
-				for _, ref := range v.Replaces {
-					if !allowed[ref] {
-						return errors.New("invalid replacement")
-					}
-					delete(allowed, ref)
-				}
-			}
-			if len(repl) > 0 {
-				if err := x.commit(ctx, repl...); err != nil {
-					return err
-				}
-				items = agent.View(x.items)
+				delete(allowed, ref)
 			}
 		}
+		if len(repl) > 0 {
+			if err := x.commit(ctx, repl...); err != nil {
+				return err
+			}
+			items = agent.View(x.items)
+			raw, _ = json.Marshal(items)
+		}
 	}
-
 	x.compactedSeq, x.compactedOverhead = x.cp.ItemSeq, x.overhead
 	return nil
 }

@@ -1,6 +1,6 @@
 # 动态应用编写规范
 
-动态应用（`kind: "dynamic"`）由 `index.html`、`server.js` 和 `state.json` 组成，位于 `apps/<slug>/`。业务状态按应用独立持久化，与页面发布版本解耦。
+动态应用（`kind: "dynamic"`）由 `index.html`、`server.js` 和 `state.json` 组成，位于 `apps/<build_id>/`。业务状态按应用独立持久化，与页面发布版本解耦。
 
 ## 模板索引
 

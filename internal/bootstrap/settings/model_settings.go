@@ -166,9 +166,11 @@ type LiveModels struct {
 
 func (s LiveModels) ModelService(usage modelsettings.UsageRepository) *modelsettings.Service {
 	transport := s.Catalogs.Load().Routes.Config.Route.EndpointTransport
-	return modelsettings.New(s, func(endpoint, key string) modelsettings.ListModels {
+	svc := modelsettings.New(s, func(endpoint, key string) modelsettings.ListModels {
 		return inference.NewModelDirectory(endpoint, key, transport).List
 	}, usage, inference.MiniMaxQuota(transport))
+	svc.RefreshCapabilities = s.refreshCapabilities
+	return svc
 }
 func (s LiveModels) Current() modelsettings.Configuration {
 	return s.Catalogs.Load().Routes.currentSettings()
@@ -217,7 +219,7 @@ func (s LiveModels) Save(ctx context.Context, role data.Role, provider, model st
 		p := config.ModelProvider{Protocol: c.Protocol, BaseURL: c.BaseURL}
 		previous := cfg.Models.TextRoles()[string(role)]
 		var omit []string
-		spec, preset := modelsettings.PresetSpec(p.BaseURL, model)
+		spec, preset := cfg.textSpec(p, model)
 		if previous.Thinking != "" && (p.Protocol == "responses" || preset && !slices.Contains(spec.Thinking, previous.Thinking)) {
 			omit = append(omit, "thinking")
 		}
@@ -502,7 +504,7 @@ type MediaRoutesKey struct{}
 func (s LiveModels) Resolve(ctx context.Context, snap prompt.Snapshot) (context.Context, assistant.Registry, error) {
 	routes := s.Catalogs.Load().Routes
 	ctx = context.WithValue(s.Client.Pin(ctx), MediaRoutesKey{}, routes)
-	defs, err := restoreAgents(routes.Config.Config, s.Checks)(snap)
+	defs, err := restoreConfiguredAgents(routes.Config, s.Checks)(snap)
 	return ctx, defs, err
 }
 

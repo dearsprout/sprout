@@ -50,7 +50,19 @@ func TestActivityToolFallback(t *testing.T) {
 	}
 	for _, tc := range tests {
 		s := step(data.Tool{Name: tc.name, Arguments: tc.args, Output: tc.result, HasOutput: true, Status: "completed"})
-		if s.Title != tc.want || s.Subtitle != "已完成" || s.Report == "" {
+		wantSubtitle := "已完成"
+		switch tc.name {
+		case "file.read":
+			wantSubtitle = "返回 12 个字符"
+		case "file.edit":
+			wantSubtitle = "已修改文件"
+		case "process.exec":
+			wantSubtitle = "退出码 0"
+			if strings.Contains(tc.result, "stdout") {
+				wantSubtitle += "，标准输出 1 行"
+			}
+		}
+		if s.Title != tc.want || s.Subtitle != wantSubtitle || s.Report == "" {
 			t.Fatalf("%s: %+v", tc.name, s)
 		}
 		for _, bad := range []string{"private-", "{", "}", `\u003c`, "&lt;", "<body", "api_key"} {
@@ -105,5 +117,45 @@ func TestAuditActivityKeepsVerdicts(t *testing.T) {
 		if s.Title != tc.title || !strings.Contains(s.Report, tc.why) || s.Summarize {
 			t.Fatal(s)
 		}
+	}
+}
+
+func TestActivityReceiptDetails(t *testing.T) {
+	for _, tc := range []struct{ name, args, result, title, detail string }{
+		{"tool.exec", "{}", `{"operations":["read apps/a/index.html","edit apps/a/server.js"],"result":{"hits":["private-data"]}}`, "读写 index.html、server.js", "返回 1 处匹配"},
+		{"file.apply_patch", "{}", `{"operations":["edit apps/a/index.html"],"result":null}`, "修改 index.html", "变更 1 次"},
+		{"file.read", `{"path":"workspace/计划.md"}`, "你好", "读取 计划.md", "返回 2 个字符"},
+		{"file.edit", `{"path":"workspace/计划.md","old_text":"原文","new_text":"新"}`, "OK", "修改 计划.md", "每处替换 2 个字符为 1 个字符"},
+		{"process.exec", `{"command":"go test ./..."}`, `{"exitCode":0,"stdout":"ok  \tprivate-data\n","durationMs":123}`, "运行 Go 测试", "1 个包通过"},
+	} {
+		s := step(data.Tool{Name: tc.name, Arguments: tc.args, Output: tc.result, HasOutput: true, Status: "completed"})
+		if s.Title != tc.title || !strings.Contains(s.Subtitle, tc.detail) || strings.Contains(s.Report, "private-data") || s.Summarize {
+			t.Fatalf("%s: %+v", tc.name, s)
+		}
+	}
+}
+
+func TestActivityCommandEvidence(t *testing.T) {
+	s := step(data.Tool{Name: "process.exec", Arguments: `{"command":"df -h /private-path"}`, Output: `{"exitCode":0,"stdout":"Filesystem Size Used Avail Capacity Mounted on\nprivate-disk 1.8Ti 13Gi 1.3Ti 1% /private-path\n","durationMs":44}`, HasOutput: true, Status: "completed"})
+	if !strings.Contains(s.Subtitle, "可用 1.3Ti") || strings.Contains(s.Report, "private-") {
+		t.Fatal(s)
+	}
+	s = step(data.Tool{Name: "process.exec", Arguments: `{"command":"ls private-path"}`, Output: `{"exitCode":1,"stderr":"private-path: Permission denied"}`, HasOutput: true, Status: "failed"})
+	if !strings.Contains(s.Subtitle, "权限不足") || strings.Contains(s.Report, "private-") || s.Status != "failed" {
+		t.Fatal(s)
+	}
+}
+
+func TestCombinedAuditActivity(t *testing.T) {
+	call := data.Tool{Name: "app_builder.exit", Arguments: `{"audit_and_submit":true}`, Status: "not_dispatched", HasOutput: true, Output: `{"reviews":{"content":{"status":"passed"},"security":{"status":"rejected","issues":["[必须修复] .sp-head { align-items: baseline } 间距重叠。"]}}}`}
+	s := step(call)
+	if s.Title != "审查未通过" || !strings.Contains(s.Report, "间距重叠") || s.Summarize {
+		t.Fatal(s)
+	}
+	call.Status = "completed"
+	call.Output = `{"status":"success","summary":"已修复间距"}`
+	s = step(call)
+	if s.Report != "已修复间距" || s.Summarize {
+		t.Fatal(s)
 	}
 }

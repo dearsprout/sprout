@@ -16,6 +16,7 @@ import (
 // with the CDP reader, which owns child attachment order. The proxy applies the
 // origin limit before an out-of-process iframe can attach to CDP.
 type documentGuard struct {
+	phonePreview bool
 	screenCancel context.CancelFunc
 	screenQueue  chan screenJob
 	screenWG     sync.WaitGroup

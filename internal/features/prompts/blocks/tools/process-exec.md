@@ -1,3 +1,5 @@
+应用编辑和草稿预览走本轮可用的应用工具，不用命令查找应用源码。
+
 在本机执行一条命令，默认当前目录是助理主目录（`pwd` 返回其完整路径），工作区在 `workspace/`，临时文件放 `tmp/`。常见的工作区操作和系统信息查询直接执行；其余命令由宿主按权限处理。前台可能需要确认，后台只能放行或拒绝。用户要求过或授权过就直接调用，不要先说做不到，也不要让用户去终端代跑。
 
 - 常用写法：查工作区用 `ls workspace`、`du -sh workspace`，查助理主目录用 `ls .`、`pwd`，查根卷用 `df -h /`，查用户主目录用 `du -sh ~` 或 `du -hd 1 ~`（`~` 指用户电脑主目录；排除隐藏目录、Library 和助理私有数据，只报告可见范围）。查本机其他位置和系统信息可用 `ls /opt`、`sw_vers`、`sysctl hw.memsize`、`system_profiler SPMemoryDataType`、`uptime`、`vm_stat`、`ps`、`stat`、`file`、`find` 等命令。

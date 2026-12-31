@@ -2,8 +2,6 @@ package contract
 
 import (
 	"context"
-	"fmt"
-	"strings"
 )
 
 // AuditSample is an ephemeral input for the two additional phone frames.
@@ -23,7 +21,8 @@ type Frame struct {
 	Overflow        int      `json:"horizontal_overflow"`
 	Small           []string `json:"small_targets"`
 	Contrast        []string `json:"low_contrast"`
-	Obscured        []string `json:"obscured_by_bars"`
+	TailEvidence    bool     `json:"tail_evidence,omitempty"`
+	Obscured        []string `json:"safe_area_intersections"`
 	Blank           bool     `json:"blank"`
 	Settled         bool     `json:"settled"`
 	SettleError     string   `json:"settle_error,omitempty"`
@@ -44,23 +43,7 @@ func (f Frame) RenderIssues() []string {
 	if f.Blank {
 		issues = append(issues, "首屏没有可见内容")
 	}
-	if f.Overflow > 0 {
-		issues = append(issues, fmt.Sprintf("横向溢出 %dpx", f.Overflow))
-	}
-	if len(f.Obscured) > 0 {
-		var top, bottom bool
-		for _, element := range f.Obscured {
-			top = top || strings.HasSuffix(element, " top") || strings.HasSuffix(element, " top/bottom")
-			bottom = bottom || strings.HasSuffix(element, " bottom") || strings.HasSuffix(element, " top/bottom")
-		}
-		bar := "上下栏"
-		if top && !bottom {
-			bar = "顶栏"
-		} else if bottom && !top {
-			bar = "底栏"
-		}
-		issues = append(issues, fmt.Sprintf("%d 个元素被%s遮挡", len(f.Obscured), bar))
-	}
+	// Overflow and safe-area intersections are diagnostics, not proof of lost content.
 	return issues
 }
 

@@ -20,20 +20,45 @@ type Batch struct {
 	Service Service
 	Request ModelFileRequest
 	Allow   func(path, operation string) bool
-	Docs    map[string]*Document
-	Trace   []string
-	size    int
+	// Scoped callers can resolve aliases and expose read-only virtual documents.
+	Resolve   func(string) (string, error)
+	ReadExtra func(context.Context, string) (string, error)
+	Docs      map[string]*Document
+	Trace     []string
+	size      int
+	missing   []string
 }
 
 func (b *Batch) document(ctx context.Context, p, op string) (*Document, error) {
+	if b.Resolve != nil {
+		var err error
+		p, err = b.Resolve(p)
+		if err != nil {
+			return nil, err
+		}
+	}
 	name, err := b.Service.Paths().ModelPath(p)
-	if err != nil || name != p || !b.Allow(name, op) || MemoryPath(name) || PersonaID(name) != "" || Immutable(name) {
+	if err != nil || name != p || MemoryPath(name) || PersonaID(name) != "" || Immutable(name) {
 		return nil, ErrForbidden
 	}
 	if len(b.Trace) >= 64 {
 		return nil, errors.New("too many file operations")
 	}
 	b.Trace = append(b.Trace, op+" "+name)
+	if !b.Allow(name, op) {
+		if op != "read" || b.ReadExtra == nil {
+			return nil, ErrForbidden
+		}
+		text, err := b.ReadExtra(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		b.size += len(text)
+		if b.size > 2<<20 {
+			return nil, ErrTooLarge
+		}
+		return &Document{Text: text, Exists: true}, nil
+	}
 	d := b.Docs[name]
 	if d == nil {
 		if b.Docs == nil {
@@ -54,7 +79,7 @@ func (b *Batch) document(ctx context.Context, p, op string) (*Document, error) {
 		d = &v
 		b.Docs[name] = d
 	}
-	if op == "read" {
+	if op == "read" && (d.Exists || d.Dirty) {
 		d.Observed = true
 	}
 	if op != "read" && d.Exists && !d.Observed {

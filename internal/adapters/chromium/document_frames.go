@@ -145,6 +145,15 @@ func (g *documentGuard) attachChild(f frame) error {
 		}
 		return nil
 	}
+	if event.Info.Type == "iframe" && g.phonePreview && g.origin == "" {
+		if err := g.send("Emulation.setTouchEmulationEnabled", event.Session, phoneTouch()); err != nil {
+			return err
+		}
+		if event.Waiting {
+			return g.send("Runtime.runIfWaitingForDebugger", event.Session, nil)
+		}
+		return nil
+	}
 	if event.Info.Type != "iframe" || g.origin == "" {
 		return nil
 	}

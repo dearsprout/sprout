@@ -20,6 +20,7 @@ import (
 	"github.com/dearsprout/sprout/internal/features/assistant"
 	"github.com/dearsprout/sprout/internal/features/identity"
 	assets "github.com/dearsprout/sprout/internal/features/prompts"
+	promptdata "github.com/dearsprout/sprout/internal/features/prompts/contract"
 	"github.com/dearsprout/sprout/internal/registry"
 	"github.com/dearsprout/sprout/internal/runtime/agent"
 	"github.com/dearsprout/sprout/internal/runtime/engine/builtin"
@@ -40,7 +41,7 @@ type assembled struct {
 	Snapshot assets.Snapshot
 }
 
-func assemble(c *registry.Catalog, cfg config.Config, checks review.Reviewers) (*assembled, error) {
+func assemble(c *registry.Catalog, cfg Options, checks review.Reviewers) (*assembled, error) {
 	available, err := c.Skills([]string{"*"})
 	if err != nil {
 		return nil, err
@@ -65,7 +66,9 @@ func assemble(c *registry.Catalog, cfg config.Config, checks review.Reviewers) (
 			return nil, err
 		}
 		if a.Context.CompactAt > 0 {
-			a.Compact = []agent.Compactor{builtin.DropOldReasoning(), builtin.ClearOldToolResults(a.Context.KeepRecent)}
+			a.Compact = builtin.WindowCompactors(func(ctx context.Context) string {
+				return promptdata.Resolve(ctx, "session/compact-results")
+			})
 		}
 		a.Authorize = append([]tool.Authorizer{security.Revocation(func(ctx context.Context, action tool.Action) (bool, error) {
 			return ctx.Err() != nil || action.RunID == "", nil
@@ -106,7 +109,7 @@ func assemble(c *registry.Catalog, cfg config.Config, checks review.Reviewers) (
 			timeout, _ := time.ParseDuration(r.Timeout)
 			d.Agent.Model = agent.Model{Ref: r.Provider + "/" + r.Model, Thinking: r.Thinking, Timeout: timeout}
 			if name == "app_builder" {
-				m, _ := textSpec(cfg.ModelProviders[r.Provider], r.Model)
+				m, _ := cfg.textSpec(cfg.ModelProviders[r.Provider], r.Model)
 				d.Agent.Model.ImageInput = slices.Contains(m.Inputs, "image")
 			}
 		}
@@ -119,14 +122,18 @@ func assemble(c *registry.Catalog, cfg config.Config, checks review.Reviewers) (
 		}
 		route := cfg.ResolveRole(position)
 		if route == (config.Role{}) {
+			if position == "main" || position == "background" {
+				d.Agent.Model.Thinking = effectiveBuiltin(cfg, position).Thinking
+				out.Agents[id] = d
+			}
 			continue
 		}
 		if route.External() {
 			d.Agent.Model = agent.Model{Runtime: route.Runtime, Ref: route.Model, Thinking: route.Thinking}
 		} else {
-			v := cfg.BuiltinRole(position)
+			v := effectiveBuiltin(cfg, position)
 			timeout, _ := time.ParseDuration(v.Timeout)
-			spec, _ := textSpec(cfg.ModelProviders[v.Provider], v.Model)
+			spec, _ := cfg.textSpec(cfg.ModelProviders[v.Provider], v.Model)
 			d.Agent.Model = agent.Model{Runtime: "builtin", Ref: v.Provider + "/" + v.Model, Thinking: v.Thinking, Timeout: timeout, ImageInput: v.ImageInput || slices.Contains(spec.Inputs, "image")}
 		}
 		out.Agents[id] = d
@@ -195,7 +202,7 @@ func LoadExtensions(ctx context.Context, initial *ModelRoutes, prompts *assets.C
 }
 
 func bindModels(c *registry.Catalog, routes *ModelRoutes, checks review.Reviewers, search *web.Service) (*assembled, error) {
-	out, err := assemble(c, routes.Config.Config, checks)
+	out, err := assemble(c, routes.Config, checks)
 	if err != nil {
 		return nil, err
 	}
@@ -242,6 +249,9 @@ func bindModels(c *registry.Catalog, routes *ModelRoutes, checks review.Reviewer
 }
 
 func restoreAgents(cfg config.Config, checks review.Reviewers) func(assets.Snapshot) (assistant.Registry, error) {
+	return restoreConfiguredAgents(Options{Config: cfg}, checks)
+}
+func restoreConfiguredAgents(cfg Options, checks review.Reviewers) func(assets.Snapshot) (assistant.Registry, error) {
 	return func(snap assets.Snapshot) (assistant.Registry, error) {
 		c, models, err := registry.Restore(snap.Definitions(), snap.Blocks())
 		if err != nil {

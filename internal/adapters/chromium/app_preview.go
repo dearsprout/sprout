@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/image/draw"
+
 	appsdata "github.com/dearsprout/sprout/internal/features/apps/contract"
 	record "github.com/dearsprout/sprout/internal/shared/record"
 )
@@ -68,10 +70,25 @@ type appView struct {
 	sample           *appsdata.AuditSample
 }
 
+const phoneTop = 47 + 44
+const phoneBottom = 34
+
+func phoneTouch() map[string]any { return map[string]any{"enabled": true, "maxTouchPoints": 5} }
+
+func appMetrics(width, height int) map[string]any {
+	phone := width == appsdata.PhoneWidth
+	scale := 1
+	if phone {
+		scale = appsdata.PhoneScale
+	}
+	return map[string]any{"width": width, "height": height, "deviceScaleFactor": scale, "mobile": phone}
+}
+
 func (l *Launcher) renderApp(ctx context.Context, source appsdata.PreviewSource, theme string, view appView) (appsdata.Frame, error) {
 	width, height, audit := view.width, view.height, view.audit
 	scale := 1
-	if view.phoneCard {
+	phone := width == appsdata.PhoneWidth
+	if phone {
 		scale = appsdata.PhoneScale
 	}
 	frame := appsdata.Frame{Width: width, Height: height, Theme: theme, Errors: []string{}, Small: []string{}, Contrast: []string{}, Obscured: []string{}}
@@ -89,8 +106,19 @@ func (l *Launcher) renderApp(ctx context.Context, source appsdata.PreviewSource,
 		return frame, err
 	}
 	defer e.Close()
-	if err := e.pageCommand(ctx, "Emulation.setDeviceMetricsOverride", map[string]any{"width": width, "height": height, "deviceScaleFactor": scale, "mobile": false}, nil); err != nil {
+	if err := e.pageCommand(ctx, "Emulation.setDeviceMetricsOverride", appMetrics(width, height), nil); err != nil {
 		return frame, err
+	}
+	if phone {
+		e.documents.mu.Lock()
+		e.documents.phonePreview = true
+		e.documents.mu.Unlock()
+		if err := e.pageCommand(ctx, "Target.setAutoAttach", attachIframes(true), nil); err != nil {
+			return frame, err
+		}
+		if err := e.pageCommand(ctx, "Emulation.setTouchEmulationEnabled", phoneTouch(), nil); err != nil {
+			return frame, err
+		}
 	}
 	if err := e.pageCommand(ctx, "Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{{"name": "prefers-color-scheme", "value": theme}, {"name": "prefers-reduced-motion", "value": "reduce"}}}, nil); err != nil {
 		return frame, err
@@ -103,19 +131,19 @@ func (l *Launcher) renderApp(ctx context.Context, source appsdata.PreviewSource,
 	policy := `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">`
 	// A desktop scrollbar would consume 15 CSS pixels in a long phone page
 	// and change line wrapping when we expand the sample to its full height.
-	if view.phoneCard || view.sample != nil {
-		policy += `<style>html{scrollbar-width:none!important}</style>`
+	if phone {
+		policy += `<style>*{scrollbar-width:none!important}</style>`
 	}
 	nonce := ""
 	if source.Dynamic || source.Query != nil {
 		nonce = record.NewID()
 	}
-	extra, bars, host := "", "", previewHost
+	extra, host := "", previewHost
 	top, bottom := 0, 0
-	if audit {
+	if audit || view.phoneCard {
 		top = 56
-		if width == 390 {
-			top, bottom = 47+44, 34
+		if phone {
+			top, bottom = phoneTop, phoneBottom
 		}
 		// An opaque child receives only the same message as an embedded device
 		// page. Keep simulated chrome outside it, away from DOM diagnostics.
@@ -124,10 +152,9 @@ func (l *Launcher) renderApp(ctx context.Context, source appsdata.PreviewSource,
         addEventListener('message',e=>{
           if(e.source===document.querySelector('iframe')?.contentWindow && e.data?.type==='ready')e.source.postMessage(insets,'*');
         });`, top, bottom, nonce)
-		bars = fmt.Sprintf(`<style>body::before,body::after{content:"";position:fixed;left:0;right:0;z-index:1;pointer-events:none;background:rgba(110,120,138,.23)}
-        body::before{top:0;height:%dpx;border-bottom:1px solid #80869288;box-sizing:border-box}
-        body::after{bottom:0;height:%dpx}</style>`, top, bottom)
-		extra = ";" + auditChild
+		if audit {
+			extra = ";" + auditChild
+		}
 		if view.sample != nil {
 			extra += sampleChild
 			host += sampleHost
@@ -138,7 +165,7 @@ func (l *Launcher) renderApp(ctx context.Context, source appsdata.PreviewSource,
 	}
 	script := `<script data-accent="` + html.EscapeString(source.Accent) + `" data-sprout-app-nonce="` + nonce + `">` + strings.ReplaceAll(previewChild, "__PREVIEW_THEME__", theme) + appsdata.AppTheme + extra + `</script>`
 	child := strings.Replace(source.HTML, "<head>", "<head>"+policy+appsdata.StyleTag()+script, 1)
-	document := `<!doctype html><html><head><meta charset="utf-8"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden}</style>` + bars + `<script>` + host + `</script></head><body>` +
+	document := `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden}</style><script>` + host + `</script></head><body>` +
 		`<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="` + html.EscapeString(child) + `"></iframe></body></html>`
 	// Give the root a committed document before its opaque child is attached.
 	// setDocumentContent on the initial about:blank crashes site-isolated Chrome
@@ -172,8 +199,14 @@ func (l *Launcher) renderApp(ctx context.Context, source appsdata.PreviewSource,
 		if view.phoneCard {
 			frame.PNG, frame.Blank, err = phoneCardPreview(data)
 		} else {
+			if phone {
+				data, err = scaleAudit(data, width, frame.Height)
+				if err != nil {
+					return err
+				}
+			}
 			frame.PNG = data
-			frame.Blank = blankPreview(data, top, bottom)
+			frame.Blank = blankPreview(data)
 		}
 		return err
 	}
@@ -206,9 +239,57 @@ func (l *Launcher) renderApp(ctx context.Context, source appsdata.PreviewSource,
 			state.diagnosisFailed = true
 			return frame, fmt.Errorf("未收到页面诊断: %w", err)
 		}
+		if frame.TailEvidence {
+			frame.TailEvidence = false
+			tail, _, err := e.captureViewport(ctx, width*scale, frame.Height*scale)
+			if err == nil {
+				if joined, ok := withTail(frame.PNG, tail, scale); ok {
+					frame.PNG = joined
+					frame.TailEvidence = true
+				}
+			}
+		}
 	}
 
 	return frame, nil
+}
+
+// Keep the initial viewport and append the last 220 CSS pixels only
+// when hit testing suggests that a floating element covers the tail.
+func withTail(first, tail []byte, scale int) ([]byte, bool) {
+	a, err := png.Decode(bytes.NewReader(first))
+	if err != nil {
+		return nil, false
+	}
+	b, err := png.Decode(bytes.NewReader(tail))
+	if err != nil {
+		return nil, false
+	}
+	w, h := a.Bounds().Dx(), a.Bounds().Dy()
+	const strip = 220
+	if h < strip || b.Bounds() != image.Rect(0, 0, w*scale, h*scale) {
+		return nil, false
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h+8+strip))
+	draw.Draw(dst, a.Bounds(), a, image.Point{}, draw.Src)
+	draw.Draw(dst, image.Rect(0, h, w, h+8), image.Black, image.Point{}, draw.Src)
+	draw.BiLinear.Scale(dst, image.Rect(0, h+8, w, h+8+strip), b, image.Rect(0, (h-strip)*scale, w*scale, h*scale), draw.Src, nil)
+	var out bytes.Buffer
+	err = png.Encode(&out, dst)
+	return out.Bytes(), err == nil
+}
+
+func scaleAudit(data []byte, width, height int) ([]byte, error) {
+	src, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	// At 2x, average each 2×2 block without bleeding sharp edges into adjacent rows.
+	draw.ApproxBiLinear.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
+	var out bytes.Buffer
+	err = png.Encode(&out, dst)
+	return out.Bytes(), err
 }
 
 // Choose the crop on the same paint that settles the preview. A blank top
@@ -226,7 +307,10 @@ func phoneCardPreview(data []byte) ([]byte, bool, error) {
 	if !ok || screen.Bounds() != image.Rect(0, 0, appsdata.PhoneWidth*scale, appsdata.PhoneHeight*scale) {
 		return nil, false, errors.New("invalid phone preview viewport")
 	}
-	crop := phoneCardCrop(screen)
+	visible := screen.Bounds()
+	visible.Min.Y += phoneTop * scale
+	visible.Max.Y -= phoneBottom * scale
+	crop := phoneCardCrop(screen.SubImage(visible).(image.RGBA64Image))
 	if crop.Empty() {
 		return data, true, nil
 	}
@@ -238,10 +322,10 @@ func phoneCardPreview(data []byte) ([]byte, bool, error) {
 func phoneCardCrop(screen image.RGBA64Image) image.Rectangle {
 	const height = appsdata.PhoneCardHeight * appsdata.PhoneScale
 	bounds := screen.Bounds()
-	background := screen.RGBA64At(0, 0)
+	background := screen.RGBA64At(0, bounds.Min.Y)
 	flat := func(y int) bool {
 		for x := range bounds.Dx() {
-			if screen.RGBA64At(x, y) != background {
+			if screen.RGBA64At(x, y+bounds.Min.Y) != background {
 				return false
 			}
 		}
@@ -265,12 +349,11 @@ func phoneCardCrop(screen image.RGBA64Image) image.Rectangle {
 		}
 		y = min(y, bounds.Dy()-height)
 	}
-	return image.Rect(0, y, bounds.Dx(), y+height)
+	return image.Rect(0, y, bounds.Dx(), y+height).Add(bounds.Min)
 }
 
-// A flat color is empty regardless of hue. Ignore changes caused solely by
-// the audit overlay (top bar, one-pixel divider and bottom bar).
-func blankPreview(data []byte, top, bottom int) bool {
+// A flat color is empty regardless of hue.
+func blankPreview(data []byte) bool {
 	img, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
 		return true
@@ -278,9 +361,6 @@ func blankPreview(data []byte, top, bottom int) bool {
 	bounds := img.Bounds()
 	first := img.At(bounds.Min.X, bounds.Min.Y)
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		if y == top-1 || y == top || y == bounds.Max.Y-bottom {
-			first = img.At(bounds.Min.X, y)
-		}
 		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			if img.At(x, y) != first {
 				return false
@@ -436,7 +516,7 @@ func (e *engine) settlePreview(ctx context.Context, source appsdata.PreviewSourc
 				}
 				if height > frame.Height {
 					frame.Height = min(height, 2400)
-					if err := e.pageCommand(ctx, "Emulation.setDeviceMetricsOverride", map[string]any{"width": frame.Width, "height": frame.Height, "deviceScaleFactor": 1, "mobile": false}, nil); err != nil {
+					if err := e.pageCommand(ctx, "Emulation.setDeviceMetricsOverride", appMetrics(frame.Width, frame.Height), nil); err != nil {
 						frame.SettleError = "无法展开样例页"
 						frame.Errors = append(frame.Errors, err.Error())
 						return
@@ -476,6 +556,7 @@ func (e *engine) diagnose(ctx context.Context, f *appsdata.Frame, status *previe
 			Diagnostics *struct {
 				Small, Contrast, Obscured []string
 				Overflow                  int
+				TailCovered               bool
 			}
 			Issues             []string
 			Errors, Rejections int
@@ -485,6 +566,7 @@ func (e *engine) diagnose(ctx context.Context, f *appsdata.Frame, status *previe
 		}
 		if d := state.Diagnostics; d != nil {
 			status.Errors, status.Rejections = state.Errors, state.Rejections
+			f.TailEvidence = d.TailCovered
 			f.Obscured = d.Obscured
 			f.Small = d.Small
 			f.Contrast = d.Contrast

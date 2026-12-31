@@ -101,7 +101,7 @@ func TestForegroundNotificationCannotOvertakeInlineReceipt(t *testing.T) {
 			t.Fatalf("terminal notification overtook active invocation: %v", err)
 		}
 	}
-	if _, err := c.Exec(t.Context(), workdata.Work{}, rttool.Call{ToolCall: llm.ToolCall{Arguments: `{"command":"fixture"}`}}); err != nil {
+	if _, err := c.Exec(t.Context(), workdata.Work{}, rttool.Call{ToolCall: llm.ToolCall{Arguments: `{"command":"fixture","purpose":"检查文件"}`}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.Deliver(t.Context(), c); err != nil {

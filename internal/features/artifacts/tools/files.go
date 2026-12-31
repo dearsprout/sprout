@@ -57,6 +57,9 @@ func (r *Tools) RegisterModelFiles() {
 			return assistantdata.ImageResult{Text: fmt.Sprintf("表情包静态图 %s（%d × %d）", filename, ref.Width, ref.Height), Images: []media.ModelImage{ref}}, nil
 		}
 		result, err := r.WorkspaceFiles.ReadContentForModel(ctx, w.SessionID, filename, offset, limit)
+		if errors.Is(err, fs.ErrNotExist) {
+			return assistantdata.TextResult("文件或目录不存在：" + filename), nil
+		}
 		return assistantdata.ImageResult{Text: result.Text, Images: result.Images}, modelFileError(err)
 	})
 	read.PromptSuffixID = "file/read-no-documents"

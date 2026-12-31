@@ -77,6 +77,9 @@ func addMaintenance(root *cobra.Command, o *options) {
 		ctx, cancel := commandContext(c, o, 0)
 		defer cancel()
 		opts.NoStart = o.noStart
+		if !o.json && !opts.Check && opts.Operation == "" {
+			opts.Progress = func(line string) { fmt.Fprintln(c.ErrOrStderr(), line) }
+		}
 		status, err := cfg.Update(ctx, opts)
 		if o.json {
 			if e := json.NewEncoder(c.OutOrStdout()).Encode(status); e != nil {

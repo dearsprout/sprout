@@ -199,7 +199,7 @@ func TestAppVisibleContent(t *testing.T) {
 			defer cancel()
 			f, err := launcher.renderApp(ctx, appsdata.PreviewSource{HTML: page + tc.html + `</body></html>`}, "light", appView{width: 390, height: 844, audit: true})
 			issues := strings.Join(f.RenderIssues(), "，")
-			if err != nil || f.Blank != tc.empty || !f.Settled || len(f.PNG) == 0 || tc.empty && issues != "首屏没有可见内容" || !tc.empty && (issues != "" || blankPreview(f.PNG, 91, 34)) {
+			if err != nil || f.Blank != tc.empty || !f.Settled || len(f.PNG) == 0 || tc.empty && issues != "首屏没有可见内容" || !tc.empty && (issues != "" || blankPreview(f.PNG)) {
 				f.PNG = nil
 				t.Fatalf("visibility: %+v %v", f, err)
 			}
@@ -476,7 +476,7 @@ func TestPhonePreviewClipsFullBleedPosterAtNativeScale(t *testing.T) {
 	source := appsdata.PreviewSource{HTML: `<!doctype html><html><head><style>
 	.sp-poster{--poster:#f00;height:1100px}
 	h1{height:40px;background:#00f}
-	#edge{position:absolute;top:259px;height:1px;width:100%;background:#0ff}
+	#edge{position:absolute;top:calc(var(--sprout-safe-top) + 259px);height:1px;width:100%;background:#0ff}
 	</style></head><body><main class="sp-page"><header class="sp-poster"><h1>标题</h1><div id="edge"></div></header></main>
 	<script>
 	addEventListener("load",()=>requestAnimationFrame(()=>{
@@ -499,6 +499,79 @@ func TestPhonePreviewClipsFullBleedPosterAtNativeScale(t *testing.T) {
 		r, g, b, _ := img.At(point[0], point[1]).RGBA()
 		if int(r/257) != point[2] || int(g/257) != point[3] || int(b/257) != point[4] {
 			t.Fatalf("phone pixel %v: got %d,%d,%d", point, r/257, g/257, b/257)
+		}
+	}
+}
+
+func TestPhoneAuditScrollEvidence(t *testing.T) {
+	exe := os.Getenv("SPROUT_TEST_CHROMIUM")
+	if exe == "" {
+		t.Skip("set SPROUT_TEST_CHROMIUM for real rendering")
+	}
+	l := New(Config{Executable: exe, ProfileDir: filepath.Join(t.TempDir(), "profiles")})
+	for _, tc := range []struct {
+		name, css string
+		covered   bool
+	}{
+		{"covered", "", true},
+		{"reserved", "main{padding-bottom:100px}", false},
+		{"own scroller", "main{height:610px;overflow:auto}body{overflow:hidden}", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := appsdata.PreviewSource{HTML: `<!doctype html><html><head><style>
+ body{margin:0}main{background:white}nav{position:fixed;bottom:34px;left:0;right:0;height:80px;background:red}
+ ` + tc.css + `</style></head><body><main><div style="height:1400px">first</div><button style="width:100%;height:44px">last</button></main><nav>bottom</nav>
+ <script>
+ onload=()=>setTimeout(()=>{
+   const coarse=matchMedia('(pointer:coarse)').matches;
+   if(innerWidth!==390||innerHeight!==844||devicePixelRatio!==2||!navigator.maxTouchPoints||!coarse)
+     throw Error([innerWidth,innerHeight,devicePixelRatio,navigator.maxTouchPoints,coarse].join(","));
+ },150);
+ </script></body></html>`}
+			f, err := l.renderApp(t.Context(), src, "light", appView{width: 390, height: 844, audit: true})
+			if err != nil || len(f.Errors) > 0 || f.TailEvidence != tc.covered || len(f.RenderIssues()) != 0 {
+				t.Fatal(err, f.Errors, f.RenderIssues(), f.TailEvidence)
+			}
+			pixels, err := png.Decode(bytes.NewReader(f.PNG))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if pixels.At(300, 10) != pixels.At(300, 120) {
+				t.Fatal("audit added a tinted top bar")
+			}
+			img, err := png.DecodeConfig(bytes.NewReader(f.PNG))
+			want := 844
+			if tc.covered {
+				want += 228
+			}
+			if err != nil || img.Width != 390 || img.Height != want {
+				t.Fatal(err, img)
+			}
+		})
+	}
+}
+
+func TestImmersiveAppSafeAreas(t *testing.T) {
+	exe := os.Getenv("SPROUT_TEST_CHROMIUM")
+	if exe == "" {
+		t.Skip("set SPROUT_TEST_CHROMIUM for real rendering")
+	}
+	l := New(Config{Executable: exe, ProfileDir: filepath.Join(t.TempDir(), "profiles")})
+	for _, unsafe := range []bool{false, true} {
+		css := ""
+		if unsafe {
+			css = "body.sp-immersive > .sp-dock{bottom:0;padding-bottom:0}"
+		}
+		src := appsdata.PreviewSource{HTML: `<!doctype html><html><head><style>button{display:block;height:48px} ` + css + `</style></head>
+ <body class="sp-immersive"><main class="sp-page"><header class="sp-poster">Title</header><div style="height:1200px"></div><button>Last item</button></main>
+ <nav class="sp-dock"><button>Switch tab</button></nav>
+ <script>onload=()=>setTimeout(()=>{
+ const box=s=>document.querySelector(s).getBoundingClientRect();
+ if(Math.abs(box('header').top)>1||box('main').bottom!==innerHeight)throw Error('viewport clipped');
+ },150)</script></body></html>`}
+		f, err := l.renderApp(t.Context(), src, "light", appView{width: 390, height: 844, audit: true})
+		if err != nil || len(f.Errors) != 0 || f.TailEvidence || len(f.RenderIssues()) != 0 || (len(f.Obscured) > 0) != unsafe {
+			t.Fatal(unsafe, err, f.Errors, f.RenderIssues(), f.TailEvidence)
 		}
 	}
 }

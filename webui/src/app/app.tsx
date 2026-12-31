@@ -870,7 +870,7 @@ export function App() {
         apps={sessions.filter((item) => item.kind === "app" && !item.archived)} app={desktopApp?.id} openApp={openApp}
         createApp={sessionsReady && mainChat && !paused ? createApp : undefined}
         openSettings={() => openSettings("root")} openShortcuts={() => setShortcutsOpen(true)}
-        serviceAddress={window.location.origin} />
+        updatesReady={sessionsReady && !paused} openUpdates={() => openSettings("connection")} />
       {drawerOpen && <ChatDrawer pinned={drawerPinned} setPinned={pinDrawer} focusSearch={drawerSearch > 0} key={`drawer-${drawerSearch}`}
         sessions={sessions} mainChatID={mainChat?.id} current={current?.id}
         sessionFeedback={!sessionsReady ? connectionFeedback : undefined}

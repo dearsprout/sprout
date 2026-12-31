@@ -11,7 +11,7 @@ const encoder = new TextEncoder();
 
 export type DynamicFrame = { pageNonce: string; html: string };
 /** Space the page leaves free at its top and bottom edges, in CSS pixels (iOS `sprout.app.insets`). */
-export type DynamicInsets = { top: number; bottom: number };
+export type DynamicInsets = import("./app-frame-shell").AppInsets;
 
 const inset = (value: number) => Number.isFinite(value) ? Math.max(0, Math.round(value * 100) / 100) : 0;
 
@@ -66,7 +66,7 @@ function embedDocument(documentHTML: string, pageNonce: string) {
         publication.postMessage({ type: 'sprout.app.theme', pageNonce, theme: event.data.theme, accent: event.data.accent }, '*');
       } else if (event.source === parent && event.origin === window.origin && event.data.type === 'sprout.app.insets' &&
                  Number.isFinite(event.data.top) && Number.isFinite(event.data.bottom)) {
-        publication.postMessage({ type: 'sprout.app.insets', pageNonce, top: event.data.top, bottom: event.data.bottom }, '*');
+        publication.postMessage({ type: 'sprout.app.insets', pageNonce, top: event.data.top, bottom: event.data.bottom, hasTabBar: event.data.hasTabBar === true }, '*');
       }
     });`;
   // Native submit events are used by the page's local validation and bridge.

@@ -110,7 +110,7 @@ func (m *ModelRoutes) AcceptsImages(ref string) bool {
 			if r.Model == "" {
 				return m.Config.AcceptsModelImages(ref)
 			}
-			spec, _ := textSpec(m.Config.ModelProviders[v.Provider], v.Model)
+			spec, _ := m.Config.textSpec(m.Config.ModelProviders[v.Provider], v.Model)
 			return slices.Contains(spec.Inputs, "image")
 		}
 	}

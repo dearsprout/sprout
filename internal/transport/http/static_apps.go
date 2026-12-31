@@ -30,7 +30,7 @@ const staticShellRelay = `addEventListener("message", ({source, data}) => {
   if (type === "sprout.app.theme" && ["dark", "light"].includes(theme)) {
     frame.postMessage({type, theme, accent}, "*");
   } else if (type === "sprout.app.insets" && Number.isFinite(top) && Number.isFinite(bottom)) {
-    frame.postMessage({type, top, bottom}, "*");
+    frame.postMessage({type, top, bottom, hasTabBar: data.hasTabBar === true}, "*");
   }
 });`
 

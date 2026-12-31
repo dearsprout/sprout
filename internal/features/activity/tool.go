@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -55,6 +56,10 @@ func commandTitle(a fields, fallback string) string {
 	words := strings.Fields(cmd)
 	if len(words) > 0 {
 		switch path.Base(words[0]) {
+		case "go":
+			if len(words) > 1 && words[1] == "test" {
+				return "运行 Go 测试"
+			}
 		case "df":
 			return "查看磁盘空间"
 		case "du":
@@ -90,9 +95,15 @@ var commands = map[string]string{
 
 func describe(t data.Tool, a, out fields) (string, []string) {
 	file := value(a, "path", "file_path", "filename", "file")
+	if strings.HasPrefix(file, "apps//") {
+		file = strings.TrimPrefix(file, "apps//")
+	}
 	name := ""
 	if file != "" {
 		name = path.Base(file)
+		if raw, ok := a["path"].(string); ok && name != "." {
+			name = line(path.Base(raw), 60)
+		}
 	}
 	query := first(value(a, "query", "pattern", "keyword"), value(object(a, "primary_query"), "query"), value(object(a, "arguments"), "query", "keyword"))
 	host := domain(value(a, "url", "url_id"), value(out, "url"), value(object(out, "page"), "url"), value(object(out, "run"), "url"))
@@ -199,6 +210,11 @@ func describe(t data.Tool, a, out fields) (string, []string) {
 	return short(strings.TrimSpace(label), 72), facts
 }
 
+// Sanitize before selecting excerpts so a cut cannot expose part of a secret.
+func receiptText(s string) string {
+	return Clean(s, max(300, len(s)))
+}
+
 // Only result summaries are projected. In particular do not reproduce file
 // bodies, commands, tool schemas, raw browser pages or connector arguments.
 func resultText(style tooldata.Style, raw string, v any, parsed bool) string {
@@ -209,12 +225,22 @@ func resultText(style tooldata.Style, raw string, v any, parsed bool) string {
 		if style == tooldata.Read {
 			return fmt.Sprintf("读取了 %d 个字符", utf8.RuneCountInString(raw))
 		}
-		return line(raw, 240)
+		return receiptText(raw)
 	}
 	switch x := v.(type) {
 	case fields:
-		if msg := first(value(x, "error"), value(object(x, "error"), "message"), value(x, "summary", "message", "reason", "notice")); msg != "" {
-			return msg
+		var messages []string
+		for _, key := range []string{"error", "summary", "message", "reason", "notice"} {
+			raw, _ := x[key].(string)
+			if key == "error" && raw == "" {
+				raw, _ = object(x, key)["message"].(string)
+			}
+			if msg := receiptText(raw); msg != "" && !slices.Contains(messages, msg) {
+				messages = append(messages, msg)
+			}
+		}
+		if len(messages) > 0 {
+			return strings.Join(messages, "\n\n")
 		}
 		if code, ok := x["exitCode"].(float64); ok {
 			return fmt.Sprintf("退出码 %g", code)
@@ -231,8 +257,16 @@ func resultText(style tooldata.Style, raw string, v any, parsed bool) string {
 				return msg
 			}
 		}
-		if title := first(value(x, "title", "name", "markdown", "path"), value(object(x, "page"), "title")); title != "" {
-			return title
+		if markdown, ok := x["markdown"].(string); ok && markdown != "" && style != tooldata.Read && style != tooldata.Open {
+			return receiptText(markdown)
+		}
+		for _, key := range []string{"title", "name", "path"} {
+			if text, ok := x[key].(string); ok && text != "" {
+				return receiptText(text)
+			}
+		}
+		if title, _ := object(x, "page")["title"].(string); title != "" {
+			return receiptText(title)
 		}
 		if body, ok := x["body"].(string); ok {
 			return fmt.Sprintf("读取了 %d 个字符", utf8.RuneCountInString(body))
@@ -240,9 +274,17 @@ func resultText(style tooldata.Style, raw string, v any, parsed bool) string {
 	case []any:
 		return fmt.Sprintf("返回 %d 项", len(x))
 	case string:
-		return line(x, 240)
+		return receiptText(x)
 	}
 	return ""
+}
+
+// Preserve the delegated text independently of the short list title.
+func taskText(s string) string {
+	if s == "" {
+		return ""
+	}
+	return strings.TrimSpace(internalID.ReplaceAllString(marker.ReplaceAllString(data.Safe(s, len(s)*2+32), ""), ""))
 }
 
 func toolStep(t data.Tool, w data.Work, sec data.Section) (data.Step, string) {
@@ -261,7 +303,7 @@ func toolStep(t data.Tool, w data.Work, sec data.Section) (data.Step, string) {
 		if t.Status != "completed" {
 			status = "failed"
 			if !parsed {
-				result = line(t.Output, 120)
+				result = receiptText(t.Output)
 			}
 			if t.Status == "unknown" {
 				result = "执行结果未确认，请核对后再试"
@@ -271,34 +313,51 @@ func toolStep(t data.Tool, w data.Work, sec data.Section) (data.Step, string) {
 	} else if !w.Active() {
 		status, subtitle = "failed", "失败：已中断，未收到结果"
 	}
+	fixedReceipt := false
+	if status == "success" {
+		if summary := fileReceipt(t.Name, a, t.Output); summary != "" {
+			subtitle, result = summary, summary
+			fixedReceipt = true
+		}
+	}
+	if t.Display.Style == tooldata.Command && t.HasOutput && t.Status != "unknown" {
+		if summary := commandReceipt(a, out); summary != "" {
+			result, subtitle = summary, short(summary, 80)
+			fixedReceipt = true
+			if status == "failed" {
+				subtitle = short("失败："+summary, 80)
+			}
+		}
+	}
 	if len(facts) == 0 {
 		facts = append(facts, "- 操作："+title)
 	}
-	report := strings.Join(facts, "\n") + "\n\n**结果**　" + first(result, subtitle)
+	body := first(result, subtitle)
+	// Keep the outcome as well as the opening context in long receipts.
+	if r := []rune(body); len(r) > 300 {
+		body = string(r[:200]) + " … " + string(r[len(r)-97:])
+	}
+	report := short(strings.Join(facts, "\n"), 388-utf8.RuneCountInString(body)) + "\n\n**结果**　" + body
 	step := newStep(t.ID, w, sec, t.Created, status, title, subtitle, report)
-	if t.Name == "tool.exec" && t.Status == "completed" && t.HasOutput {
-		if ops, ok := out["operations"].([]any); ok && len(ops) > 0 {
-			reads := 0
-			for _, op := range ops {
-				if name, _ := op.(string); strings.HasPrefix(name, "read ") {
-					reads++
-				}
-			}
-			label := "批量修改文件"
-			if reads == len(ops) {
-				label = "检索文件内容"
-			}
-			detail := fmt.Sprintf("读取 %d 次，修改 %d 次", reads, len(ops)-reads)
-			return newStep(t.ID, w, sec, t.Created, status, label, detail, detail), ""
+	if status == "success" && (t.Name == "tool.exec" || t.Name == "file.apply_patch") {
+		if title, summary, report := batchReceipt(out); title != "" {
+			batch := newStep(t.ID, w, sec, t.Created, status, title, summary, report)
+			batch.Summarize = longDetail(report)
+			return batch, ""
 		}
 	}
-	if t.HasOutput && t.Display.Style == tooldata.Audit {
+	combined := t.Name == "app_builder.exit" && a["audit_and_submit"] == true
+	if combined && t.HasOutput && t.Status == "completed" && out["status"] == "success" {
+		summary, _ := out["summary"].(string)
+		return newStep(t.ID, w, sec, t.Created, status, "检查通过，已提交修改", "页面检查和安全审查完成", auditReason(summary)), ""
+	}
+	if t.HasOutput && (t.Display.Style == tooldata.Audit || combined) {
 		if conclusion, summary, detail := auditSummary(out); conclusion != "" {
 			return newStep(t.ID, w, sec, t.Created, status, conclusion, summary, detail), ""
 		}
 	}
 	step.IsCommand = t.Display.Style == tooldata.Command
-	step.Summarize = status != "running" && t.Status != "unknown" && t.HasOutput
+	step.Summarize = (!fixedReceipt || longDetail(report)) && status != "running" && t.Status != "unknown" && t.HasOutput
 	var child string
 	switch t.Display.Style {
 	case tooldata.Resume:
@@ -310,6 +369,19 @@ func toolStep(t data.Tool, w data.Work, sec data.Section) (data.Step, string) {
 			child, _ = out["id"].(string)
 			if child == "" {
 				child, _ = out["build_id"].(string)
+			}
+		}
+	}
+	if t.Display.Style == tooldata.Dispatch || t.Display.Style == tooldata.Resume {
+		for _, key := range []string{"task", "request", "mission", "message"} {
+			raw, _ := a[key].(string)
+			if text := taskText(raw); text != "" {
+				step.Report = text
+				if child == "" {
+					step.Report += "\n\n**结果**　" + body
+				}
+				step.Summarize = false
+				break
 			}
 		}
 	}

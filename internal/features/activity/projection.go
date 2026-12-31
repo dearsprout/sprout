@@ -52,7 +52,9 @@ func childEnd(w data.Work, sec data.Section) data.Step {
 		}
 	}
 	result = first(result, "没有可确认的结果说明")
-	return newStep("end:"+w.ID, w, sec, w.Updated, status, title, short(sentences(result, 1), 80), short(result, 300))
+	step := newStep("end:"+w.ID, w, sec, w.Updated, status, title, short(sentences(result, 1), 80), result)
+	step.Summarize = status != "running" && longDetail(result)
+	return step
 }
 
 // Project builds the user-visible facts. Continuations belong to the main
@@ -81,6 +83,7 @@ func Project(s data.Snapshot) data.Projection {
 	sections := map[string]data.Section{root.ID: main}
 	children := map[string]string{}
 	resumed := map[string]bool{}
+	instructions := map[string]string{}
 	finishedChildren := 0
 	for _, w := range ordered {
 		if w.Kind == "continuation" {
@@ -107,6 +110,7 @@ func Project(s data.Snapshot) data.Projection {
 		step, child := toolStep(t, works[t.WorkID], sections[t.WorkID])
 		// A successful spawn is represented by the admission marker below.
 		if _, ok := children[child]; ok || resumed[child] {
+			instructions[child] = step.Report
 			continue
 		}
 		view.Steps = append(view.Steps, step)
@@ -120,7 +124,9 @@ func Project(s data.Snapshot) data.Projection {
 		if w.ResumedTaskID != "" {
 			dispatch = "恢复原任务："
 		}
-		view.Steps = append(view.Steps, newStep("dispatch:"+w.ID, root, main, w.Created, "success", dispatch+name, "已完成", "已"+dispatch+name))
+		key := first(w.ResumedTaskID, w.ID)
+		detail := first(instructions[key], taskText(w.Text), "已"+dispatch+name)
+		view.Steps = append(view.Steps, newStep("dispatch:"+w.ID, root, main, w.Created, "success", dispatch+name, "已受理", detail))
 		if !w.Active() {
 			finishedChildren++
 			view.Steps = append(view.Steps, childEnd(w, sections[w.ID]))

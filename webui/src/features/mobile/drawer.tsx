@@ -26,8 +26,9 @@ import { displacedTabs, slotApp, slotTab } from "./tab-layout";
 import type { BuiltInTab, TabSlot } from "./tab-layout";
 import { term } from "@/lib/skin-theme";
 
-export function MobileDrawer({ title, slots, activeSlot, selectSlot, placeSlot, restoreTab, createApp, sessions, sessionID, sessionFeedback, selectSession, create, settings, management, search, close, open, panel, className, style }: {
+export function MobileDrawer({ updateOffered, title, slots, activeSlot, selectSlot, placeSlot, restoreTab, createApp, sessions, sessionID, sessionFeedback, selectSession, create, settings, management, search, close, open, panel, className, style }: {
   /** The assistant's name, shown as the sidebar title like iOS. */
+  updateOffered: boolean;
   title: string;
   /** The tab bar's five slots, listed under 导航. */
   slots: readonly TabSlot[];
@@ -185,7 +186,7 @@ export function MobileDrawer({ title, slots, activeSlot, selectSlot, placeSlot, 
         })}
       </div>
       <div className="mx-5 mt-2 flex shrink-0 items-center gap-1.5">
-        <GlassIcon label="设置" glyph="gear" action={settings} />
+        <GlassIcon badge={updateOffered} label={updateOffered ? "设置，服务端有新版本" : "设置"} glyph="gear" action={settings} />
         <Input ref={field} variant="glass" aria-label="搜索" data-testid="sidebar-search" type="search" enterKeyHint="search" placeholder="搜索" value={query}
           onChange={(event) => { search.dismiss(); search.search.setQuery(event.target.value); }}
           onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}

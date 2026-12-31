@@ -66,7 +66,8 @@ const profileHighlightPosition: Record<ProfileTab, string> = {
   mailbox: "translate-x-[400%] rtl:-translate-x-[400%]",
 };
 
-export function MobileProfile({ start, share, trigger, openSettings, editName, editAvatar, assistantStatus, recovery, openChat, ...props }: PanelProps & {
+export function MobileProfile({ updateOffered, start, share, trigger, openSettings, editName, editAvatar, assistantStatus, recovery, openChat, ...props }: PanelProps & {
+  updateOffered: boolean;
   openChat: (id: string) => boolean;
   start: ProfileTab;
   share: () => void;
@@ -157,7 +158,7 @@ export function MobileProfile({ start, share, trigger, openSettings, editName, e
           <div className="relative flex shrink-0 flex-col items-center px-4 pt-[var(--bar-inset)]">
             <div className="absolute inset-x-0 top-0 flex justify-between px-4 pt-[var(--bar-inset)]">
               <GlassIcon label="关闭助理详情" glyph="close" glyphSize={24} action={dismiss} />
-              <GlassIcon label="设置" glyph="gear" glyphSize={24} action={() => openSettings("root")} />
+              <GlassIcon badge={updateOffered} label={updateOffered ? "设置，服务端有新版本" : "设置"} glyph="gear" glyphSize={24} action={() => openSettings("root")} />
             </div>
             {showsAvatar ? <><div {...avatarChrome} className="relative mt-1.5">
               {recovery.phase ? <Button type="button" aria-label="重试连接" variant="quiet" size="icon" onClick={recovery.retry} className="size-auto rounded-full p-0 [&_svg]:size-2/5!">

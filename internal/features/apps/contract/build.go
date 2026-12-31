@@ -11,13 +11,19 @@ import (
 )
 
 type Brief struct {
-	ForceNew  bool   `json:"-"`
-	Title     string `json:"title"`
-	Request   string `json:"request"`
-	Kind      string `json:"kind"`
-	AppID     string `json:"app_id,omitempty"`
-	Materials string `json:"materials,omitempty"`
-	Refresh   string `json:"refresh,omitempty"`
+	UpgradeToDynamic bool   `json:"upgrade_to_dynamic,omitempty"`
+	ForceNew         bool   `json:"-"`
+	Title            string `json:"title"`
+	Request          string `json:"request"`
+	Kind             string `json:"kind"`
+	AppID            string `json:"app_id,omitempty"`
+	Materials        string `json:"materials,omitempty"`
+	Refresh          string `json:"refresh,omitempty"`
+}
+
+// An upgrade starts a new state, unlike an edit of a live dynamic app.
+func (b Brief) HasLiveState() bool {
+	return b.AppID != "" && b.Kind == "dynamic" && !b.UpgradeToDynamic
 }
 
 // PublishedPage is input to local style extraction only.
@@ -38,10 +44,13 @@ const (
 	ReviewIncompleteReason = "app_review_incomplete"
 	ReviewRejectedReason   = "app_review_rejected"
 
-	ReviewImprove    = "improve"
-	ReviewPassed     = "passed"
-	ReviewRejected   = "rejected"
-	ReviewIncomplete = "incomplete"
+	ReviewAdvisory    = "advisory"
+	ReviewUnavailable = "unavailable"
+	ReviewWaived      = "waived"
+	ReviewImprove     = "improve"
+	ReviewPassed      = "passed"
+	ReviewRejected    = "rejected"
+	ReviewIncomplete  = "incomplete"
 )
 
 type ReviewResult struct {
@@ -62,8 +71,15 @@ type ReviewRecord struct {
 func (r *ReviewRecord) Passed() bool { return r.allows(false) }
 
 func (r *ReviewRecord) allows(repaired bool) bool {
+	return r.accepts(repaired, false)
+}
+
+func (r *ReviewRecord) accepts(repaired, content bool) bool {
 	if r == nil || r.NeedsFull || r.InputDigest == "" || r.SourceDigest == "" {
 		return false
+	}
+	if content && (r.Status == ReviewAdvisory || r.Status == ReviewUnavailable || r.Status == ReviewWaived && r.AfterRepair) {
+		return true
 	}
 	improve := false
 	for _, issue := range r.Issues {
@@ -178,7 +194,7 @@ func (b *Build) InvalidateAudit() {
 }
 
 func (b Build) Reviewed() bool {
-	return b.AuditDigest != "" && b.ContentReview.allows(b.Rejections == 1) && b.SecurityReview.allows(b.Rejections == 1) &&
+	return b.AuditDigest != "" && b.ContentReview.accepts(b.Rejections == 1, true) && b.SecurityReview.allows(b.Rejections == 1) &&
 		b.ContentReview.SourceDigest == b.SecurityReview.SourceDigest
 }
 

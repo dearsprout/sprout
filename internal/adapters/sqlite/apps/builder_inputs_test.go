@@ -22,6 +22,7 @@ import (
 	"github.com/dearsprout/sprout/internal/capabilities/sandbox/persona"
 	"github.com/dearsprout/sprout/internal/features/apps/builder"
 	appsdata "github.com/dearsprout/sprout/internal/features/apps/contract"
+	dynamicdata "github.com/dearsprout/sprout/internal/features/apps/dynamic/contract"
 	chatdata "github.com/dearsprout/sprout/internal/features/chat/contract"
 	"github.com/dearsprout/sprout/internal/features/delegation"
 	multiagent "github.com/dearsprout/sprout/internal/features/delegation/coordinator"
@@ -38,6 +39,7 @@ import (
 	"github.com/dearsprout/sprout/internal/runtime/llm/llmtest"
 	rttool "github.com/dearsprout/sprout/internal/runtime/tool"
 	permissions "github.com/dearsprout/sprout/internal/security/review/permission"
+	"github.com/dearsprout/sprout/internal/shared/media"
 	record "github.com/dearsprout/sprout/internal/shared/record"
 )
 
@@ -254,6 +256,74 @@ func TestBuildMatchesQueuedTitleAndSurvivesBothRestartBoundaries(t *testing.T) {
 	}
 }
 
+func TestStaticEditRetryAndDraftPreview(t *testing.T) {
+	s, ctx := sqltest.Database(t)
+	main, err := s.EnsurePrimarySession(ctx)
+	sqltest.Require(t, err)
+	room, err := s.CreateSession(ctx, chatdata.SessionInput{Kind: chatdata.SessionApp, Title: "旅行"})
+	sqltest.Require(t, err)
+	_, err = sqltest.PublishHTML(ctx, s, room.ID, "旅行", "<main>行程</main>")
+	sqltest.Require(t, err)
+	parent := buildTurn(t, s, main.ID, "导航栏透明")
+	id := record.NewID()
+	_, err = s.SubmitAppBuild(ctx, parent, id, appsdata.Brief{AppID: room.ID, Kind: "dynamic", Title: "旅行", Request: parent.Text}, delegation.Policy{}.Prepare)
+	sqltest.Require(t, err)
+	sqltest.Require(t, s.Finish(ctx, parent, "已开始", ""))
+	child := sqltest.ClaimDelegationFixture(t, s, ctx, id)
+	var kind string
+	sqltest.Require(t, s.Pool.QueryRowContext(ctx, `SELECT payload_json->>'$.brief.kind' FROM work_records WHERE work_id=? AND domain='app_builder'`, id).Scan(&kind))
+	if kind != "static" {
+		t.Fatal(kind)
+	}
+	_, err = s.Pool.ExecContext(ctx, `UPDATE work_records SET payload_json=json_set(payload_json,'$.brief.kind','dynamic') WHERE work_id=? AND domain='app_builder'`, id)
+	sqltest.Require(t, err)
+	b, err := s.LoadAppBuild(ctx, child)
+	sqltest.Require(t, err)
+	if b.Brief.Kind != "static" {
+		t.Fatal(b.Brief)
+	}
+	fs, err := files.Open(t.TempDir(), t.TempDir(), nil)
+	sqltest.Require(t, err)
+	defer fs.Close()
+	img, _, err := media.PrepareModelImage(previewPNG(t))
+	sqltest.Require(t, err)
+	ref, err := fs.SaveModelImage(ctx, main.ID, img)
+	sqltest.Require(t, err)
+	b.Ready = true
+	b.AuditCallID = "audit"
+	b.Images = []media.ModelImage{ref}
+	sqltest.Require(t, s.SaveAppBuild(ctx, child, b))
+	if _, err = s.DraftFrame(ctx, room.ID, id, 0); !errors.Is(err, record.ErrNotFound) {
+		t.Fatal(err)
+	}
+	got, err := s.DraftFrame(ctx, main.ID, id, 0)
+	sqltest.Require(t, err)
+	if got.SHA256 != ref.SHA256 {
+		t.Fatal(got)
+	}
+	reg := toolspkg.New(s, nil, nil, nil, nil, nil, toolspkg.WithWorkspaceFiles(fs))
+	entry, ok := reg.LookupEntry("app.preview")
+	if !ok {
+		t.Fatal("missing preview")
+	}
+	chat := buildTurn(t, s, main.ID, "看看草稿")
+	call := rttool.Call{ToolCall: llm.ToolCall{ID: "preview", Name: "app.preview", Arguments: `{"build_id":"` + id + `"}`}}
+	result := dispatch.Execute(entry, ctx, chat, call, permissions.Action{})
+	if !strings.Contains(result.Content, ".png") {
+		t.Fatal(result.Content)
+	}
+	receipt, found, err := reg.RecoverInterruptedEffect(ctx, chat, call)
+	sqltest.Require(t, err)
+	if !found || !strings.Contains(receipt, ".png") {
+		t.Fatal("missing preview receipt", receipt)
+	}
+	b.InvalidateAudit()
+	sqltest.Require(t, s.SaveAppBuild(ctx, child, b))
+	if _, err = s.DraftFrame(ctx, main.ID, id, 0); !errors.Is(err, record.ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+
 func TestBuildEditRunningAndSeparateTargets(t *testing.T) {
 	s, ctx := sqltest.Database(t)
 	main, err := s.EnsurePrimarySession(ctx)
@@ -364,10 +434,10 @@ type movingFailure struct {
 func (p *movingFailure) RenderAppAudit(ctx context.Context, src appsdata.PreviewSource, sample *appsdata.AuditSample) ([]appsdata.Frame, error) {
 	frames, err := p.buildFrames.RenderAppAudit(ctx, src, sample)
 	p.captures++
-	frames[p.captures%4].Overflow = 12
+	frames[p.captures%4].Blank = true
 	frames[0].ContentChanging = true
 	if p.captures == 2 {
-		frames[3].Overflow = 12
+		frames[3].Blank = true
 	}
 	return frames, err
 }
@@ -427,7 +497,7 @@ func TestRepeatedAppAuditStopsAfterRestart(t *testing.T) {
 	sqltest.Require(t, err)
 	b, err = s.LoadAppBuild(ctx, child)
 	sqltest.Require(t, err)
-	if finished.State != "failed" || finished.Error != appsdata.RepeatedAuditReason || !strings.Contains(finished.Result, "横向溢出 12px") || b.AuditFailure == nil || b.AuditFailure.Count != 3 || b.AuditDigest != "" || b.Published != "" || b.Rejections != 0 || len(b.Images) != 4 || renderer.captures != 3 || len(script.Requests) != 3 {
+	if finished.State != "failed" || finished.Error != appsdata.RepeatedAuditReason || !strings.Contains(finished.Result, "首屏没有可见内容") || b.AuditFailure == nil || b.AuditFailure.Count != 3 || b.AuditDigest != "" || b.Published != "" || b.Rejections != 0 || len(b.Images) != 4 || renderer.captures != 3 || len(script.Requests) != 3 {
 		t.Fatalf("state=%s reason=%s result=%s failure=%+v captures=%d requests=%d", finished.State, finished.Error, finished.Result, b.AuditFailure, renderer.captures, len(script.Requests))
 	}
 	var hint string
@@ -527,7 +597,7 @@ func TestBuildUpdateDuringReviewReachesNextStepAndFencesPublication(t *testing.T
 			sqltest.Require(t, json.Unmarshal(spec.Parameters, &planSchema))
 		}
 	}
-	if !reflect.DeepEqual(planSchema.Required, []string{"data_plan", "design_brief"}) {
+	if !reflect.DeepEqual(planSchema.Required, []string{"data_plan"}) {
 		t.Fatalf("edit required fields: %v", planSchema.Required)
 	}
 	script := &llmtest.Script{}
@@ -577,7 +647,9 @@ func TestBuildUpdateDuringReviewReachesNextStepAndFencesPublication(t *testing.T
 		}
 	}
 	for _, input := range content {
-		checkBuildStyle(t, input)
+		if strings.Contains(input.Text(), `"style_preferences"`) || strings.Contains(input.Text(), `"recent_styles"`) {
+			t.Fatal("content received design context")
+		}
 		var review struct {
 			Mode   string
 			Audit  builder.Report
@@ -588,8 +660,8 @@ func TestBuildUpdateDuringReviewReachesNextStepAndFencesPublication(t *testing.T
 		if review.Mode != "edit" || review.Plan.Icon != "" || !input.Quoted {
 			t.Fatalf("expected quoted edit review with inherited icon, got %q %q", review.Mode, review.Plan.Icon)
 		}
-		if len(review.Plan.Design) != 7 || review.Plan.Design["scene"] != "牌桌查分" || review.Plan.Design["hero"] != "计分规则" || !strings.Contains(review.Source.HTML, art) || strings.Contains(input.Text(), "data:image/webp") {
-			t.Fatal("review did not receive the design brief and compact source")
+		if len(review.Plan.Design) != 0 || !strings.Contains(review.Source.HTML, art) || strings.Contains(input.Text(), "data:image/webp") {
+			t.Fatal("expected compact source without design brief")
 		}
 		if len(input.Images) != 6 || len(review.Audit.Frames) != 6 || review.Audit.Frames[4].State != "sample" || strings.Contains(input.Text(), "sample-only") {
 			t.Fatal("incomplete review or leaked script")
@@ -735,7 +807,7 @@ func (s interruptedReview) SaveAppBuild(ctx context.Context, w workdata.Work, b 
 	return nil
 }
 
-func TestPartialReviewsAndIncompleteCountSurviveSQLiteRestart(t *testing.T) {
+func TestPartialSecurityAndContentFallbackSurviveSQLiteRestart(t *testing.T) {
 	s, ctx := sqltest.Database(t)
 	main, err := s.EnsurePrimarySession(ctx)
 	sqltest.Require(t, err)
@@ -759,7 +831,6 @@ func TestPartialReviewsAndIncompleteCountSurviveSQLiteRestart(t *testing.T) {
 	script := &llmtest.Script{}
 	for _, call := range []llm.ToolCall{
 		{ID: "first", Name: "app_builder.audit", Arguments: "{}"},
-		{ID: "retry", Name: "app_builder.audit", Arguments: "{}"},
 		{ID: "finish", Name: "app_builder.exit", Arguments: `{"status":"success","summary":"已完成","verification_notes":"已核对"}`},
 	} {
 		script.Replies = append(script.Replies, llmtest.Reply{Response: llm.Response{Message: llm.Assistant("", call)}})
@@ -797,17 +868,17 @@ func TestPartialReviewsAndIncompleteCountSurviveSQLiteRestart(t *testing.T) {
 		_, runErr := runner.Run(ctx, &r.Agent, r.Input, nil)
 		b, err = s.LoadAppBuild(ctx, child)
 		sqltest.Require(t, err)
-		if renderer.count != 1 || securityCalls != 1 || !b.SecurityReview.Passed() || contentCalls != step+1 || b.Rejections != 0 || len(b.Images) != 4 {
+		if renderer.count != 1 || securityCalls != 1 || !b.SecurityReview.Passed() || contentCalls != min(step+1, 2) || b.Rejections != 0 || len(b.Images) != 4 {
 			t.Fatalf("step %d: captures=%d security=%d content=%d err=%v", step, renderer.count, securityCalls, contentCalls, runErr)
 		}
 		if step == 2 {
 			sqltest.Require(t, runErr)
-			if !b.Reviewed() || b.Published != id || b.IncompleteReviews != 0 || len(script.Requests) != 3 {
+			if !b.Reviewed() || b.Published != id || b.IncompleteReviews != 0 || len(script.Requests) != 2 || b.ContentReview.Status != appsdata.ReviewUnavailable {
 				t.Fatal("recovery failed to publish exactly once")
 			}
 			return
 		}
-		if !errors.Is(runErr, job.ErrLease) || b.AuditDigest != "" || b.IncompleteReviews != step || b.Published != "" {
+		if !errors.Is(runErr, job.ErrLease) || b.Reviewed() != (step == 1) || b.IncompleteReviews != 0 || b.Published != "" {
 			t.Fatalf("step %d: %v %+v", step, runErr, b)
 		}
 		s.Close()
@@ -816,5 +887,125 @@ func TestPartialReviewsAndIncompleteCountSurviveSQLiteRestart(t *testing.T) {
 		defer s.Close()
 		sqltest.ExpireDelegationLease(t, s, ctx, id)
 		child = sqltest.ClaimDelegationFixture(t, s, ctx, id)
+	}
+}
+
+const upgradeProgram = `return {queries:{progress:({state})=>state},actions:{step:({state})=>({state:{count:state.count+1},data:null})}};`
+
+func TestUpgradeStaticInPlace(t *testing.T) {
+	s, ctx := sqltest.Database(t)
+	main, err := s.EnsurePrimarySession(ctx)
+	sqltest.Require(t, err)
+	room, err := s.CreateSession(ctx, chatdata.SessionInput{Kind: chatdata.SessionApp, Title: "阅读进度"})
+	sqltest.Require(t, err)
+
+	base, err := sqltest.PublishHTML(ctx, s, room.ID, room.Title, "原始页面")
+	sqltest.Require(t, err)
+	first := buildTurn(t, s, main.ID, "记住阅读进度")
+	reg := toolspkg.New(s, nil, nil, nil, nil, nil)
+	entry, _ := reg.LookupEntry("app.build")
+	request := rttool.Call{ToolCall: llm.ToolCall{ID: record.NewID(), Name: "app.build", Arguments: fmt.Sprintf(`{"upgrade_to_dynamic":true,"app_id":%q,"title":"改名","request":%q}`, room.ID, first.Text)}, Step: 1}
+	result := dispatch.Execute(entry, ctx, first, request, permissions.Action{})
+	var receipt appsdata.BuildReceipt
+	if err := json.Unmarshal([]byte(result.Content), &receipt); err != nil || !receipt.Accepted {
+		t.Fatal(result.Content, err)
+	}
+	id := receipt.ID
+	sqltest.Require(t, s.Finish(ctx, first, "已开始", ""))
+	child := sqltest.ClaimDelegationFixture(t, s, ctx, id)
+	workspace := t.TempDir()
+	fs, err := files.Open(workspace, t.TempDir(), nil)
+	sqltest.Require(t, err)
+	defer fs.Close()
+	r := assistantdata.Role{
+		Work: child, Store: s, Log: s, Allowed: func(context.Context, rttool.Call) bool { return true },
+		Input: agent.RunInput{RunID: id, Lease: job.Lease{JobID: id, Owner: child.Owner, Generation: child.Generation}},
+		Agent: agent.Agent{ID: workdata.DelegationAppBuilder, Model: agent.Model{Ref: "test/build", ImageInput: true}, Tools: []string{"*"}},
+	}
+
+	r.ObserveText = func(_ context.Context, task observation.Task) (string, error) {
+		if !strings.Contains(task.Input[0].Text(), "progress") {
+			t.Error("missing upgraded program in security review")
+		}
+		return "VERDICT: pass", nil
+	}
+	r.ObserveImages = func(context.Context, observation.Task) (string, error) { return "NO_FINDINGS", nil }
+	renderer := &buildFrames{png: previewPNG(t)}
+	service := builder.Service{Files: fs, Renderer: renderer}
+	sqltest.Require(t, service.Blueprint(ctx, &r))
+	script := &llmtest.Script{}
+	call := func(name, args string) {
+		c := llm.ToolCall{ID: record.NewID(), Name: name, Arguments: args}
+		script.Replies = append(script.Replies, llmtest.Reply{Response: llm.Response{Message: llm.Assistant("", c)}})
+	}
+	call("app_builder.finalize_plan", `{"data_plan":{"records":"进度","queries":"progress","actions":"step","source":"用户"}}`)
+	code := fmt.Sprintf(`for(const path of ["server.js","state.json"]){await tools.file.read({path}); await tools.file.write({path,content:path==="server.js"?%q:JSON.stringify({count:3})})} return true`, upgradeProgram)
+	args, _ := json.Marshal(map[string]string{"code": code})
+	call("tool.exec", string(args))
+	call("app_builder.audit", "{}")
+	call("app_builder.exit", `{"status":"success","summary":"已升级","verification_notes":"已检查"}`)
+	_, err = runtimetest.New(script, s).Run(ctx, &r.Agent, r.Input, nil)
+	sqltest.Require(t, err)
+	pub, err := s.LoadAppBuild(ctx, child)
+	sqltest.Require(t, err)
+	if pub.Published != room.ID || pub.Brief.Title != room.Title || !strings.Contains(renderer.html, "原始页面") {
+		t.Fatalf("publication %q title %q preview %q", pub.Published, pub.Brief.Title, renderer.html)
+	}
+	kind, v, err := s.AppHead(ctx, room.ID)
+	sqltest.Require(t, err)
+	if kind != "dynamic" || v != pub.Version {
+		t.Fatal(kind, v)
+	}
+	if _, err = s.StaticPage(ctx, room.ID, ""); !errors.Is(err, record.ErrNotFound) {
+		t.Fatal("static head", err)
+	}
+	_, err = s.StaticPage(ctx, room.ID, base.Version)
+	sqltest.Require(t, err)
+	got, err := s.QueryDynamicApp(ctx, room.ID, v, dynamicdata.Call{Name: "progress"})
+	sqltest.Require(t, err)
+	if string(got.Data) != `{"count":3}` {
+		t.Fatal(string(got.Data))
+	}
+}
+
+func TestUpgradeRejectsChangedSourceAndStalePage(t *testing.T) {
+	s, ctx := sqltest.Database(t)
+	main, err := s.EnsurePrimarySession(ctx)
+	sqltest.Require(t, err)
+	room, err := s.CreateSession(ctx, chatdata.SessionInput{Kind: chatdata.SessionApp, Title: "阅读进度"})
+	sqltest.Require(t, err)
+
+	_, err = sqltest.PublishHTML(ctx, s, room.ID, room.Title, "原始页面")
+	sqltest.Require(t, err)
+	parent := buildTurn(t, s, main.ID, "记住阅读进度")
+	child, b, src := sqltest.BeginEdit(t, s, ctx, parent, appsdata.Brief{UpgradeToDynamic: true, AppID: room.ID, Title: room.Title, Request: parent.Text})
+	src.Program = upgradeProgram
+	src.InitialState = json.RawMessage(`{"count":3}`)
+	sqltest.MarkReviewed(&b, src)
+	sqltest.Require(t, s.SaveAppBuild(ctx, child, b))
+	changed := src
+	changed.InitialState = json.RawMessage(`{"count":4}`)
+	if _, err = s.PublishAppBuild(ctx, child, b, changed, appsdata.StaticPage{}); !errors.Is(err, record.ErrInvalid) {
+		t.Fatal("unreviewed change", err)
+	}
+	_, err = s.Pool.ExecContext(ctx, `CREATE TRIGGER fail_upgrade BEFORE DELETE ON session_resources WHEN OLD.kind='static_app_page_current' BEGIN SELECT RAISE(ABORT,'upgrade interrupted'); END`)
+	sqltest.Require(t, err)
+	if _, err = s.PublishAppBuild(ctx, child, b, src, appsdata.StaticPage{}); err == nil || !strings.Contains(err.Error(), "upgrade interrupted") {
+		t.Fatal("expected rollback", err)
+	}
+	if kind, v, err := s.AppHead(ctx, room.ID); err != nil || kind != "static" || v != b.Base {
+		t.Fatal("lost original page", kind, v, err)
+	}
+	_, err = s.Pool.ExecContext(ctx, "DROP TRIGGER fail_upgrade")
+	sqltest.Require(t, err)
+	next, err := sqltest.PublishHTML(ctx, s, room.ID, room.Title, "新版")
+	sqltest.Require(t, err)
+	if _, err = s.PublishAppBuild(ctx, child, b, src, appsdata.StaticPage{}); !errors.Is(err, dynamicdata.ErrPublicationChanged) {
+		t.Fatal("stale upgrade", err)
+	}
+	kind, v, err := s.AppHead(ctx, room.ID)
+	sqltest.Require(t, err)
+	if kind != "static" || v != next.Version {
+		t.Fatal(kind, v)
 	}
 }

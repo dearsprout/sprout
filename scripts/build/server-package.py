@@ -146,7 +146,7 @@ def main():
         manifest = dict(version=args.version,
                         schema=version_constant("internal/adapters/sqlite/common/store.go", "SchemaVersion"),
                         configVersion=version_constant("internal/config/config_file.go", "Version"),
-                        releaseNotesUrl=args.notes_url, platforms=platforms)
+                        authDefault="auto", releaseNotesUrl=args.notes_url, platforms=platforms)
         (Path(temp) / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
         for name in ('LICENSE', 'THIRD_PARTY_NOTICES.md'):
             shutil.copyfile(ROOT / name, Path(temp) / name)

@@ -5,11 +5,20 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	data "github.com/dearsprout/sprout/internal/features/activity/contract"
 )
 
 var invalidSummary = errors.New("invalid activity summary")
+
+func longDetail(detail string) bool {
+	// Formatting and the operation label should not turn a short result into a summary.
+	if _, result, ok := strings.Cut(detail, "\n\n**结果**　"); ok && strings.HasPrefix(detail, "- ") {
+		detail = result
+	}
+	return utf8.RuneCountInString(detail) > 200
+}
 
 // Decode rejects a malformed batch as a unit. The only association the
 // model may echo is the local step number, in the original order.
@@ -58,6 +67,9 @@ func Decode(job data.Observation, text string) (*data.Summary, error) {
 			}
 			a.Subtitle = line(a.Subtitle, 80)
 			a.Report = Clean(a.Report, 300)
+			if detail := job.Input.Steps[i].Detail; detail != "" && !longDetail(detail) {
+				a.Report = detail
+			}
 			if a.Index != job.Input.Steps[i].Index || a.Title == "" || a.Title == "执行操作" || a.Subtitle == "" || a.Subtitle == "已返回结果" || a.Report == "" {
 				return nil, invalidSummary
 			}

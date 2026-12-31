@@ -22,7 +22,8 @@ import (
 
 // Options is the assembled driver configuration, owned by the composition root.
 type Options struct {
-	Maintenance *update.Control
+	Capabilities *inference.Capabilities
+	Maintenance  *update.Control
 	settings.Config
 	Network         outbound.Config
 	Route           *outbound.Route
@@ -74,7 +75,7 @@ func Load(home, path string, overrides map[string]string) (Options, error) {
 	}
 	feedSystem = feedSystem.WithDefaults()
 	cfg := Options{
-		Config:  data,
+		Config: data, Capabilities: inference.LoadCapabilities(data.Home),
 		Network: networkConfig, Route: route,
 		FeedSystem:    feedSystem,
 		ConnectorSync: connectorSync,
@@ -129,5 +130,12 @@ func InitializeConfig(path string) error {
 }
 
 func (cfg Options) UpdateOptions() update.Options {
-	return update.Options{Config: cfg.Config, Route: cfg.Route}
+	return update.Options{Config: cfg.Config, Route: cfg.Route, CheckToken: func() error {
+		path, err := cfg.accessPath()
+		if err != nil {
+			return err
+		}
+		_, err = readAccessDigest(path)
+		return err
+	}}
 }

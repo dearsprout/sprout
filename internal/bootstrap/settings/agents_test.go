@@ -19,7 +19,7 @@ func TestBrowserBudgetAndGrants(t *testing.T) {
 		Background: config.TextSelection{Provider: "p", Model: "auto", Thinking: "enabled", Timeout: "180s"},
 		Browser:    config.TextSelection{Provider: "p", Model: "flash", ImageInput: true, Thinking: "disabled", Timeout: "90s"},
 	}}
-	v, err := assemble(c, cfg, nil)
+	v, err := assemble(c, Options{Config: cfg}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

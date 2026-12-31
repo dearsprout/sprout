@@ -21,6 +21,12 @@ func (x *execution) finalPolicy() *agent.FinalPolicy {
 	return nil
 }
 
+func contextTooLong(err error) bool {
+	var h *llm.HTTPError
+	var p *llm.ProviderError
+	return errors.As(err, &h) && strings.Contains(h.ResponseSummary, "context_length_exceeded") || errors.As(err, &p) && strings.Contains(p.Label, "context_length_exceeded")
+}
+
 func (x *execution) step(ctx context.Context) error {
 	cp, b := &x.cp, x.a.Budget
 	if cp.Rejection != "" {
@@ -86,12 +92,34 @@ func (x *execution) step(ctx context.Context) error {
 			return x.sink(e)
 		}
 	}
-	ctx = agent.WithSnapshot(ctx, agent.Snapshot{Cursor: *cp, Items: x.input})
-	attempt, stop := x.interruptible(ctx)
-	response, err := plan.complete(attempt, x.a, x.in.RunID, cp.Steps+1, stream)
-	stop(nil)
-	if errors.Is(context.Cause(attempt), agent.ErrInput) && ctx.Err() == nil {
-		return agent.ErrInput
+	var response llm.Response
+	for pass := 0; ; pass++ {
+		current := agent.WithSnapshot(ctx, agent.Snapshot{Cursor: *cp, Items: x.input})
+		attempt, stop := x.interruptible(current)
+		response, err = plan.complete(attempt, x.a, x.in.RunID, cp.Steps+1, stream)
+		stop(nil)
+		if errors.Is(context.Cause(attempt), agent.ErrInput) && ctx.Err() == nil {
+			return agent.ErrInput
+		}
+		if pass != 0 || !contextTooLong(err) || !x.CanRetry(err) || ctx.Err() != nil || cp.Inference.Recovery.Exhausted != "" || (b.MaxAttempts > 0 && cp.Attempts >= b.MaxAttempts) {
+			break
+		}
+		// Retry inference only when the committed view actually shrank.
+		before := cp.ItemSeq
+		if e := x.compactHistory(ctx, true); e != nil {
+			return e
+		}
+		if before == cp.ItemSeq {
+			break
+		}
+		plan.Request, err = x.request(x.context(ctx))
+		if err != nil {
+			return err
+		}
+		plan.Input = x.input
+		if err = x.BeforeRetry(ctx); err != nil {
+			return err
+		}
 	}
 	if err != nil {
 		var protocol *llm.ProtocolError

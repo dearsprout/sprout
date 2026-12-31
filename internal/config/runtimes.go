@@ -140,7 +140,7 @@ func (c Config) validateRuntimes() error {
 			}
 		} else {
 			if !r.Thinking.Valid() {
-				return fmt.Errorf("roles.%s.thinking: expected default, enabled or disabled", name)
+				return fmt.Errorf("roles.%s.thinking: expected default, enabled, low or disabled", name)
 			}
 			v := c.BuiltinRole(name)
 			if (r.Model != "" || r.Runtime == "builtin" || r.Thinking != "") && (v.Provider == "" || v.Model == "") {

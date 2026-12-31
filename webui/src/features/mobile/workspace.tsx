@@ -1,3 +1,4 @@
+import { useAvailableUpdate } from "@/features/settings/update-status";
 import { ChevronLeft } from "@/components/ui/icons";
 import { Popover } from "radix-ui";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -45,7 +46,7 @@ import { useDrawerDrag } from "./use-drawer-drag";
 import { useTabLayout } from "./use-tab-layout";
 import type { AnsweredCall } from "@/features/voice/incoming-call";
 import { heroHeight, useHeaderVoiceCall, useViewportSize } from "@/features/voice/call-chrome";
-import { AppStage } from "@/features/apps/app-frame-shell";
+import { AppStage, AppTabBar } from "@/features/apps/app-frame-shell";
 import { knownAppKind } from "@/features/apps/app-menu";
 import { useLibraryOnlyApps } from "@/features/apps/library-only";
 import { appActionGlyph, appActions, appActionTitle, useAppActions } from "@/features/apps/app-actions";
@@ -156,6 +157,7 @@ export function MobileWorkspace({ outgoingCall, answeredCall, callJoined, sessio
   const [focused, setFocused] = useState(false);
   const [stickersOpen, setStickersOpen] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
+  const { server: serverUpdate } = useAvailableUpdate(sessionsReady && !error);
   const tabLayout = useTabLayout(sessions, sessionsReady && !error);
   // An app in the tab bar keeps the bar visible; one opened from the sidebar hides it, like iOS.
   const appSlot = tab === "chat" && session?.kind === "app" && tabLayout.slots.includes(`app:${session.id}`)
@@ -405,7 +407,7 @@ export function MobileWorkspace({ outgoingCall, answeredCall, callJoined, sessio
       style={{ "--page-header-inset": `${portraitMetrics.headerHeight + 12 + (portraitSize !== "hidden" && (showActivity || recovery.phase) ? 40 : 0)}px` } as import("react").CSSProperties}
       className="group/shell relative flex h-dvh min-h-0 w-full min-w-0 overflow-hidden overscroll-x-none bg-background font-sans text-foreground data-[drawer-dragging]:select-none">
       {/* Stays mounted so the sidebar slides in with the page; hidden and inert while closed. */}
-      <MobileDrawer panel={drawerPanel} open={drawer} title={identity.name} slots={tabLayout.slots} activeSlot={displayedApp && !appSlot ? undefined : activeSlot}
+      <MobileDrawer updateOffered={Boolean(serverUpdate)} panel={drawerPanel} open={drawer} title={identity.name} slots={tabLayout.slots} activeSlot={displayedApp && !appSlot ? undefined : activeSlot}
         selectSlot={(slot) => selectSlot(slot, true)} placeSlot={tabLayout.place} restoreTab={restoreTab}
         createApp={prefillMainChat && (() => { closeDrawerForChoice(); navigate("chat"); prefillMainChat(`帮我做一个${term.app}，用来`); })}
         sessions={sessions} sessionID={session?.id} sessionFeedback={!sessionsReady ? connectionFeedback : undefined}
@@ -486,7 +488,9 @@ export function MobileWorkspace({ outgoingCall, answeredCall, callJoined, sessio
                 title={sessions.find((item) => item.id === displayedApp.id)?.title ?? ""} avatar={identity.avatar} status={assistantStatus?.status} workKind={assistantStatus?.workKind}
                 openDrawer={openDrawer}
                 back={backTo && { label: backTo === "library" ? `返回${term.library}` : backTo === "chat" ? "返回聊天" : "返回", action: leaveApp }} />
-              <AppStage key={displayedApp.id} appID={displayedApp.id}>{displayedApp.content}</AppStage>
+              <AppTabBar value={showsTabs}>
+                <AppStage key={displayedApp.id} appID={displayedApp.id}>{displayedApp.content}</AppStage>
+              </AppTabBar>
               {/*
                 R5-UI-11: a right swipe from the left edge only opens the sidebar; it never leaves the app. The app
                 page is a frame that would swallow the touch, so a transparent strip keeps the edge for the drawer
@@ -524,7 +528,7 @@ export function MobileWorkspace({ outgoingCall, answeredCall, callJoined, sessio
           appTitle={(id) => sessions.find((item) => item.id === id)?.title || term.app} />}
       </div>
       {drawer && <button type="button" aria-label="关闭侧边栏" data-testid="sprout-mobile-drawer-scrim" onClick={() => setDrawer(false)} className="absolute inset-y-0 end-0 z-30 w-[21%] rounded-s-[48px] bg-black/[0.015] group-data-[drawer-dragging]/shell:pointer-events-none" />}
-      {profile && <MobileProfile {...shared} recovery={recovery} assistantStatus={assistantStatus} start={profile} trigger={profileTrigger} close={() => setProfile(undefined)} share={() => { setProfile(undefined); setShareNotice(true); }} openSettings={openSettings}
+      {profile && <MobileProfile {...shared} updateOffered={Boolean(serverUpdate)} recovery={recovery} assistantStatus={assistantStatus} start={profile} trigger={profileTrigger} close={() => setProfile(undefined)} share={() => { setProfile(undefined); setShareNotice(true); }} openSettings={openSettings}
         editName={() => { setProfile(undefined); useDraft(assistantRenamePrompt, true); }}
         editAvatar={() => { setProfile(undefined); useDraft(assistantAvatarPrompt, true); }}
         openChat={(id) => {

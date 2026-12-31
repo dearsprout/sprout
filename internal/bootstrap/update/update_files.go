@@ -238,7 +238,7 @@ func RecoverBeforeLoad(ctx context.Context, home, command string) error {
 		if command == "run" && j.Phase == "starting" && j.Update.LatestVersion == releaseinfo.BuildVersion || command == "migrate" && j.Phase == "migrating" && os.Getenv("SPROUT_MIGRATION_ID") == j.Update.OperationID {
 			return nil
 		}
-		return Busy()
+		return busyAt(home)
 	}
 	if err != nil {
 		return err

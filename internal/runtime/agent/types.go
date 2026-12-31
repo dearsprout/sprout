@@ -87,10 +87,11 @@ type OutputSpec struct {
 	Final                        *FinalPolicy
 }
 type CompactInput struct {
-	LLM        *llm.Client
-	Items      []Item
-	Budget     int
-	KeepRecent int `yaml:"keep_recent"`
+	Window, Estimated int
+	LLM               llm.Provider
+	Items             []Item
+	Budget            int
+	KeepRecent        int `yaml:"keep_recent"`
 }
 type RunInput struct {
 	Thread   *ThreadInput
@@ -138,6 +139,7 @@ type Item struct {
 	Replaces           []int64
 }
 type Checkpoint struct {
+	SummaryAttempted                                 bool            `json:",omitempty"`
 	Thread                                           *ThreadUpdate   `json:"-"`
 	CheckInput                                       bool            `json:"-"` // Fence a parallel dispatch without changing the head intent.
 	Runtime                                          string          `json:",omitempty"`

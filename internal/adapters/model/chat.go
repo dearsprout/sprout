@@ -132,7 +132,10 @@ func (c Config) chatRequest(request llm.Request, model string) map[string]any {
 		body["temperature"] = *request.Temperature
 	}
 	if request.Thinking != "" && request.Thinking != llm.ThinkingDefault {
-		body["enable_thinking"] = request.Thinking == llm.ThinkingEnabled
+		body["enable_thinking"] = request.Thinking != llm.ThinkingDisabled
+		if request.Thinking == llm.ThinkingLow {
+			body["reasoning_effort"] = "low"
+		}
 	}
 	if request.ToolChoice.Mode == "none" {
 		body["tool_choice"] = "none"

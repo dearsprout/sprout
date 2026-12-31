@@ -18,7 +18,7 @@ type TextSelection struct {
 
 func (p TextSelection) Validate() error {
 	if !p.Thinking.Valid() || strings.TrimSpace(p.Model) != p.Model {
-		return errors.New("invalid model role model or thinking (enabled/disabled)")
+		return errors.New("invalid model role model or thinking (default/enabled/low/disabled)")
 	}
 	if p.Timeout != "" {
 		d, e := time.ParseDuration(p.Timeout)

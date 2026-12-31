@@ -583,7 +583,7 @@ function GoalRow({ goal, subtitles, indented, compact, pending, queued, disabled
       <button type="button" onClick={open} className={cn("flex min-h-11 min-w-0 flex-1 flex-col gap-1 text-start focus-visible:outline-2 focus-visible:outline-offset-2",
         compact ? "justify-center" : "justify-start")}>
         <span className={cn("wrap-anywhere", compact ? "line-clamp-1 text-base" : "line-clamp-2 text-base font-medium",
-          finished || pending ? secondary : undefined)}>{heading}</span>
+          finished || pending ? secondary : undefined, finished && "line-through")}>{heading}</span>
         {subtitle && <span className={cn("line-clamp-2 text-base wrap-anywhere", secondary)}>{subtitle}</span>}
         {!compact && <TrackingStatus goal={goal} />}
       </button>
@@ -658,7 +658,7 @@ function GoalDetail({ goal, actions, notice, back, desktop, children, openChild,
             className={cn("flex min-h-10 items-center gap-[9px] text-start", desktop ? "-mx-2 rounded-lg px-2 text-base hover:bg-black/[0.03] dark:hover:bg-white/5" : "text-lg")}>
             {child.status === "completed" ? <SquareCheck aria-hidden="true" className={cn("size-5 shrink-0", secondary)} strokeWidth={1.8} />
               : <Square aria-hidden="true" className={cn("size-5 shrink-0", secondary)} strokeWidth={1.8} />}
-            <span className="min-w-0 flex-1 wrap-anywhere">{goalHeading(child)}</span>
+            <span className={cn("min-w-0 flex-1 wrap-anywhere", child.status === "completed" && "line-through")}>{goalHeading(child)}</span>
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0", tertiary)} strokeWidth={2.2} />
           </button>)}
         </section>}

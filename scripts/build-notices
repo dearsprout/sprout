@@ -54,6 +54,10 @@ for pack in meta["packages"]:
     if pack["id"] in seen and pack["source"]:
         add("Rust", pack["name"], pack["version"], Path(pack["manifest_path"]).parent, pack.get("license") or "")
 
+rows[("数据", "models.dev", "内置快照")] = (
+    "MIT", (root / "internal/adapters/model/models.dev.LICENSE").read_text().strip()
+)
+
 if missing:
     sys.exit("缺少许可信息：\n" + "\n".join(missing))
 

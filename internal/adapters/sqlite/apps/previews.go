@@ -12,8 +12,27 @@ import (
 	"github.com/dearsprout/sprout/internal/adapters/sqlite/transaction"
 	appsdata "github.com/dearsprout/sprout/internal/features/apps/contract"
 	dynamicdata "github.com/dearsprout/sprout/internal/features/apps/dynamic/contract"
+	"github.com/dearsprout/sprout/internal/shared/media"
 	recorderr "github.com/dearsprout/sprout/internal/shared/record"
 )
+
+// Read the latest attempt first, even when its audit was invalidated.
+func (s *AppsStore) DraftFrame(ctx context.Context, session, id string, index int) (media.ModelImage, error) {
+	var refs []media.ModelImage
+	err := s.Pool.QueryRowContext(ctx, `SELECT coalesce(b.payload_json->'images','[]') FROM active_work_items w JOIN work_records b USING(work_id)
+ JOIN active_sessions a USING(session_id)
+ WHERE w.session_id=?1 AND a.archived_at IS NULL AND w.kind='subagent' AND b.domain=?2 AND b.payload_json->>'id'=?3
+ AND coalesce(b.payload_json->>'auditCallId','')<>'' AND b.payload_json->>'published' IS NULL AND b.payload_json->>'fromIdea' IS NOT 1
+ AND NOT EXISTS(SELECT 1 FROM active_work_items n WHERE n.session_id=w.session_id AND n.metadata_json->>'previousRunId'=w.work_id)
+ ORDER BY w.created_at DESC,w.rowid DESC LIMIT 1`, session, builderRole, id).Scan(common.JsonInto(&refs))
+	if err != nil {
+		return media.ModelImage{}, transaction.Missing(err)
+	}
+	if index < 0 || index >= len(refs) {
+		return media.ModelImage{}, recorderr.ErrNotFound
+	}
+	return refs[index], nil
+}
 
 func (s *AppsStore) AppPreviewVersion(ctx context.Context, id string) (string, error) {
 	return transaction.AppPreviewVersion(ctx, s.Pool, id)

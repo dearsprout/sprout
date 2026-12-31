@@ -165,7 +165,7 @@ func (v *settingsView) modelSettings() {
 			f.Source = roleSource(cfg.Config, name, "thinking")
 			f.allow(label, strings.Join(levels, "、")+" 中当前运行时目录支持的档位", fallback, oneOf(levels...))
 		} else {
-			sel := cfg.BuiltinRole(name)
+			sel := effectiveBuiltin(cfg, name)
 			selection("roles", prefix, sel.Provider, sel.Model)
 			f := v.add("roles", prefix+".thinking", "", effort(sel.Thinking))
 			base := name
@@ -212,7 +212,7 @@ func (v *settingsView) allowBuiltin(f *setting, label string, sel config.TextSel
 	levels := []string{"default"}
 	if sel.Provider != "" && sel.Model != "" {
 		for _, level := range m.Settings.BuiltinModel(sel.Provider, sel.Model).Thinking {
-			if level == "enabled" || level == "disabled" {
+			if level == "enabled" || level == "disabled" || level == "low" {
 				levels = append(levels, level)
 			}
 		}

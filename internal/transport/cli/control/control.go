@@ -15,16 +15,17 @@ import (
 var ErrStopped = errors.New("sprout is stopped")
 
 type Status struct {
-	Managed   bool      `json:"managed"`
-	Version   string    `json:"version"`
-	Commit    string    `json:"commit"`
-	Schema    int       `json:"schema"`
-	StartedAt time.Time `json:"startedAt"`
-	Name      string    `json:"name"`
-	PID       int       `json:"pid"`
-	Ready     bool      `json:"ready"`
-	URL       string    `json:"url"`
-	HTTPSURL  string    `json:"httpsUrl,omitempty"`
+	DirectAuth bool      `json:"directAuth,omitempty"`
+	Managed    bool      `json:"managed"`
+	Version    string    `json:"version"`
+	Commit     string    `json:"commit"`
+	Schema     int       `json:"schema"`
+	StartedAt  time.Time `json:"startedAt"`
+	Name       string    `json:"name"`
+	PID        int       `json:"pid"`
+	Ready      bool      `json:"ready"`
+	URL        string    `json:"url"`
+	HTTPSURL   string    `json:"httpsUrl,omitempty"`
 }
 
 type HTTPSResult struct {
@@ -59,6 +60,7 @@ type AutostartStatus struct {
 	Manager string `json:"manager"`
 }
 type UpdateOptions struct {
+	Progress                func(string)
 	Check, NoStart          bool
 	Version, URL, Operation string
 }

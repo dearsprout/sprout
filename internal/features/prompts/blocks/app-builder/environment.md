@@ -9,6 +9,8 @@
 
 ## 页面边距
 
-- 页面在手机端和桌面弹窗里铺满到顶，宿主上方有浮动顶栏，下方有主屏指示条或标签栏。宿主通过消息设置 CSS 变量 `--sprout-safe-top`、`--sprout-safe-bottom`（像素），并给 `html` 加同值的上下内边距，普通文档流内容自动避让。
+- 页面在手机端和桌面弹窗里铺满到顶，宿主上方有浮动顶栏，下方随入口变化。手机从侧栏打开时隐藏主导航，从空间列表打开时保留主导航。底部安全区已包含可见的宿主导航，切换时会更新。宿主通过消息设置 CSS 变量 `--sprout-safe-top`、`--sprout-safe-bottom`（像素），并给 `html` 加同值的上下内边距，普通文档流内容自动避让。
 - 页面背景用 `--background` 铺满 `body`，宿主顶栏下方显示的是页面自己的背景。
-- 页面内 `position: fixed` 或 `position: sticky` 元素须自行避让，顶部使用 `max(env(safe-area-inset-top), var(--sprout-safe-top, 0px))`，底部对应 `max(env(safe-area-inset-bottom), var(--sprout-safe-bottom, 0px))`；设计系统自带的 `.sp-toast`、`.sp-sheet` 已处理。
+
+- 用户要求沉浸、通栏透明、内容从控件后滚过时，用 `body.sp-immersive`，直接子元素 `main.sp-page` 全屏滚动，首屏用 .sp-poster 延伸到顶部，文字避让安全区。悬浮导航用同级 `nav.sp-dock`，默认让一个紧凑的圆角胶囊包住整组页签，包含未选中项。胶囊外透明，不铺通栏底板；胶囊内用足够的底色或材质将图标、标签与背后滚动的正文隔开。选中态小药丸只标记当前项，不能替代整组容器。位置交给宿主的 `--sp-dock-gap`，它已包含避让和间距。不要再加安全区、写死设备尺寸、设最小离底距离或用脚本强制定位。按实际外高设置 body 的 --sp-dock-height（默认 80px），保留按钮下内边距。滚动视口铺到屏幕底边，别从 height 或 max-height 扣除底栏高度，否则透明区域只露出一整条页面底色。用滚动容器内部的 padding-bottom 和 scroll-padding-bottom 留出末尾空间，确认最后一项可滚到胶囊上方。
+- 普通布局中 `position: fixed` 或 `position: sticky` 元素须自行避让，顶部使用 `max(env(safe-area-inset-top), var(--sprout-safe-top, 0px))`，底部对应 `max(env(safe-area-inset-bottom), var(--sprout-safe-bottom, 0px))`；设计系统自带的 `.sp-toast`、`.sp-sheet` 已处理。

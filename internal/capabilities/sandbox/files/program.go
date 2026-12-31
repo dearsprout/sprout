@@ -21,7 +21,10 @@ const driver = `(async(code,journal)=>{
    if(index>=64) throw Error("tool budget exceeded");
    if(index<journal.length){
      if(journal[index].request!==request)throw Error("non-deterministic tool sequence");
-     return Promise.resolve(journal[index].answer);
+     const answer=journal[index].answer;
+     if(op==="read" && args.required===true && answer.exists===false)
+       return Promise.reject(Error(answer.message+": "+answer.path));
+     return Promise.resolve(answer);
    }
    pending.push(request);
    return Promise.reject(Error("await file operation"));
@@ -125,6 +128,7 @@ func (b *Batch) invoke(ctx context.Context, raw string) (any, error) {
 			Start         int64   `json:"start_line"`
 			End           int64   `json:"end_line"`
 			Offset, Limit int64
+			Required      bool `json:"required"`
 		}
 	}
 	dec := json.NewDecoder(strings.NewReader(raw))
@@ -133,23 +137,27 @@ func (b *Batch) invoke(ctx context.Context, raw string) (any, error) {
 		return nil, err
 	}
 	a := req.Args
+	if a.Required && req.Op != "read" {
+		return nil, ErrInvalid
+	}
 	if req.Op == "apply_patch" {
 		return true, b.Patch(ctx, a.Patch)
 	}
+	if req.Op == "read" && (a.Offset < 0 || a.Limit < 0) {
+		return nil, ErrInvalid
+	}
 	d, err := b.document(ctx, a.Path, req.Op)
+	if req.Op == "read" && (errors.Is(err, fs.ErrNotExist) || err == nil && !d.Exists && !d.Dirty) {
+		b.missing = append(b.missing, a.Path)
+		return map[string]any{"path": a.Path, "exists": false, "text": "", "message": "文件或目录不存在"}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 	switch req.Op {
 	case "read":
-		if !d.Exists && !d.Dirty {
-			return nil, fs.ErrNotExist
-		}
 		text := d.Text
 		if a.Offset != 0 || a.Limit != 0 {
-			if a.Limit < 0 || a.Offset < 0 {
-				return nil, ErrInvalid
-			}
 			if a.Limit == 0 {
 				a.Limit = 2000
 			}
@@ -158,13 +166,16 @@ func (b *Batch) invoke(ctx context.Context, raw string) (any, error) {
 				return nil, err
 			}
 		}
-		return map[string]string{"path": a.Path, "text": text}, nil
+		return map[string]any{"path": a.Path, "text": text, "exists": true}, nil
 	case "write":
 		if a.Content == nil {
 			return nil, ErrInvalid
 		}
 		d.Text = *a.Content
 	case "edit":
+		if !d.Exists && !d.Dirty {
+			return nil, fs.ErrNotExist
+		}
 		if a.Old == nil {
 			a.Old = a.OldAlias
 		} else if a.OldAlias != nil {
@@ -210,7 +221,11 @@ func (b *Batch) Run(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	result, err := json.Marshal(map[string]any{"operations": b.Trace, "result": value})
+	receipt := map[string]any{"operations": b.Trace, "result": value}
+	if len(b.missing) > 0 {
+		receipt["missing"] = b.missing
+	}
+	result, err := json.Marshal(receipt)
 	if err != nil || len(result) > 64<<10 {
 		return "", ErrTooLarge
 	}
@@ -218,7 +233,10 @@ func (b *Batch) Run(ctx context.Context) (string, error) {
 	if !ok {
 		return "", ErrUnsupported
 	}
-	return string(result), store.CommitText(ctx, b.Request, b.Docs, string(result))
+	if err := store.CommitText(ctx, b.Request, b.Docs, string(result)); err != nil {
+		return "", err
+	}
+	return string(result), nil
 }
 
 // Fetch independent reads in bounded groups. Merge in submission order;
@@ -238,6 +256,16 @@ func (b *Batch) prefetch(ctx context.Context, requests []string) error {
 			break
 		}
 		p := req.Args.Path
+		if b.Resolve != nil {
+			var err error
+			p, err = b.Resolve(p)
+			if err != nil {
+				return err
+			}
+			if !b.Allow(p, "read") {
+				continue
+			}
+		}
 		if !seen[p] && b.Docs[p] == nil {
 			seen[p] = true
 			paths = append(paths, p)

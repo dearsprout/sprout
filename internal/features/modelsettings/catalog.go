@@ -76,6 +76,26 @@ func vendorFor(base string) vendorSpec {
 
 func IsPreset(base string) bool { return len(vendorFor(base).Hosts) > 0 }
 
+// PublicProvider maps only known endpoints. User-defined proxies keep their own declarations.
+func PublicProvider(base string) string {
+	switch vendorFor(base).ID {
+	case "bailian_token_plan":
+		return "alibaba-token-plan-cn"
+	case "bailian":
+		return "alibaba-cn"
+	case "openai":
+		return "openai"
+	case "minimax":
+		return "minimax-cn"
+	}
+	return ""
+}
+
+func HasPresetCapabilities(base, name string) bool {
+	_, ok := vendorFor(base).Capabilities[name]
+	return ok
+}
+
 // PresetSpec never treats discovery as an allowlist. Unknown models get only
 // the runtime's default text input and default thinking mode.
 func PresetSpec(base, name string) (llm.ModelSpec, bool) {

@@ -8,7 +8,7 @@ import { PhoneIcon } from "@/components/ui/phone-icon";
 import { ConnectorDetails, ConnectorSettings } from "@/features/connectors/connectors";
 import type { ConnectorDirectoryView } from "@/features/connectors/connectors";
 import { MessageChannels } from "./channels";
-import { ServiceConnectionDetails, ServiceConnectionSummary } from "./service-connection";
+import { MacUpdate, ServiceConnectionDetails, ServiceConnectionSummary } from "./service-connection";
 import { useServiceConnection } from "@/features/connection/use-service-connection";
 import { ModelPages, ServiceModelLinks } from "@/features/models/model-pages";
 import type { ModelPage } from "@/features/models/model-pages";
@@ -302,8 +302,9 @@ export function SettingsPages({ initial, initialConnector, desktop = false, retu
             {page === "connection" && (
               <>
                 <ServiceConnectionDetails connection={service} desktop={desktopControls} done={desktopControls ? undefined : back} />
-                <ServiceModelLinks model={props.models[0]} ready={service.status === "ready"} open={open} />
                 <ServiceUpdate ready={service.status === "ready"} />
+                {desktopControls && <MacUpdate />}
+                <ServiceModelLinks model={props.models[0]} ready={service.status === "ready"} open={open} />
               </>
             )}
             {isModelPage(page) && <ModelPages page={page} account={modelAccount?.id} role={modelRole} open={open} close={back}

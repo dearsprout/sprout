@@ -217,7 +217,7 @@ func (x *run) visualInput(report Report) string {
 
 func completeFrames(n int) bool { return n == 4 || n == 6 }
 
-// Only an interrupted or incomplete audit may reuse a capture. The sample
+// An unchanged draft can reuse its capture during retry or reconsideration. The sample
 // itself stays out of the build record and the reviewer input.
 func (x *run) capture(ctx context.Context, src dynamicdata.Source, key, accent string, args tool.Arguments) (Report, []media.ModelImage, error) {
 	b := x.build
@@ -263,6 +263,23 @@ func (x *run) capture(ctx context.Context, src dynamicdata.Source, key, accent s
 	return report, images, nil
 }
 
+func reviewReasons(args tool.Arguments) (map[string]string, error) {
+	if !args.Has("reconsideration") {
+		return nil, nil
+	}
+	var reasons map[string]string
+	if json.Unmarshal(args["reconsideration"], &reasons) != nil || len(reasons) == 0 {
+		return nil, errors.New("请按 content 或 security 提供审查依据")
+	}
+	for role, reason := range reasons {
+		reasons[role] = strings.Join(strings.Fields(reason), " ")
+		if (role != "content" && role != "security") || !appsdata.ValidText(reasons[role], maxReviewReason) {
+			return nil, errors.New("请按 content 或 security 提供非空审查依据，每项最多 800 字")
+		}
+	}
+	return reasons, nil
+}
+
 func (x *run) audit(ctx context.Context, call tool.Call, args tool.Arguments) (tool.Result, error) {
 	b := x.build
 	// The final save seals the report and both counters together. A crash
@@ -274,6 +291,10 @@ func (x *run) audit(ctx context.Context, call tool.Call, args tool.Arguments) (t
 	// correction was already applied before a crash, do not rerun that call.
 	if call.InFlight != nil && b.InputSeq > agent.Current(ctx).Cursor.Offsets["1"] {
 		return problem(errUpdatedBrief), nil
+	}
+	reasons, err := reviewReasons(args)
+	if err != nil {
+		return problem(err), nil
 	}
 	b.EditsSinceAudit = 0
 	if b.CaptureDigest == "" {
@@ -306,7 +327,7 @@ func (x *run) audit(ctx context.Context, call tool.Call, args tool.Arguments) (t
 		return problem(err), nil
 	}
 	if len(report.Errors) == 0 {
-		if err := x.review(ctx, src, images, &report); err != nil {
+		if err := x.review(ctx, src, images, &report, reasons); err != nil {
 			return tool.Result{}, err
 		}
 	}
@@ -328,14 +349,29 @@ func (x *run) audit(ctx context.Context, call tool.Call, args tool.Arguments) (t
 			report.Hint = "复审仅余一般改进项，已允许交付。请直接调用 app_builder.exit(success)，把限制记入 verification_notes。"
 		} else {
 			report.Hint = reviews.hint()
+			if report.Hint == "" {
+				report.Hint = reviews.contentHint()
+			}
 		}
 	}
 	b.Diagnostics = json.RawMessage(encode(report))
 	if report.Reviews != nil && report.Reviews.incomplete() {
 		b.IncompleteReviews++
 	} else {
-		b.IncompleteReviews, b.CaptureDigest = 0, ""
+		b.IncompleteReviews = 0
+		if report.Reviews == nil || report.Reviews.passed() || b.Rejections > 0 {
+			b.CaptureDigest = ""
+		}
 		if report.Reviews != nil {
+			if report.Reviews.Content.Status == appsdata.ReviewWaived {
+				b.ContentReview = &appsdata.ReviewRecord{ReviewResult: report.Reviews.Content, AfterRepair: true,
+					InputDigest: digest(encode([]any{"waived", b.ContentReview.InputDigest, key, b.InputSeq})), SourceDigest: appsdata.ReviewSourceDigest(src)}
+				for id := range b.ReviewSources {
+					if id != b.ContentReview.SourceDigest {
+						delete(b.ReviewSources, id)
+					}
+				}
+			}
 			if report.Reviews.passed() {
 				b.AuditDigest = passDigest(b, key)
 			} else {

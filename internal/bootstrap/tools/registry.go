@@ -201,7 +201,13 @@ func (r *Registry) artifactsTools() *artifactstools.Tools {
 	return &artifactstools.Tools{Registration: r.Registration, Artifacts: r.artifacts, Images: r.images, ModelImageInput: r.modelImageInput, StickerImage: r.stickerImage, Resources: r.resources, Store: r.store, Speech: r.speech, Videos: r.videos, VideoFrames: r.videoFrames, WorkspaceFiles: r.workspaceFiles}
 }
 func (r *Registry) appsTools() *appstools.Tools {
-	return &appstools.Tools{Registration: r.Registration, Store: r.store}
+	t := &appstools.Tools{Registration: r.Registration, Store: r.store}
+	if _, ok := r.store.(interface {
+		DraftFrame(context.Context, string, string, int) (media.ModelImage, error)
+	}); ok && r.artifacts != nil && r.workspaceFiles != nil {
+		t.Preview = r.artifactsTools().DraftPreview
+	}
+	return t
 }
 func (r *Registry) schedulesTools() *schedulestools.Tools {
 	return &schedulestools.Tools{Registration: r.Registration, PublicReader: r.publicReader, Store: r.store, Tasks: r.tasks}
@@ -252,7 +258,7 @@ func (r *Registry) RecoverInterruptedEffect(ctx context.Context, w workdata.Work
 		return r.Avatars.Recover(ctx, assistantdata.Invocation{Work: w, Call: call})
 	}
 	switch call.Name {
-	case artifactsdata.GenerateArtifactVideo, artifactsdata.GenerateArtifactImage, artifactsdata.GenerateSpeech, artifactsdata.Present:
+	case "app.preview", artifactsdata.GenerateArtifactVideo, artifactsdata.GenerateArtifactImage, artifactsdata.GenerateSpeech, artifactsdata.Present:
 		return r.artifactsTools().RecoverArtifact(ctx, assistantdata.Invocation{Work: w, Call: call})
 	}
 	if call.Name == "process.exec" || processcontract.IsControl(call.Name) {
