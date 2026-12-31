@@ -67,6 +67,7 @@ export function parseEventMessage(data: unknown): Message | undefined {
     createdAt,
     inherited: inherited === true,
   };
+  if (data.deliveryPart === true) parsed.deliveryPart = true;
   if (parsedVoice) parsed.voice = parsedVoice;
   if (typeof deleted === "boolean") parsed.deleted = deleted;
   if (Array.isArray(data.reactions)) parsed.reactions = data.reactions as Message["reactions"];

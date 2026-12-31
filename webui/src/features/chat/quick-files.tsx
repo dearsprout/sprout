@@ -54,7 +54,7 @@ export function QuickFiles({ picker, add }: { picker: RefObject<HTMLInputElement
       event.currentTarget.value = "";
       add(files);
     }} />
-    {over && <div data-testid="quick-drop" className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-[22px] border-2 border-dashed border-black/25 bg-white text-[15px] font-medium text-[#111112] dark:border-white/30 dark:bg-[#232325] dark:text-[#f4f4f4]">
+    {over && <div data-testid="quick-drop" className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-black/25 bg-card text-base font-medium text-foreground dark:border-white/30">
       松手添加文件
     </div>}
   </>;

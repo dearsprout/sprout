@@ -23,12 +23,13 @@ const (
 var ErrRecentExecution = errors.New("this idea was already started in this conversation")
 
 type Summary struct {
-	Category string               `json:"category"`
-	Icon     string               `json:"icon,omitempty"`
-	ID       string               `json:"id"`
-	Title    string               `json:"title"`
-	Summary  string               `json:"summary"`
-	Kind     chatdata.SessionKind `json:"kind"`
+	ExpiresAt *time.Time           `json:"expiresAt,omitempty"`
+	Category  string               `json:"category"`
+	Icon      string               `json:"icon,omitempty"`
+	ID        string               `json:"id"`
+	Title     string               `json:"title"`
+	Summary   string               `json:"summary"`
+	Kind      chatdata.SessionKind `json:"kind"`
 }
 
 type Preview struct {

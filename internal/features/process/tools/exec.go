@@ -19,7 +19,7 @@ func (r *Tools) registerExec() {
 	const argumentLimit = 256 << 10
 	commandField := rttool.RequiredLiteral("command")
 	commandField.MaxBytes = argumentLimit
-	fields := []rttool.Field{commandField, rttool.Optional("workdir"), {Name: "yield_ms", Kind: "integer"}}
+	fields := []rttool.Field{commandField, rttool.Optional("purpose"), rttool.Optional("workdir"), {Name: "yield_ms", Kind: "integer"}}
 	entry := assistantdata.MakeEntry("process.exec", "tools/process-exec", tooldata.Use(tooldata.Change, tooldata.UserCommand, tooldata.Interactive, 125*time.Second, tooldata.Show(tooldata.Command, "运行本机命令", tooldata.Generic, tooldata.NoActivity)).WithBinding(tooldata.CommandBinding), fields, func(ctx context.Context, w assistantdata.Invocation, _ rttool.Arguments) (any, error) {
 		reply, err := r.ProcessControls.ExecModel(ctx, w.Work, w.Call)
 		return assistantdata.TextResult(reply), processControlError(err)

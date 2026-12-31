@@ -16,7 +16,7 @@ export function SkinChangeCard({ reference, radius, fill }: { reference: CardOf<
     {skin && <SkinPreview skin={skin} />}
     <p className="font-semibold">已换上「{reference.name}」</p>
     {previousSkinId && directory?.selection.skinId === reference.skinId && <Button type="button" variant="quiet" disabled={saving}
-      className="min-h-11 w-full rounded-full bg-white text-[15px] font-semibold hover:bg-white/80 dark:bg-[#3a3a3c] dark:hover:bg-[#444446]"
+      className="min-h-11 w-full rounded-full bg-white text-base font-semibold hover:bg-white/80 dark:bg-[#3a3a3c] dark:hover:bg-[#444446]"
       onClick={() => { setAsked(true); void revertSkin(previousSkinId, (reference.previousBubbleSource ?? "skin") as BubbleSource); }}>
       换回「{reference.previousName ?? "上一套"}」
     </Button>}

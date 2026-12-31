@@ -158,7 +158,7 @@ func TestAvatarPrivateInferenceDoesNotEnterChat(t *testing.T) {
 
 	api := server.New(s, server.Config{Models: []string{"main"}})
 	path := "/api/v1/sessions/" + session.ID + "/messages"
-	verify := func(m chatdata.Message) {
+	verify := func(m chatdata.Message, offset int) {
 		t.Helper()
 		var list, anchor []chatdata.Message
 		sqltest.Require(t, json.Unmarshal(sqltest.PCRequest(t, api, "GET", path, "", 200), &list))
@@ -167,7 +167,7 @@ func TestAvatarPrivateInferenceDoesNotEnterChat(t *testing.T) {
 		sqltest.Require(t, err)
 		var expected chatdata.Message
 		sqltest.Require(t, json.Unmarshal(wire, &expected))
-		if len(anchor) != 1 || !reflect.DeepEqual(anchor[0], expected) || !reflect.DeepEqual(list[len(list)-1], expected) {
+		if len(anchor) != 1 || !reflect.DeepEqual(anchor[0], expected) || !reflect.DeepEqual(list[len(list)-offset], expected) {
 			t.Fatalf("API mismatch for %s", m.ID)
 		}
 		sqltest.ReadMessageReplySSE(t, ctx, api, session.ID, expected)
@@ -178,7 +178,7 @@ func TestAvatarPrivateInferenceDoesNotEnterChat(t *testing.T) {
 			t.Fatalf("missing choice: %+v", a)
 		}
 	}
-	verify(source)
+	verify(source, 1)
 	photo := source.Attachments[1]
 	var id string
 	sqltest.Require(t, s.Pool.QueryRowContext(ctx, "SELECT candidate_id FROM avatar_candidates WHERE artifact_id=?", photo.ID).Scan(&id))
@@ -191,7 +191,7 @@ func TestAvatarPrivateInferenceDoesNotEnterChat(t *testing.T) {
 	send(fmt.Sprintf(`{"text":"选第 2 张","replyTo":{"messageId":%q,"artifactId":%q}}`, source.ID, photo.ID))
 	messages, err = s.Messages(ctx, session.ID, 10)
 	sqltest.Require(t, err)
-	reply := messages[len(messages)-1]
+	reply := messages[len(messages)-2]
 	if len(reply.Cards) != 1 {
 		t.Fatalf("share missing: %+v", reply)
 	}
@@ -199,7 +199,7 @@ func TestAvatarPrivateInferenceDoesNotEnterChat(t *testing.T) {
 	if ref.Kind != "avatar_share" || ref.ID != id || ref.SessionID != session.ID || ref.ArtifactID != photo.ID || ref.Title != "我换了新形象" || ref.Summary != "喜欢我现在的样子吗？分享给朋友看看" {
 		t.Fatalf("share mismatch: %+v", ref)
 	}
-	verify(reply)
+	verify(reply, 2)
 	send(`{"text":"好了"}`)
 	if chats.Load() != 7 {
 		t.Fatal(chats.Load())

@@ -9,7 +9,7 @@ import (
 
 func TestTrackingFollowUpArguments(t *testing.T) {
 	for _, tc := range []struct{ raw, want string }{
-		{`{}`, "preserve"}, {`{"follow_up_at":null}`, "clear"},
+		{`{}`, "preserve"}, {`{"follow_up_at":""}`, "preserve"}, {`{"follow_up_at":null}`, "clear"},
 		{`{"follow_up_at":"2031-06-01T18:00:00+08:00"}`, "2031-06-01T10:00:00Z"},
 		{`{"follow_up_at":"2031-06-01"}`, "invalid"}, {`{"follow_up_at":1}`, "invalid"},
 	} {

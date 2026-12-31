@@ -20,23 +20,27 @@ import (
 const cloudflareDNSURL = "https://cloudflare-dns.com/dns-query"
 const cloudflareDNSAddress = "1.1.1.1:443"
 
-func cloudflareLookup(ctx context.Context, network, host string) ([]netip.Addr, error) {
-	if network != "ip" || !publicwebcontract.ValidHostname(host) {
-		return nil, publicwebcontract.ErrBlocked
-	}
-	// A literal bootstrap address avoids the synthetic system answer for the
-	// resolver itself. HTTP still verifies cloudflare-dns.com with normal TLS.
-	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true, DisableCompression: true, MaxResponseHeaderBytes: 16 << 10, TLSHandshakeTimeout: 3 * time.Second, ResponseHeaderTimeout: 3 * time.Second,
+// Short-lived reuse saves a TLS handshake for each family and redirect hop.
+//
+// A literal bootstrap address avoids the synthetic system answer for the
+// resolver itself. HTTP still verifies cloudflare-dns.com with normal TLS.
+var cloudflareClient = &http.Client{
+	Transport: &http.Transport{Proxy: nil, IdleConnTimeout: 15 * time.Second, MaxIdleConnsPerHost: 4, DisableCompression: true, MaxResponseHeaderBytes: 16 << 10, TLSHandshakeTimeout: 3 * time.Second, ResponseHeaderTimeout: 3 * time.Second,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			if address != "cloudflare-dns.com:443" {
 				return nil, publicwebcontract.ErrBlocked
 			}
 			return (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, network, cloudflareDNSAddress)
 		},
+	},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+func cloudflareLookup(ctx context.Context, network, host string) ([]netip.Addr, error) {
+	if network != "ip" || !publicwebcontract.ValidHostname(host) {
+		return nil, publicwebcontract.ErrBlocked
 	}
-	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return dohLookup(ctx, host, client)
+	return dohLookup(ctx, host, cloudflareClient)
 }
 func dohLookup(ctx context.Context, host string, client *http.Client) ([]netip.Addr, error) {
 	if !publicwebcontract.ValidHostname(host) {

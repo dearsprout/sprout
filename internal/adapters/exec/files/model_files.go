@@ -125,8 +125,8 @@ func (s *Service) ReadForModel(ctx context.Context, session, p string, offset, l
 	if err != nil {
 		return "", err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if err = ctx.Err(); err != nil {
 		return "", err
 	}
@@ -299,7 +299,7 @@ func (s *Service) ModifyForModel(ctx context.Context, q workspacefs.ModelFileReq
 	if seenErr != nil && !errors.Is(seenErr, fs.ErrNotExist) {
 		return "", seenErr
 	}
-	if q.Mode == "overwrite" && len(old) > 0 && (seenErr != nil || seen.Version != version) {
+	if (q.Mode == "edit" || q.Mode == "overwrite") && (seenErr == nil && seen.Version != version || seenErr != nil && len(old) > 0) {
 		return "", workspacefs.ErrReadRequired
 	}
 	data := []byte(q.Content)
@@ -314,27 +314,12 @@ func (s *Service) ModifyForModel(ctx context.Context, q workspacefs.ModelFileReq
 		if !workspacefs.ModelPlainText(p, old) {
 			return "", workspacefs.ErrUnsupported
 		}
-		index := bytes.Index(old, []byte(q.OldText))
-		if index < 0 {
-			return "", workspacefs.ErrTextNotFound
+		var n int
+		data, n, err = workspacefs.ReplaceText(old, q)
+		if err != nil {
+			return "", err
 		}
-		data = []byte(strings.Replace(string(old), q.OldText, q.NewText, 1))
-		result = fmt.Sprintf("Replaced the first exact match in %s.", path.Join(s.paths.AssistantHome, p))
-		remaining := []int{}
-		for start := index + len(q.OldText); start < len(old); {
-			i := bytes.Index(old[start:], []byte(q.OldText))
-			if i < 0 {
-				break
-			}
-			i += start
-			if len(remaining) < 100 {
-				remaining = append(remaining, bytes.Count(old[:i], []byte{'\n'})+1)
-			}
-			start = i + len(q.OldText)
-		}
-		if len(remaining) > 0 {
-			result += fmt.Sprintf(" Other matches in the original file at lines %v (up to 100 shown).", remaining)
-		}
+		result = fmt.Sprintf("Replaced %d exact match(es) in %s.", n, p)
 	}
 	if len(data) > workspacefs.MaxFileBytes {
 		return "", workspacefs.ErrTooLarge

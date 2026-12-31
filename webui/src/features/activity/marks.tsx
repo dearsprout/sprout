@@ -15,7 +15,7 @@ const dots = [[17, 16], [23, 16], [29.5, 16], [35.5, 16], [10.5, 22], [17, 22], 
 
 /** iOS `ScheduledTaskMark`: a hairline calendar with a grid of dots and a gold clock over its corner. */
 export function ScheduledMark() {
-  return <svg aria-hidden="true" viewBox="0 0 44 44" className="size-11 shrink-0 text-[#101010] dark:text-[#f4f4f4]" fill="none">
+  return <svg aria-hidden="true" viewBox="0 0 44 44" className="size-11 shrink-0 text-foreground" fill="none">
     <rect x={4} y={4} width={39} height={32} rx={5} stroke="currentColor" strokeOpacity={0.13} />
     {dots.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.1} fill="currentColor" fillOpacity={0.47} />)}
     <circle cx={33.6} cy={30.1} r={10} className="fill-[#f8f8f8] dark:fill-[#171717]" />
@@ -26,7 +26,7 @@ export function ScheduledMark() {
 
 /** iOS `WatcherMark`: rings around a gold dot. */
 export function WatcherMark() {
-  return <svg aria-hidden="true" viewBox="0 0 44 44" className="size-11 shrink-0 text-[#101010] dark:text-[#f4f4f4]" fill="none">
+  return <svg aria-hidden="true" viewBox="0 0 44 44" className="size-11 shrink-0 text-foreground" fill="none">
     <circle cx={22} cy={22} r={18.5} stroke="currentColor" strokeOpacity={0.13} />
     <circle cx={22} cy={22} r={11.5} stroke="currentColor" strokeOpacity={0.3} />
     <circle cx={22} cy={22} r={5} fill="#d9b047" />
@@ -57,7 +57,7 @@ function Slide({ name, values }: { name: string; values: number[] }) {
 export function WorkingMark({ label }: { label?: string }) {
   const still = useReducedMotion();
   return <svg viewBox="0 0 19 19" role={label ? "img" : undefined} aria-label={label} aria-hidden={!label || undefined}
-    className="size-[19px] shrink-0 text-[#8a8a8c] dark:text-[#98989d]" stroke="currentColor" strokeWidth={1.15} fill="currentColor">
+    className="size-[19px] shrink-0 text-muted-foreground" stroke="currentColor" strokeWidth={1.15} fill="currentColor">
     <line x1={lineStops(1, 0)[0]} y1={lineStops(1, 1)[0]} x2={lineStops(3, 0)[0]} y2={lineStops(3, 1)[0]}>
       {!still && <><Slide name="x1" values={lineStops(1, 0)} /><Slide name="y1" values={lineStops(1, 1)} />
         <Slide name="x2" values={lineStops(3, 0)} /><Slide name="y2" values={lineStops(3, 1)} /></>}

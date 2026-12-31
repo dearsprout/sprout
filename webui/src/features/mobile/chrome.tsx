@@ -91,21 +91,21 @@ export function MobileHeader({ tab, menu, profile, profileTrigger, showsCall, ca
         diameter={callDiameter} speaking={speaking} onSettled={setHeroUp} />}
       <div className="relative z-10 flex items-start justify-between">
         <Button type="button" aria-label="打开侧边栏" onClick={() => tapFeedback(menu)} variant="glass"
-          className="pointer-events-auto size-11 bg-white/60 p-0 text-[#101010] dark:bg-[#262626]/60 dark:text-[#f4f4f4]">
+          className="pointer-events-auto size-11 bg-card/60 p-0 text-foreground">
           <Glyph name="menu" size={26} />
         </Button>
         {hidden ? caption && <div className={cn("flex justify-center", noticeInRow ? "min-w-0 flex-1 px-2" : "absolute start-1/2 top-0 w-max max-w-[min(38vw,240px)] -translate-x-1/2")}>
           <div data-testid="header-notice" {...avatarChrome}
-            className={cn(nameplateSurface, "pointer-events-auto flex min-h-11 min-w-0 items-center rounded-full px-3.5 text-center text-[13px] leading-4 [&>*]:truncate [&>p]:mt-0")}
+            className={cn(nameplateSurface, "pointer-events-auto flex min-h-11 min-w-0 items-center rounded-full px-3.5 text-center text-sm leading-4 [&>*]:truncate [&>p]:mt-0")}
             onClick={recovery.phase ? () => recovery.retry() : undefined}>{caption}</div>
         </div>
         : <div {...avatarChrome} className={cn("absolute start-1/2 top-0 isolate flex -translate-x-1/2 flex-col items-center", !voiceMode && "max-w-[min(45vw,155px)]")}
           style={voiceMode ? { maxWidth: Math.max(callDiameter, 155) } : undefined}>
           {caption && <span aria-hidden="true" style={{ top: plateTop, ...morph }}
-            className={cn(nameplateSurface, "absolute inset-x-0 bottom-0 rounded-[16px] motion-safe:transition-[top] motion-safe:duration-[360ms]")} />}
+            className={cn(nameplateSurface, "absolute inset-x-0 bottom-0 rounded-xl motion-safe:transition-[top] motion-safe:duration-[360ms]")} />}
           <button ref={placement === "top" ? profileTrigger : undefined} aria-label="助理详情" aria-haspopup="dialog"
             type="button" onClick={() => { if (recovery.phase) recovery.retry(); tapFeedback(profile); }} tabIndex={voiceMode ? -1 : undefined}
-            className={cn("relative z-10 flex max-w-full flex-col items-center rounded-[32px] outline-offset-4 focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400",
+            className={cn("relative z-10 flex max-w-full flex-col items-center rounded-4xl outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring",
               voiceMode ? "pointer-events-none" : "pointer-events-auto")}>
             <span data-slot="profile-anchor" style={{ width: diameter, height: expandedCall ? 0 : diameter, ...morph }}
               className={cn("relative z-10 block shrink-0 overflow-hidden rounded-full motion-safe:transition-[width,height] motion-safe:duration-[360ms]",
@@ -115,11 +115,11 @@ export function MobileHeader({ tab, menu, profile, profileTrigger, showsCall, ca
             </span>
             <span style={{ marginTop: expandedCall ? 6 : -plate.overlap, minHeight: caption ? 0 : expandedCall ? 32 : plate.plateHeight, ...morph }}
               className={cn(caption ? "pt-[5px]" : nameplateSurface, "flex max-w-full flex-col items-center justify-center px-[12.5px] motion-safe:transition-[margin-top,min-height] motion-safe:duration-[360ms]",
-                caption ? "rounded-[16px]" : "rounded-full")}>
-              <span title={identity.name} className="block max-w-full truncate text-[15px] leading-5 font-semibold">{identity.name}</span>
+                caption ? "rounded-xl" : "rounded-full")}>
+              <span title={identity.name} className="block max-w-full truncate text-base leading-5 font-semibold">{identity.name}</span>
             </span>
           </button>
-          {caption && <div className="pointer-events-auto relative max-w-full px-[13px] pt-px pb-[5px] text-center text-[12px] leading-4 [&>p]:mt-0">{caption}</div>}
+          {caption && <div className="pointer-events-auto relative max-w-full px-[13px] pt-px pb-[5px] text-center text-xs leading-4 [&>p]:mt-0">{caption}</div>}
         </div>}
         <HeaderControls>
           {tab !== "chat" ? undefined : showsCall && (voice ? <VoiceCallControl call={voice.call} allowed={voice.allowed} />
@@ -214,7 +214,7 @@ export function MobileTabs({ slots, active, select, appTitle, assistant }: {
             "motion-safe:data-[on]:opacity-100 motion-safe:data-[on]:scale-x-[1.1] motion-safe:data-[on]:scale-y-[1.24] motion-safe:data-[on]:duration-100",
             "data-[on]:border-white/85 data-[on]:bg-white/30 data-[on]:shadow-[inset_0_0_0_1px_#ffffff66,0_6px_18px_#1111121f] data-[on]:backdrop-blur-[2px] data-[on]:backdrop-saturate-150",
             "dark:data-[on]:border-white/40 dark:data-[on]:bg-white/12")} data-on={lens.moving || undefined} />
-          <span className={cn("absolute inset-0 rounded-full bg-[#ececec] dark:bg-[#3b3b3b] motion-safe:transition-opacity motion-safe:duration-[260ms] motion-safe:ease-out",
+          <span className={cn("absolute inset-0 rounded-full bg-secondary motion-safe:transition-opacity motion-safe:duration-[260ms] motion-safe:ease-out",
             lens.moving && "motion-safe:opacity-0 motion-safe:duration-75")} />
         </span>
         {slots.map((slot, index) => {
@@ -226,7 +226,7 @@ export function MobileTabs({ slots, active, select, appTitle, assistant }: {
             <Button key={slot} type="button" variant="quiet" aria-label={label} title={label} aria-pressed={current} aria-current={current ? "page" : undefined}
               data-mobile-slot={slot} data-mobile-tab={tab} data-testid={tab ? `sprout-mobile-tab-${tab}` : "sprout-mobile-tab-app"} data-lit={lit === slot || undefined}
               data-refract={lens.passes(index) || undefined}
-              className={cn(glassPress, "relative z-10 h-full min-w-0 rounded-full p-0 text-[#101010] hover:bg-transparent dark:text-[#f4f4f4] dark:hover:bg-transparent",
+              className={cn(glassPress, "relative z-10 h-full min-w-0 rounded-full p-0 text-foreground hover:bg-transparent dark:hover:bg-transparent",
                 "[&>*]:motion-safe:transition-[scale] [&>*]:motion-safe:duration-150 data-[refract]:[&>*]:motion-safe:scale-x-[1.16] data-[refract]:[&>*]:motion-safe:scale-y-[1.08]")}
               onClick={(event) => {
                 // A pointer press was already handled on release; only keyboard and assistive clicks remain.
@@ -242,7 +242,7 @@ export function MobileTabs({ slots, active, select, appTitle, assistant }: {
       </nav>
       {assistant && <button ref={assistant.trigger} type="button" aria-label="助理详情" title={assistant.name || "助理详情"} aria-haspopup="dialog" data-testid="assistant-corner"
         onPointerDown={tapHaptic} onClick={assistant.open}
-        className={cn(glassSurface, glassPress, "pointer-events-auto grid size-[62px] shrink-0 place-items-center rounded-full bg-[#fefefe]/70 p-0 text-[#101010] outline-offset-2 select-none focus-visible:outline-2 focus-visible:outline-sky-700 dark:bg-[#1a1a1a]/70 dark:text-[#f4f4f4] dark:focus-visible:outline-sky-400")}>
+        className={cn(glassSurface, glassPress, "pointer-events-auto grid size-[62px] shrink-0 place-items-center rounded-full bg-[#fefefe]/70 p-0 text-foreground outline-offset-2 select-none focus-visible:outline-2 focus-visible:outline-ring dark:bg-[#1a1a1a]/70 dark:focus-visible:outline-sky-400")}>
         <span data-slot="profile-anchor" className="grid size-[52px] place-items-center overflow-hidden rounded-full">
           {assistant.calling ? <AssistantGlyph aria-hidden="true" className="size-[26px]" strokeWidth={1.7} />
             : <AvatarPortrait avatar={assistant.avatar} status={assistant.status} workKind={assistant.workKind} className="size-full" />}

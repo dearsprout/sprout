@@ -77,7 +77,7 @@ const productivity: Idea[] = [
 
 type ExecuteIdea = (id: string, selection: IdeaSelection, requestID: string) => Promise<void>;
 const rule = "h-px bg-black/9 dark:bg-white/9";
-const secondary = "text-[#676c6c] dark:text-[#adadad]";
+const secondary = "text-muted-foreground";
 /** One thing a desktop idea brings: a row with an inset rule under it. */
 const includedRow = "relative flex items-center gap-3 py-2.5 text-start after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-black/9 last:after:hidden dark:after:bg-white/9";
 
@@ -93,17 +93,17 @@ export function Ideas({ canStart, start, execute, showTitle = true, desktop = fa
     {selection && <IdeaSheet title={selection.title} icon={selection.icon} close={() => setSelection(undefined)}
       note={canStart ? undefined : "请先配置可用的聊天模型。"}
       start={{ title: "立即开始", enabled: canStart, action: () => { const { prompt } = selection; setSelection(undefined); start(prompt); } }}>
-      <p className={cn("text-[17px] leading-[22px]", desktop && "text-[16px]", secondary)}>{selection.summary}</p>
+      <p className={cn("text-lg", desktop && "text-base", secondary)}>{selection.summary}</p>
       {!desktop && <div aria-hidden="true" className={rule} />}
-      <h3 className={cn("font-semibold", desktop ? "text-[16px] leading-[22px]" : "text-[17px]")}>包含哪些内容</h3>
+      <h3 className={cn("font-semibold", desktop ? "text-base" : "text-lg")}>包含哪些内容</h3>
       <ul className={desktop ? "-mt-2.5 flex flex-col" : "flex flex-col gap-4"}>
         {selection.contents.map(({ icon: Icon, text }) => desktop
           ? <li key={text} className={cn(includedRow, "after:start-14")}>
-            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0264d4]/10 text-[#0264d4] dark:bg-[#1493ff]/15 dark:text-[#1493ff]"><Icon className="size-5" strokeWidth={1.8} /></span>
-            <span className="min-w-0 flex-1 text-[15px] leading-5">{text}</span>
+            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0264d4]/10 text-link dark:bg-[#1493ff]/15"><Icon className="size-5" strokeWidth={1.8} /></span>
+            <span className="min-w-0 flex-1 text-base leading-5">{text}</span>
           </li>
-          : <li key={text} className="flex items-start gap-3 text-[15px]">
-            <Icon aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-[#0264d4] dark:text-[#1493ff]" strokeWidth={1.8} />{text}
+          : <li key={text} className="flex items-start gap-3 text-base">
+            <Icon aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-link" strokeWidth={1.8} />{text}
           </li>)}
       </ul>
     </IdeaSheet>}
@@ -180,6 +180,17 @@ function RunnableIdeas({ execute, builtIn, showTitle = true, desktop = false }: 
     return () => controller.abort();
   }, [attempt]);
 
+  useEffect(() => {
+    const deadlines = (items ?? []).map(item => Date.parse(item.expiresAt ?? "")).filter(Number.isFinite);
+    if (!deadlines.length) return;
+    const wait = Math.min(...deadlines) - Date.now();
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setItems(rows => rows?.filter(item => !(Date.parse(item.expiresAt ?? "") <= now)));
+    }, Math.max(0, Math.min(wait, 2_147_483_647)));
+    return () => window.clearTimeout(timer);
+  }, [items]);
+
   const groups: IdeaRows[] = [];
   const add = (label: string, rows: React.ReactElement[]) => {
     const known = groups.find((group) => group.label === label);
@@ -196,13 +207,13 @@ function RunnableIdeas({ execute, builtIn, showTitle = true, desktop = false }: 
   for (const { label, rows } of builtIn) add(label, rows);
 
   return <><section aria-labelledby="ideas-title" className="flex min-w-0 flex-col">
-    <h1 id="ideas-title" className={showTitle ? "text-[25px] leading-[30px] font-bold" : "sr-only"}>{term.idea}</h1>
+    <h1 id="ideas-title" className={showTitle ? "text-3xl leading-[30px] font-bold" : "sr-only"}>{term.idea}</h1>
     {notice ? <div className="py-10">
       <PageLoadError testID="ideas-error" message={`无法加载“${term.idea}”。下拉即可重试。`} retry={() => setAttempt((count) => count + 1)} />
     </div> : !items ? <Shimmer label={`正在加载${term.idea}`} testID="ideas-loading">
       <IdeaSkeletonRow /><IdeaSkeletonRow /><IdeaSkeletonRow />
     </Shimmer> : null}
-    {actionError && <p role="alert" className="pt-2 text-[13px] leading-[18px] text-[#c2362f] dark:text-[#ff9b92]">{actionError}</p>}
+    {actionError && <p role="alert" className="pt-2 text-sm text-destructive">{actionError}</p>}
     {selected && <ExecutionSheet summary={selected} close={() => setSelected(undefined)} execute={execute} feedback={(kind) => void send(kind, selected)} />}
   </section>
   {/* Groups are separated by a rule that runs edge to edge; rows inside a group use inset rules. */}
@@ -222,7 +233,7 @@ function BuiltInRow({ item, select, canStart, start, desktop }: { item: Idea; se
 
 function IdeaGroup({ label, rows, desktop = false }: IdeaRows & { desktop?: boolean }) {
   return <section className="min-w-0" aria-label={label || term.idea}>
-    {label && <h2 className={desktop ? "text-[18px] leading-[26px] font-semibold" : "pt-5 pb-[3px] text-[22px] leading-7 font-bold"}>{label}</h2>}
+    {label && <h2 className={desktop ? "text-xl font-semibold" : "pt-5 pb-[3px] text-2xl leading-7 font-bold"}>{label}</h2>}
     <ul className={cn(desktop && "-mx-3", desktop && label && "mt-2")}>
       {rows.map((row, index) => <Fragment key={row.key}>
         {index > 0 && !desktop && <li aria-hidden="true" className={rule} />}
@@ -238,7 +249,7 @@ function IdeaMenu({ title, enabled, start, hide, notInterested }: { title: strin
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild>
       <button type="button" aria-label={`${title}：${term.idea}选项`} title="选项"
-        className="absolute end-3 top-3 grid size-6 place-items-center rounded-full text-[#686a6d] outline-none group-hover/idea:text-[#111112] hover:bg-black/[0.05] focus-visible:outline-2 focus-visible:outline-sky-700 data-[state=open]:bg-black/[0.05] dark:text-[#a5a5a8] dark:group-hover/idea:text-[#f4f4f4] dark:hover:bg-white/10">
+        className="absolute end-3 top-3 grid size-6 place-items-center rounded-full text-muted-foreground outline-none group-hover/idea:text-foreground hover:bg-black/[0.05] focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-black/[0.05] dark:hover:bg-white/10">
         <DesktopIcon name="ellipsis" size={18} />
       </button>
     </DropdownMenu.Trigger>
@@ -257,18 +268,18 @@ function IdeaRow({ icon, title, summary, open, menu, desktop = false }: {
   icon: string; title: string; summary: string; open: () => void; menu: React.ReactNode; desktop?: boolean;
 }) {
   if (desktop) return <button type="button" onClick={open}
-    className="flex w-full min-w-0 items-start gap-3 rounded-[16px] p-3 pe-12 text-start outline-none hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-sky-700 dark:hover:bg-white/5">
+    className="flex w-full min-w-0 items-start gap-3 rounded-xl p-3 pe-12 text-start outline-none hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-ring dark:hover:bg-white/5">
     <CatalogIcon kind="idea" name={icon} desktop={desktop} />
     <span className="flex min-w-0 flex-1 flex-col">
-      <span className="text-[16px] leading-[22px] font-medium wrap-anywhere">{title}</span>
-      <span className="text-[14px] leading-5 text-[#696a6d] wrap-anywhere dark:text-[#a5a5a8]">{summary}</span>
+      <span className="text-base font-medium wrap-anywhere">{title}</span>
+      <span className="text-base leading-5 text-muted-foreground wrap-anywhere">{summary}</span>
     </span>
   </button>;
   return <PressMenu label={`${title}：${term.idea}操作`} items={menu}><button type="button" onClick={open} className={cn("flex w-full min-w-0 items-start gap-[13px] py-[21px] text-start focus-visible:outline-2 focus-visible:outline-offset-2", pressable)}>
     <CatalogIcon kind="idea" name={icon} desktop={desktop} />
     <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <span className="text-[17px] leading-[22px] font-semibold wrap-anywhere">{title}</span>
-      <span className={cn("text-[15px] leading-5 wrap-anywhere", secondary)}>{summary}</span>
+      <span className="text-lg font-semibold wrap-anywhere">{title}</span>
+      <span className={cn("text-base leading-5 wrap-anywhere", secondary)}>{summary}</span>
     </span>
   </button></PressMenu>;
 }
@@ -283,20 +294,20 @@ function IdeaSheet({ title, icon, close, busy = false, children, note, start }: 
   const heading = <><CatalogIcon kind="idea" name={icon} />{title}</>;
   if (phone) return <DetentSheet title={title} description={`${term.idea}详情`} close={close} closeLabel="关闭" rest={0.62} locked={busy}
     footer={<div className="flex shrink-0 flex-col gap-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-      {note && <p role="status" className={cn("px-5 text-[13px]", secondary)}>{note}</p>}
+      {note && <p role="status" className={cn("px-5 text-sm", secondary)}>{note}</p>}
       {start && <IdeaActionBar {...start} />}
     </div>}>
     <div className="flex flex-col gap-4 px-5 pt-[24px] pb-[18px]">
-      <p aria-hidden="true" className="flex flex-col items-center gap-2 px-10 text-center text-[17px] leading-[22px] font-semibold">{heading}</p>
+      <p aria-hidden="true" className="flex flex-col items-center gap-2 px-10 text-center text-lg font-semibold">{heading}</p>
       {children}
     </div>
   </DetentSheet>;
   return <DesktopCard title={title} description={`${term.idea}详情`} className="max-w-[600px]" close={close} locked={busy}
     footer={start && <>
-      {note && <p role="status" className={cn("mb-2 text-[13px]", secondary)}>{note}</p>}
+      {note && <p role="status" className={cn("mb-2 text-sm", secondary)}>{note}</p>}
       <div className="flex items-center gap-2">
         <IdeaActionsMenu {...start} desktop trigger={<button type="button" aria-label={`更多${term.idea}操作`} title={`更多${term.idea}操作`}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-[#efefef] outline-none hover:bg-[#e6e6e6] focus-visible:ring-2 focus-visible:ring-sky-700 dark:bg-white/10 dark:hover:bg-white/15"><DesktopIcon name="ellipsis" size={21} /></button>} />
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-[#efefef] outline-none hover:bg-[#e6e6e6] focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/10 dark:hover:bg-white/15"><DesktopIcon name="ellipsis" size={21} /></button>} />
         <button type="button" disabled={!start.enabled} onClick={start.action} className={cardAction}><WandSparkles aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />{start.title}</button>
       </div>
     </>}>
@@ -316,7 +327,7 @@ function ideaMenuItems(menu: typeof ContextMenu | typeof DropdownMenu, { title =
   return <>
     <Item className={row} disabled={!enabled} onSelect={start}><WandSparkles {...icon} />{title}</Item>
     {feedback && <>
-      <Separator className={desktop ? desktopMenuRule : "mx-2 my-1 h-px bg-stone-200 dark:bg-[#3a3a3a]"} />
+      <Separator className={desktop ? desktopMenuRule : "mx-2 my-1 h-px bg-secondary"} />
       <Item className={row} onSelect={() => feedback("more")}><ThumbsUp {...icon} />更多类似内容</Item>
       <Item className={cn(row, desktop ? desktopMenuDanger : pressMenuDestructive)} onSelect={() => feedback("notInterested")}><ThumbsDown {...icon} />不感兴趣</Item>
     </>}
@@ -338,11 +349,11 @@ function IdeaActionsMenu({ title, enabled, action, feedback, trigger, desktop = 
 function IdeaActionBar({ title, enabled, action, feedback }: IdeaStart) {
   return <div className="flex items-center gap-2.5 px-5 py-2">
     <IdeaActionsMenu title={title} enabled={enabled} action={action} feedback={feedback} trigger={
-      <button type="button" aria-label={`更多${term.idea}操作`} className="grid size-[50px] shrink-0 place-items-center rounded-full bg-[#eaeaec] text-[#101010] dark:bg-[#1f1f1f] dark:text-[#f4f4f4]">
+      <button type="button" aria-label={`更多${term.idea}操作`} className="grid size-[50px] shrink-0 place-items-center rounded-full bg-[#eaeaec] text-foreground dark:bg-[#1f1f1f]">
         <Glyph name="more" size={24} />
       </button>} />
     <button type="button" disabled={!enabled} onClick={action}
-      className="min-h-[50px] flex-1 rounded-full bg-[#0264d4] text-[17px] font-semibold text-white disabled:bg-[#e5e5e5] disabled:text-[#676c6c] dark:bg-[#1493ff] dark:disabled:bg-[#3a3a3a] dark:disabled:text-[#adadad]">
+      className="min-h-[50px] flex-1 rounded-full bg-primary text-lg font-semibold text-white disabled:bg-secondary disabled:text-muted-foreground">
       {title}
     </button>
   </div>;
@@ -351,10 +362,10 @@ function IdeaActionBar({ title, enabled, action, feedback }: IdeaStart) {
 /** An idea quoted in the chat. */
 export function IdeaReferenceDetails({ reference, close, execute }: { reference: CardOf<"idea">; close: () => void; execute?: ExecuteIdea }) {
   return <ExecutionSheet summary={{ id: reference.id, title: reference.title, summary: reference.summary ?? "", icon: reference.iconName ?? "" }}
-    close={close} execute={execute} />;
+    chosen={reference.selectedItemIds} close={close} execute={execute} />;
 }
 
-function ExecutionSheet({ summary, close, execute, feedback }: { summary: Pick<IdeaSummary, "id" | "title" | "summary" | "icon">; close: () => void; execute?: ExecuteIdea; feedback?: (kind: Feedback) => void }) {
+function ExecutionSheet({ summary, chosen, close, execute, feedback }: { summary: Pick<IdeaSummary, "id" | "title" | "summary" | "icon">; chosen?: string[]; close: () => void; execute?: ExecuteIdea; feedback?: (kind: Feedback) => void }) {
   const [detail, setDetail] = useState<IdeaDetail>();
   const [checked, setChecked] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -370,7 +381,9 @@ function ExecutionSheet({ summary, close, execute, feedback }: { summary: Pick<I
     void api.idea(summary.id, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
       setDetail(result);
-      setChecked(result.items.filter((item) => item.selectable).map((item) => item.id));
+      const selectable = result.items.filter((item) => item.selectable).map((item) => item.id);
+      const kept = selectable.filter((id) => chosen?.includes(id));
+      setChecked(kept.length ? kept : selectable);
     }).catch((failure: unknown) => {
       if (controller.signal.aborted) return;
       const missing = failure instanceof APIError && failure.status === 404;
@@ -378,6 +391,7 @@ function ExecutionSheet({ summary, close, execute, feedback }: { summary: Pick<I
       setError(missing ? `这个${term.idea}已不在列表里。` : errorMessage(failure));
     });
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `chosen` is fixed for one reference.
   }, [summary.id, attempt]);
 
   async function confirm() {
@@ -404,26 +418,26 @@ function ExecutionSheet({ summary, close, execute, feedback }: { summary: Pick<I
   const canStart = !executing && Boolean(execute && detail) && checked.length > 0;
   return <IdeaSheet title={summary.title} icon={detail?.icon ?? summary.icon} close={close} busy={executing}
     start={gone ? undefined : { title: executing ? "正在准备" : "立即开始", enabled: canStart, action: () => void confirm(), feedback }}>
-    <p className={cn(desktop ? "text-[16px] leading-[22px]" : "text-[15px] leading-5", secondary)}>{summary.summary}</p>
+    <p className={cn(desktop ? "text-base" : "text-base leading-5", secondary)}>{summary.summary}</p>
     {!desktop && <div aria-hidden="true" className={rule} />}
     {detail ? <>
-      {desktop && detail.preview.description && <p className={cn("text-[16px] leading-[22px] whitespace-pre-wrap", secondary)}>{detail.preview.description}</p>}
-      <h3 className={cn("font-semibold", desktop ? "text-[16px] leading-[22px]" : "text-[17px]")}>包含哪些内容</h3>
-      {!desktop && <p className={cn("text-[15px] leading-5 whitespace-pre-wrap", secondary)}>{detail.preview.description}</p>}
+      {desktop && detail.preview.description && <p className={cn("text-base whitespace-pre-wrap", secondary)}>{detail.preview.description}</p>}
+      <h3 className={cn("font-semibold", desktop ? "text-base" : "text-lg")}>包含哪些内容</h3>
+      {!desktop && <p className={cn("text-base leading-5 whitespace-pre-wrap", secondary)}>{detail.preview.description}</p>}
       <ul className={cn("flex flex-col", desktop && "-mt-2.5")} aria-label="选择要加入的内容">
         {detail.items.map((item) => {
           const included = checked.includes(item.id);
           return <li key={item.id} className={cn(desktop && "border-b border-black/9 last:border-b-0 dark:border-white/9")}>
             <button type="button" role="checkbox" aria-checked={included} disabled={!item.selectable || executing}
               onClick={() => setChecked((current) => included ? current.filter((id) => id !== item.id) : [...current, item.id])}
-              className={cn("w-full disabled:opacity-60", desktop ? cn(includedRow, "after:hidden outline-none focus-visible:ring-2 focus-visible:ring-sky-700") : "flex min-h-11 items-center gap-3 py-1 text-start")}>
+              className={cn("w-full disabled:opacity-60", desktop ? cn(includedRow, "after:hidden outline-none focus-visible:ring-2 focus-visible:ring-ring") : "flex min-h-11 items-center gap-3 py-1 text-start")}>
               <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                <span className="text-[15px] font-bold wrap-anywhere">{item.title}</span>
-                <span className={cn("text-[13px] wrap-anywhere", secondary)}>{item.summary}</span>
+                <span className="text-base font-bold wrap-anywhere">{item.title}</span>
+                <span className={cn("text-sm wrap-anywhere", secondary)}>{item.summary}</span>
               </span>
-              <span aria-hidden="true" className="text-[#0264d4] dark:text-[#1493ff]">
-                {desktop ? included ? <SelectedCircle className="size-5 text-[#2e9444] dark:text-[#4cc764]" strokeWidth={1.8} /> : <Circle className="size-5 text-black/30 dark:text-white/35" strokeWidth={1.8} />
-                  : included ? <SelectedCircle className="size-[22px] fill-current text-[#0264d4] [&>path]:stroke-white dark:text-[#1493ff] dark:[&>path]:stroke-[#292929]" strokeWidth={2} />
+              <span aria-hidden="true" className="text-link">
+                {desktop ? included ? <SelectedCircle className="size-5 text-success" strokeWidth={1.8} /> : <Circle className="size-5 text-black/30 dark:text-white/35" strokeWidth={1.8} />
+                  : included ? <SelectedCircle className="size-[22px] fill-current text-link [&>path]:stroke-white dark:[&>path]:stroke-[#292929]" strokeWidth={2} />
                   : <Circle className="size-[22px]" strokeWidth={1.6} />}
               </span>
             </button>
@@ -432,8 +446,8 @@ function ExecutionSheet({ summary, close, execute, feedback }: { summary: Pick<I
       </ul>
     </> : !error && <Loading page label="正在加载预览" />}
     {error && <>
-      <p role="alert" className={cn("text-[13px]", secondary)}>{error}</p>
-      {!detail && !gone && <button type="button" className="self-start text-[17px] text-[#0264d4] dark:text-[#1493ff]"
+      <p role="alert" className={cn("text-sm", secondary)}>{error}</p>
+      {!detail && !gone && <button type="button" className="self-start text-lg text-link"
         onClick={() => { setError(""); setAttempt((count) => count + 1); }}>重试</button>}
     </>}
   </IdeaSheet>;

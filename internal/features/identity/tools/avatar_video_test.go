@@ -22,6 +22,13 @@ func TestMotionPromptUsesInputAndAnatomy(t *testing.T) {
 		t.Run(tc.mode, func(t *testing.T) {
 			job := data.AvatarJob{Species: tc.species, HasLimbs: tc.limbs}
 			job.Motion.Profile.Mode = tc.mode
+			working := "motion-working"
+			if !tc.limbs {
+				working = "motion-working-formless"
+			}
+			if got, want := motionPrompt(t.Context(), job, data.Working), prompts.Block("avatar/"+working); want == "" || !strings.HasSuffix(got, want) {
+				t.Errorf("expected %s for %s", working, tc.species)
+			}
 			blocks := []string{"motion", tc.input, tc.anatomy, "motion-making"}
 			for i, block := range blocks {
 				blocks[i] = prompts.Block("avatar/" + block)

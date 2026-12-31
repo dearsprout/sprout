@@ -82,7 +82,7 @@ export function MediaViewer({ items, opened, sessionID, actions, onClosed }: {
         <ul className="flex flex-col gap-3">
           {pages.map((page, at) => <li key={page.id}>
             <button type="button" aria-label={`查看 ${page.name}`} title={page.name} aria-current={at === index || undefined} onClick={() => setIndex(at)}
-              className="relative block size-15 overflow-hidden rounded-[12px] bg-white/10 opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-white aria-[current=true]:opacity-100 aria-[current=true]:ring-2 aria-[current=true]:ring-white motion-safe:transition-opacity [&_span>span]:scale-60">
+              className="relative block size-15 overflow-hidden rounded-xl bg-white/10 opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-white aria-[current=true]:opacity-100 aria-[current=true]:ring-2 aria-[current=true]:ring-white motion-safe:transition-opacity [&_span>span]:scale-60">
               {isVideo(page) ? <VideoThumbnail thumbnailURL={page.hasThumbnail ? still(page) : undefined} />
                 : <img src={still(page)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />}
             </button>
@@ -98,7 +98,7 @@ export function MediaViewer({ items, opened, sessionID, actions, onClosed }: {
         className="absolute inset-0 size-full rounded-[inherit] bg-black object-contain"
         onLoadedMetadata={({ currentTarget }) => setMeasured({ id: item.id, width: currentTarget.videoWidth, height: currentTarget.videoHeight })}
         onError={() => setBroken(item.id)} />}
-      overlay={broken === item.id && <p role="alert" className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-[15px] leading-5 text-white">无法播放这个视频，可以下载后查看。</p>}
+      overlay={broken === item.id && <p role="alert" className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-base leading-5 text-white">无法播放这个视频，可以下载后查看。</p>}
       neighbours={{ previous: still(pages[index - 1]), next: still(pages[index + 1]) }}
       onPage={(step) => setIndex(index + step)}
       tap={(point) => { if (!point) leave.current?.(); }}

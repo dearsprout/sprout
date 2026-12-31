@@ -266,6 +266,7 @@ func (b *reading) tools(ctx context.Context, r *Service) []agent.Tool {
 			addURL(&m.URLs, v.URL, v.FinalURL)
 			addURL(&m.Opened, v.FinalURL)
 			addURL(&m.Images, v.Cover)
+			addURL(&m.Images, v.ExtraImages...)
 			for _, l := range v.Links {
 				addURL(&m.URLs, l.URL)
 			}

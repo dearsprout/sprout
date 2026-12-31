@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 /** The desktop shows five runs at first and five more per “查看更多”, fetching a page only when the loaded ones run out. */
 const runStep = 5;
-const stackedAction = "flex h-11 w-full shrink-0 items-center justify-center rounded-full px-5 text-[15px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:opacity-50";
+const stackedAction = "flex h-11 w-full shrink-0 items-center justify-center rounded-full px-5 text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 const runStates: Record<string, { label: string; dot: string }> = {
   succeeded: { label: "成功", dot: "bg-emerald-600 dark:bg-emerald-400" },
@@ -34,11 +34,11 @@ function RunRow({ run, timeZone }: { run: TaskRun; timeZone?: string }) {
   ].filter(Boolean);
   return <li className="flex items-center gap-2 py-1.5">
     <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", state.dot)} />
-    <span className="flex min-w-0 flex-1 items-center gap-1 truncate text-[12px] leading-4 text-[#686a6d] dark:text-[#adadad]">
+    <span className="flex min-w-0 flex-1 items-center gap-1 truncate text-xs leading-4 text-muted-foreground">
       <span>{state.label}</span>
       {notes.map((note) => <span key={note} className="truncate">· {note}</span>)}
     </span>
-    <time dateTime={run.scheduledAt} className="shrink-0 text-[11px] leading-[13px] text-[#686a6d] tabular-nums dark:text-[#adadad]">
+    <time dateTime={run.scheduledAt} className="shrink-0 text-xs leading-[13px] text-muted-foreground tabular-nums">
       {formatTaskTime(run.scheduledAt, timeZone)}
     </time>
   </li>;
@@ -239,19 +239,19 @@ export function TaskDetails({ sessionID, id, title, directoryRevision, close, ed
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}>
     <DialogContent showCloseButton={false} overlayProps={cardOverlay} className={cn(desktopCard, "max-h-[88dvh] max-w-[420px] overflow-y-auto p-5")}>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <span className={cn("inline-block rounded-[6px] px-3 py-1 text-[13px] leading-[18px] font-semibold",
-          task?.state === "scheduled" || !task ? "bg-[#111112] text-white dark:bg-[#f4f4f4] dark:text-[#171717]"
-            : "bg-[#f3f4f5] text-[#686a6d] dark:bg-[#2c2c2e] dark:text-[#adadad]")}>{tag}</span>
+        <span className={cn("inline-block rounded-md px-3 py-1 text-sm font-semibold",
+          task?.state === "scheduled" || !task ? "bg-foreground text-background"
+            : "bg-muted text-muted-foreground")}>{tag}</span>
         <DialogClose asChild>
           <button type="button" aria-label="关闭" title="关闭" className={cardControl}><Glyph name="close" size={20} /></button>
         </DialogClose>
       </div>
 
       {missing ? <>
-        <DialogTitle className="pr-0 text-[17px] leading-[22px]">找不到任务</DialogTitle>
-        <DialogDescription className="mt-1 text-[15px] leading-5 text-[#686a6d] dark:text-[#adadad]">这项任务不会再自动运行。</DialogDescription>
+        <DialogTitle className="pr-0 text-lg">找不到任务</DialogTitle>
+        <DialogDescription className="mt-1 text-base leading-5 text-muted-foreground">这项任务不会再自动运行。</DialogDescription>
       </> : !task ? <>
-        <DialogTitle className="pr-0 text-[17px] leading-[22px] wrap-anywhere">{name || "定时任务"}</DialogTitle>
+        <DialogTitle className="pr-0 text-lg wrap-anywhere">{name || "定时任务"}</DialogTitle>
         <DialogDescription className="sr-only">定时任务详情</DialogDescription>
         {readError ? <div className="mt-3 flex flex-col items-start gap-2">
           <Failure message={readError} />
@@ -260,42 +260,42 @@ export function TaskDetails({ sessionID, id, title, directoryRevision, close, ed
           </Button>
         </div> : <Loading page />}
       </> : <>
-        {readError && <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-[8px] bg-[#f3f4f5] py-1 ps-3 pe-1 text-[13px] leading-[18px] text-[#111112] dark:bg-[#2c2c2e] dark:text-[#f4f4f4]">
+        {readError && <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-muted py-1 ps-3 pe-1 text-sm text-foreground">
           无法刷新这项任务。
-          <Button type="button" variant="quiet" size="sm" className="text-[#111112] dark:text-[#f4f4f4]" disabled={reading} onClick={retry}>重试</Button>
+          <Button type="button" variant="quiet" size="sm" className="text-foreground" disabled={reading} onClick={retry}>重试</Button>
         </div>}
-        <DialogTitle className={cn("pr-0 text-[17px] leading-[22px] wrap-anywhere", !enabled && "opacity-50")}>{name}</DialogTitle>
-        <DialogDescription className="mt-1 text-[15px] leading-5 text-[#686a6d] dark:text-[#adadad]">
+        <DialogTitle className={cn("pr-0 text-lg wrap-anywhere", !enabled && "opacity-50")}>{name}</DialogTitle>
+        <DialogDescription className="mt-1 text-base leading-5 text-muted-foreground">
           {task.mode === "followup" ? "跟进 · " : ""}{scheduleSummary(task)}
         </DialogDescription>
-        {task.summary && <p className="mt-2 text-[15px] leading-[22px] wrap-anywhere text-[#111112] dark:text-[#f4f4f4]">{task.summary}</p>}
-        {!task.archivedAt && pausable && <div className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-[14px] bg-[#f3f4f5] px-3.5 py-2.5 dark:bg-[#2c2c2e]">
-          <span aria-hidden="true" className="text-[14px] leading-5">{enabled ? "已启用" : "已暂停"}</span>
+        {task.summary && <p className="mt-2 text-base wrap-anywhere text-foreground">{task.summary}</p>}
+        {!task.archivedAt && pausable && <div className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-muted px-3.5 py-2.5">
+          <span aria-hidden="true" className="text-base leading-5">{enabled ? "已启用" : "已暂停"}</span>
           <Switch compact checked={enabled} label="启用任务" disabled={actionsUnavailable} change={(value) => void pause(!value)} />
         </div>}
         {(actionError || historyError) && <div className="mt-3"><Failure message={actionError || historyError} /></div>}
 
         {task.text !== task.title && <section className="mt-4 flex flex-col" aria-label="完整内容">
           <button type="button" aria-expanded={instruction} onClick={() => setInstruction((open) => !open)}
-            className="flex items-center gap-1 self-start py-1 text-[13px] leading-[18px] font-medium text-[#686a6d] transition-colors outline-none hover:text-[#111112] focus-visible:underline dark:text-[#adadad] dark:hover:text-[#f4f4f4]">
+            className="flex items-center gap-1 self-start py-1 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:underline">
             完整内容
             <Glyph name="chevron.down" size={14} className={cn("transition-transform duration-200 ease-out", !instruction && "-rotate-90")} />
           </button>
-          {instruction && <p className="mt-1 max-h-60 shrink-0 overflow-y-auto overscroll-contain rounded-[10px] bg-[#f3f4f5] p-3 text-[13px] leading-5 whitespace-pre-wrap wrap-anywhere text-[#111112] dark:bg-[#2c2c2e] dark:text-[#f4f4f4]">{task.text}</p>}
+          {instruction && <p className="mt-1 max-h-60 shrink-0 overflow-y-auto overscroll-contain rounded-lg bg-muted p-3 text-sm leading-5 whitespace-pre-wrap wrap-anywhere text-foreground">{task.text}</p>}
         </section>}
 
         <section className="mt-4 flex flex-col" aria-label="运行记录">
           <button type="button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}
-            className="flex items-center gap-1 self-start py-1 text-[13px] leading-[18px] font-medium text-[#686a6d] transition-colors outline-none hover:text-[#111112] focus-visible:underline dark:text-[#adadad] dark:hover:text-[#f4f4f4]">
+            className="flex items-center gap-1 self-start py-1 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:underline">
             运行记录
             <Glyph name="chevron.down" size={14} className={cn("transition-transform duration-200 ease-out", !expanded && "-rotate-90")} />
           </button>
           {expanded && <div className="mt-1">
             {!history ? <Loading />
-              : history.length === 0 ? <p className="py-2 text-[12px] leading-4 text-[#686a6d] dark:text-[#adadad]">还未运行</p>
+              : history.length === 0 ? <p className="py-2 text-xs leading-4 text-muted-foreground">还未运行</p>
               : <div className="max-h-60 min-h-0 overflow-y-auto overscroll-contain pe-2">
                 <ol>{runs.map((run) => <RunRow key={run.id} run={run} timeZone={task.timeZone} />)}</ol>
-                {hasMore && <Button type="button" variant="quiet" size="sm" className="w-full text-[#111112] dark:text-[#f4f4f4]"
+                {hasMore && <Button type="button" variant="quiet" size="sm" className="w-full text-foreground"
                   disabled={loadingMore} onClick={() => void seeMore()}>{loadingMore ? "正在加载…" : "查看更多"}</Button>}
               </div>}
           </div>}
@@ -306,7 +306,7 @@ export function TaskDetails({ sessionID, id, title, directoryRevision, close, ed
             onClick={() => { if (edit(task) === false) setActionError("暂时无法打开任务所属会话，请重试。"); }}>在聊天中编辑</button>}
           <button type="button" className={cn(stackedAction, "bg-[#efefef] hover:bg-[#e6e6e6] dark:bg-[#333335] dark:hover:bg-[#3c3c3f]")} disabled={actionsUnavailable || starting || running}
             onClick={() => void runNow()}>{running ? "正在运行" : "立即运行"}</button>
-          <button type="button" className={cn(stackedAction, "text-[#d70015] hover:bg-black/5 dark:text-[#ff6961] dark:hover:bg-white/8")} disabled={actionsUnavailable}
+          <button type="button" className={cn(stackedAction, "text-destructive hover:bg-accent")} disabled={actionsUnavailable}
             onClick={() => { setRemoveError(""); setConfirming(true); }}>删除</button>
         </div>}
       </>}
@@ -314,12 +314,12 @@ export function TaskDetails({ sessionID, id, title, directoryRevision, close, ed
       {confirming && <Dialog open onOpenChange={(open) => { if (!open && !busy) setConfirming(false); }}>
         <DialogContent showCloseButton={false} overlayProps={cardOverlay} className={cn(desktopCard, "max-w-[380px] p-5")}>
           <div className="mb-3 flex items-center justify-between gap-3">
-            <DialogTitle className="pr-0 text-[17px] leading-[22px]">删除任务？</DialogTitle>
+            <DialogTitle className="pr-0 text-lg">删除任务？</DialogTitle>
             <DialogClose asChild>
               <button type="button" aria-label="关闭" title="关闭" disabled={busy} className={cardControl}><Glyph name="close" size={20} /></button>
             </DialogClose>
           </div>
-          <DialogDescription className="text-[15px] leading-5 wrap-anywhere text-[#111112] dark:text-[#f4f4f4]">
+          <DialogDescription className="text-base leading-5 wrap-anywhere text-foreground">
             删除后，“{name}”不会再运行。
           </DialogDescription>
           {removeError && <div className="mt-3"><Failure message={removeError} /></div>}

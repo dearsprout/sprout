@@ -217,7 +217,7 @@ export function WidgetCard({ sessionID, reference, mobile, radius, menuOpen, onH
         className="motion-safe:transition-transform motion-safe:duration-200">
         <div className="relative w-full overflow-hidden" aria-busy={status === "loading"}
           style={{ backgroundColor: theme.variables["--sprout-widget-bubble"], borderRadius: radius }}>
-          {status === "loading" && !returning && <span className="absolute inset-0 flex items-center truncate px-[15px] text-sm text-[#505357] dark:text-[#c9c9cc]">{fallback}</span>}
+          {status === "loading" && !returning && <span className="absolute inset-0 flex items-center truncate px-[15px] text-sm text-muted-foreground">{fallback}</span>}
           {status === "failed" ? <p role="status" className="px-[15px] py-[11px] text-sm wrap-anywhere">{fallback}</p>
             : <iframe ref={frame} title={title || fallback} sandbox="allow-scripts" referrerPolicy="no-referrer"
               className={cn("block w-full border-0 motion-safe:transition-opacity motion-safe:duration-150", status !== "ready" && "opacity-0",

@@ -73,9 +73,7 @@ func readWirePostWith(row common.Scanner, extra ...any) (feeddata.Post, error) {
 	err := row.Scan(append([]any{&post.ID, &post.Icon, &post.Title, &post.Body, &post.Why, &post.Category, &post.SourceURL,
 		common.TimeInto(&post.PublishedAt), &post.Temporary, &post.Reaction, &post.Discussions, &post.PostRevision, common.NullableTimeInto(&post.SeenAt), common.JsonInto(&post.Editorial)}, extra...)...)
 	post.PublishedAt = post.PublishedAt.UTC()
-	if post.CoverID != "" {
-		post.ImageURL = "/api/v1/feed/posts/" + url.PathEscape(post.ID) + "/image"
-	}
+	post.SetImages()
 	return post, transaction.Missing(err)
 }
 

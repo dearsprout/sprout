@@ -22,7 +22,7 @@ func TestSelectionExhaustionRespectsDecisionsAndLimit(t *testing.T) {
 		selected []int
 		want     []int
 	}{
-		{"no decision", nil, []int{0, 1, 2, 3, 4, 5, 6}},
+		{"no decision retains only lead", nil, []int{0}},
 		{"declined", []int{}, nil},
 		{"reordered", []int{7, 2, 0}, []int{7, 2, 0}},
 	} {

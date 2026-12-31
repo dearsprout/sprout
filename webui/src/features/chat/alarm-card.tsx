@@ -29,7 +29,7 @@ export function alarmText({ schedule, expectedFireAt }: Pick<CardOf<"alarm">, "s
 /** An alarm the assistant has set on the phone, as iOS `AlarmCard`. The list of alarms is on the phone, so no button here. */
 export function AlarmCard({ reference, radius, fill }: { reference: CardOf<"alarm">; radius: string; fill?: string }) {
   const { time, day } = alarmText(reference);
-  return <li data-alarm={reference.id} style={{ borderRadius: radius, backgroundColor: fill }} className="w-[383px] max-w-full p-4 text-[17px] leading-[22px] text-[#111112] dark:text-[#f4f4f4]">
+  return <li data-alarm={reference.id} style={{ borderRadius: radius, backgroundColor: fill }} className="w-[383px] max-w-full p-4 text-lg text-foreground">
     <p className="flex items-center gap-2 font-semibold"><AlarmClock aria-hidden="true" className="size-[22px]" />闹钟</p>
     <hr className="my-3 border-current/12" />
     <p className="font-semibold tabular-nums">{time}</p>

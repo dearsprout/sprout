@@ -129,11 +129,11 @@ export function IncomingCallCard({ call, name, avatar, accept, decline }: {
 }) {
   const button = "grid size-11 shrink-0 place-items-center rounded-full text-white touch-manipulation active:opacity-70";
   return <section role="alertdialog" aria-label={`${name}来电`} aria-describedby="incoming-call-reason" data-testid="incoming-call"
-    className={cn(glassSurface, "fixed inset-x-3 top-[calc(var(--top-inset,0px)+10px)] z-[95] mx-auto flex max-w-[400px] items-center gap-3 rounded-[28px] bg-white/92 p-3 shadow-xl md:start-auto md:end-4 md:mx-0 md:w-[380px] dark:bg-[#262626]/95 motion-safe:animate-[sprout-toast-in_200ms_ease-out]")}>
+    className={cn(glassSurface, "fixed inset-x-3 top-[calc(var(--top-inset,0px)+10px)] z-[95] mx-auto flex max-w-[400px] items-center gap-3 rounded-3xl bg-white/92 p-3 shadow-xl md:start-auto md:end-4 md:mx-0 md:w-[380px] dark:bg-[#262626]/95 motion-safe:animate-[sprout-toast-in_200ms_ease-out]")}>
     <div className="size-11 shrink-0 overflow-hidden rounded-full">{avatar}</div>
     <div className="min-w-0 flex-1">
-      <h2 className="truncate text-[17px] leading-[22px] font-semibold">{name}来电</h2>
-      <p id="incoming-call-reason" className="line-clamp-2 text-[15px] leading-5 text-[#676c6c] wrap-anywhere dark:text-[#adadad]">{call.reason}</p>
+      <h2 className="truncate text-lg font-semibold">{name}来电</h2>
+      <p id="incoming-call-reason" className="line-clamp-2 text-base leading-5 text-muted-foreground wrap-anywhere">{call.reason}</p>
     </div>
     <button type="button" aria-label="拒接" className={cn(button, "bg-[#d92d43]")} onClick={decline}><PhoneDownIcon className="size-6" /></button>
     <button type="button" aria-label="接听" autoFocus className={cn(button, "bg-[#1f9d55]")} onClick={accept}><PhoneIcon className="size-6" /></button>

@@ -54,6 +54,7 @@ type Page struct {
 	Complete            bool         `json:"complete"` // Supported HTTP entity and extraction complete; not a promise that the publisher disclosed its entire article.
 	Truncated           bool         `json:"truncated,omitempty"`
 	Title               string       `json:"title,omitempty"`
+	ExtraImages         []string     `json:"extraImages,omitempty"`
 	Cover               string       `json:"cover,omitempty"`
 	MediaType           string       `json:"mediaType,omitempty"`
 	Publication         *Publication `json:"publication,omitempty"`
@@ -111,6 +112,14 @@ func (p Page) Valid() bool {
 	}
 	for _, hop := range p.Redirects {
 		if !AllowedURL(hop) {
+			return false
+		}
+	}
+	if len(p.ExtraImages) > 7 || len(p.ExtraImages) > 0 && p.Cover == "" {
+		return false
+	}
+	for _, img := range p.ExtraImages {
+		if !SafeImageURL(img) {
 			return false
 		}
 	}

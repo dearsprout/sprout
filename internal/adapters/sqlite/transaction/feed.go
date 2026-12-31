@@ -39,9 +39,8 @@ func ReadFeedPagePost(row common.Scanner, position *feeddata.Cursor) (feeddata.P
 		&post.SourceURL, &sessionID, &artifactID, common.TimeInto(&post.PublishedAt), &post.Reaction, &post.Discussions, common.NullableTimeInto(&post.SeenAt), &post.PostRevision, common.JsonInto(&post.Editorial), &post.EditionID, &post.Position, common.TimeInto(&position.PublishedAt), &position.ID)
 	if artifactID != "" {
 		post.ImageURL = "/api/v1/sessions/" + url.PathEscape(sessionID) + "/artifacts/" + url.PathEscape(artifactID) + "/content"
-	} else if post.CoverID != "" {
-		post.ImageURL = "/api/v1/feed/posts/" + url.PathEscape(post.ID) + "/image"
 	}
+	post.SetImages()
 	post.PublishedAt = post.PublishedAt.UTC()
 	position.PublishedAt = position.PublishedAt.UTC()
 	if post.SeenAt != nil {

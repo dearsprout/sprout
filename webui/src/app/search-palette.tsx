@@ -25,7 +25,7 @@ export function SearchPalette({ shown, search, close, ...rest }: Parameters<type
         <DialogPrimitive.Content aria-describedby={undefined} data-testid="search-palette"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => { if (search.query) { event.preventDefault(); search.setQuery(""); } }}
-          className={cn("fixed start-1/2 top-1/4 z-50 flex max-h-[min(70dvh,560px)] w-[min(512px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[24px] bg-[#fcfcfc] shadow-[0_6px_16px_#11111229,0_8px_32px_#1111121f] outline-none dark:bg-[#232325]", dialogContentMotion)}>
+          className={cn("fixed start-1/2 top-1/4 z-50 flex max-h-[min(70dvh,560px)] w-[min(512px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-card shadow-xl outline-none", dialogContentMotion)}>
           <DialogPrimitive.Title className="sr-only">搜索 Sprout</DialogPrimitive.Title>
           <PaletteCard search={search} close={close} {...rest} />
         </DialogPrimitive.Content>
@@ -82,12 +82,12 @@ function PaletteCard({ sessions, mainChatID, search, opening, notice, open, sele
   return (
     <>
         <div className="mt-2 flex h-14 shrink-0 items-center gap-3.5 ps-[26px] pe-5">
-          <Search aria-hidden="true" className="size-[18px] text-[#686a6d] dark:text-[#a5a5a8]" strokeWidth={1.8} />
+          <Search aria-hidden="true" className="size-[18px] text-muted-foreground" strokeWidth={1.8} />
           <input ref={field} type="search" aria-label="搜索" placeholder="搜索" value={search.query}
             onChange={(event) => search.setQuery(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-[18px] outline-none placeholder:text-[#11111266] dark:placeholder:text-[#8a8a8a] [&::-webkit-search-cancel-button]:appearance-none" />
+            className="min-w-0 flex-1 bg-transparent text-xl outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none" />
           {search.query && <button type="button" aria-label="清除" onClick={() => { search.setQuery(""); field.current?.focus(); }}
-            className="grid size-6 place-items-center rounded-full bg-black/10 text-[#00040996] hover:bg-black/15 dark:bg-white/14 dark:text-[#adadad]">
+            className="grid size-6 place-items-center rounded-full bg-black/10 text-muted-foreground hover:bg-black/15 dark:bg-white/14">
             <X aria-hidden="true" className="size-3.5" strokeWidth={2} />
           </button>}
         </div>
@@ -97,7 +97,7 @@ function PaletteCard({ sessions, mainChatID, search, opening, notice, open, sele
             <MessageSearchResults search={search} opening={opening} open={open} />
           ) : (
             <>
-              <h3 className="px-[7px] pb-2 text-[13px] leading-[18px] font-medium text-[#696a6d] dark:text-[#a5a5a8]">最近访问</h3>
+              <h3 className="px-[7px] pb-2 text-sm font-medium text-muted-foreground">最近访问</h3>
               {recent.length ? (
                 <ul role="listbox" aria-label="最近访问" className="flex flex-col">
                   {recent.map((session, index) => {
@@ -106,21 +106,21 @@ function PaletteCard({ sessions, mainChatID, search, opening, notice, open, sele
                     return (
                       <li key={session.id} role="option" aria-selected={index === active}>
                         <button type="button" onClick={() => { select(session.id); close(); }} onMouseMove={() => setActive(index)}
-                          className={cn("flex h-[46px] w-full min-w-0 items-center gap-3 rounded-[12px] px-3 text-start outline-none",
-                            index === active ? "bg-[#f3f4f5] dark:bg-[#28292b]" : undefined)}>
-                          <Icon aria-hidden="true" className="size-5 shrink-0 text-[#111112] dark:text-[#f2f2f4]" strokeWidth={1.65} />
+                          className={cn("flex h-[46px] w-full min-w-0 items-center gap-3 rounded-xl px-3 text-start outline-none",
+                            index === active ? "bg-muted" : undefined)}>
+                          <Icon aria-hidden="true" className="size-5 shrink-0 text-foreground" strokeWidth={1.65} />
                           {/* The title, then the last message in grey on the same line, then its age. */}
                           <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                            <span className="max-w-[60%] shrink-0 truncate text-[16px] leading-[22px]">{title}</span>
-                            {session.lastMessage?.text && <span className="min-w-0 flex-1 truncate text-[14px] leading-5 text-[#65676a] dark:text-[#a5a5a8]">{session.lastMessage.text}</span>}
+                            <span className="max-w-[60%] shrink-0 truncate text-base">{title}</span>
+                            {session.lastMessage?.text && <span className="min-w-0 flex-1 truncate text-base leading-5 text-muted-foreground">{session.lastMessage.text}</span>}
                           </span>
-                          {session.lastMessage && <time dateTime={session.lastMessage.createdAt} title={formatDate(session.lastMessage.createdAt)} className="shrink-0 text-[14px] text-[#65676a] dark:text-[#a5a5a8]">{relativeAge(session.lastMessage.createdAt)}</time>}
+                          {session.lastMessage && <time dateTime={session.lastMessage.createdAt} title={formatDate(session.lastMessage.createdAt)} className="shrink-0 text-base text-muted-foreground">{relativeAge(session.lastMessage.createdAt)}</time>}
                         </button>
                       </li>
                     );
                   })}
                 </ul>
-              ) : <p className="px-2.5 py-6 text-center text-[13px] text-[#00040996] dark:text-[#adadad]">还没有可以回访的对话</p>}
+              ) : <p className="px-2.5 py-6 text-center text-sm text-muted-foreground">还没有可以回访的对话</p>}
             </>
           )}
         </div>

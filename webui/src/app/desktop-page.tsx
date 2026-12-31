@@ -27,7 +27,7 @@ export function DesktopPage({ id, title, description, actions, split, toggleSpli
       <PageScroll className="min-h-0 flex-1">
         <PageHeader id={`page-title-${id}`} actions={actions} gutter="px-4 md:px-16" column="max-w-[768px]">{title}</PageHeader>
         <div className="px-4 pt-1 pb-8 md:px-16 md:pb-10"><div className="mx-auto flex w-full max-w-[768px] flex-col">
-          {description && <p className="mb-6 text-[16px] leading-[22px] text-[#111112] opacity-[calc(1-var(--page-scroll))] dark:text-[#f2f2f4]">{description}</p>}
+          {description && <p className="mb-6 text-base text-foreground opacity-[calc(1-var(--page-scroll))]">{description}</p>}
           {children}
         </div></div>
       </PageScroll>

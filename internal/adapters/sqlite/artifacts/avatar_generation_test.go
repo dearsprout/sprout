@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -225,9 +226,48 @@ func TestAvatarSessionToolsAndEvent(t *testing.T) {
 		}
 		return out
 	}
+	const portrait = "workspace/avatars/builtin/sprout.jpg"
+	const userFile = "workspace/avatars/sprout.jpg"
+	sqltest.Require(t, fs.CreateFile(portrait, []byte("previous release")))
+	sqltest.Require(t, fs.CreateFile(userFile, []byte("custom")))
 	initial := status("avatar.get", "{}")
-	if initial["is_default"] != true || initial["has_image"] != true || initial["has_working_darkmode_image"] != true {
+	if !strings.Contains(fmt.Sprint(initial["description"]), "嫩绿") || initial["is_default"] != true || initial["has_image"] != true || initial["has_working_darkmode_image"] != true {
 		t.Fatal(initial)
+	}
+	images, _ := initial["image_paths"].(map[string]any)
+	videos, _ := initial["video_paths"].(map[string]any)
+	if images["main"] != portrait || images["main_dark"] != "workspace/avatars/builtin/sprout_dark.jpg" || len(videos) != 2*len(identitydata.VideoNames()) || initial["unavailable_paths"] != nil {
+		t.Fatal(initial)
+	}
+	for _, paths := range []map[string]any{images, videos} {
+		for _, p := range paths {
+			f, _, err := fs.OpenFile(p.(string))
+			sqltest.Require(t, err)
+			f.Close()
+		}
+	}
+	readCopy := func(path string) []byte {
+		t.Helper()
+		f, _, err := fs.OpenFile(path)
+		sqltest.Require(t, err)
+		defer f.Close()
+		data, err := io.ReadAll(f)
+		sqltest.Require(t, err)
+		return data
+	}
+	for _, item := range identity.Defaults().Assets {
+		if fmt.Sprintf("%x", sha256.Sum256(readCopy("workspace/avatars/builtin/"+item.File))) != item.SHA256 {
+			t.Fatal(item.File)
+		}
+	}
+	call := tool.Call{ToolCall: llm.ToolCall{ID: "portrait", Name: "file.read", Arguments: fmt.Sprintf(`{"path":%q}`, images["main"])}}
+	if got := sqltest.InvokeAuthorized(reg, ctx, work, call, permissions.Action{}); got.Outcome != toolresult.ToolCompleted || len(got.Images) != 1 {
+		t.Fatal("cannot read built-in portrait", got.Content)
+	}
+	cursor := fs.Cursor()
+	status("avatar.get", "{}")
+	if cursor != fs.Cursor() || string(readCopy(userFile)) != "custom" {
+		t.Fatal("unexpected avatar rewrite")
 	}
 	for _, name := range []string{"avatar.create", "avatar.edit", "avatar.get", "avatar.set", "avatar.clear", "media.generate_image"} {
 		entry, _ := reg.LookupEntry(name)

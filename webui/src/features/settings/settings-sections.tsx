@@ -14,9 +14,9 @@ import { setBackgroundVoice, useBackgroundVoice } from "@/features/voice/voice-p
 
 /** The settings pages backed by docs/tech/api/http-sse.md: 声音, 浏览器 and 通知. */
 
-export const footnote = "px-1 text-[13px] leading-[18px] text-stone-600 dark:text-[#adadad]";
-const card = "rounded-[21px] bg-white px-[18px] dark:bg-[#262626]";
-const row = "flex min-h-14 items-center justify-between gap-3 py-1";
+export const footnote = "px-1 text-sm text-muted-foreground";
+const card = "settings-panel settings-list rounded-2xl bg-card px-[18px]";
+const row = "flex min-h-(--spacing-row) items-center justify-between gap-3 py-1";
 export function SettingSwitch({ checked, disabled, onChange, labelledBy, testID }: {
   checked: boolean;
   disabled?: boolean;
@@ -25,9 +25,9 @@ export function SettingSwitch({ checked, disabled, onChange, labelledBy, testID 
   testID: string;
 }) {
   return <Switch.Root checked={checked} disabled={disabled} aria-labelledby={labelledBy} onCheckedChange={onChange} data-testid={testID}
-    className="group grid h-11 w-12 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-50">
+    className="group grid h-11 w-12 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50">
     <span className="flex h-6 w-11 items-center rounded-full bg-stone-300 group-data-[state=checked]:bg-[#111112] dark:bg-[#4a4a4a] dark:group-data-[state=checked]:bg-[#f4f4f4]">
-      <Switch.Thumb className="block size-4 translate-x-1 rounded-full bg-white dark:bg-[#262626] shadow-sm motion-safe:transition-transform data-[state=checked]:translate-x-6 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-6" />
+      <Switch.Thumb className="block size-4 translate-x-1 rounded-full bg-card shadow-sm motion-safe:transition-transform data-[state=checked]:translate-x-6 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-6" />
     </span>
   </Switch.Root>;
 }
@@ -40,12 +40,12 @@ export function VoicePage({ serviceStatus, serviceAddress }: { serviceStatus: Se
   const backgroundLabel = useId();
   return <>
     <SettingsGroup title="语音">
-      <div className="flex min-h-13 items-center justify-between gap-4">
-        <span id={backgroundLabel} className="text-[16px] md:text-[14px]">后台语音</span>
+      <div className="flex min-h-(--spacing-row) items-center justify-between gap-4">
+        <span id={backgroundLabel} className="text-base">后台语音</span>
         <SettingSwitch checked={backgroundVoice} onChange={setBackgroundVoice} labelledBy={backgroundLabel} testID="voice-background" />
       </div>
     </SettingsGroup>
-    <VoiceSettings serviceReady={serviceStatus === "ready"} serviceAddress={serviceAddress} />
+    <VoiceSettings key={serviceAddress} serviceReady={serviceStatus === "ready"} serviceAddress={serviceAddress} />
   </>;
 }
 
@@ -109,14 +109,14 @@ export function BrowserSettings({ ready }: { ready: boolean }) {
   const reason = status === "unsupported" ? "当前服务暂不支持清除云端浏览器 Cookie。"
     : status && !status.clearable ? cookieReasons[status.reason ?? ""] ?? "暂时无法清除云端浏览器 Cookie。" : "";
   return <section aria-label="Cookies" className="flex flex-col gap-2">
-    <h2 className="px-1 text-[15px] font-semibold">Cookies</h2>
+    <h2 className="settings-heading px-1 text-base font-semibold">Cookies</h2>
     <div className={card}>
       <button type="button" disabled={!clearable || clearing || !ready} data-testid="browser-clear-cookies" onClick={() => setConfirming(true)}
-        className="flex min-h-14 w-full items-center text-start text-[17px] text-[#c02038] disabled:cursor-not-allowed disabled:text-stone-400 dark:text-[#ff5a66] dark:disabled:text-[#6b6b6b]">
+        className="flex min-h-(--spacing-row) w-full items-center text-start text-base text-destructive disabled:cursor-not-allowed disabled:text-stone-400 dark:disabled:text-[#6b6b6b]">
         清除云端浏览器 Cookie
       </button>
     </div>
-    {result && <p role={result.ok ? "status" : "alert"} className={result.ok ? footnote : "px-1 text-[13px] leading-[18px] text-[#d9534f]"}>{result.text}</p>}
+    {result && <p role={result.ok ? "status" : "alert"} className={result.ok ? footnote : "px-1 text-sm text-destructive"}>{result.text}</p>}
     {reason && <p className={footnote}>{reason}</p>}
     {loadError && <div className="flex items-center gap-2 px-1">
       <p className={footnote}>无法读取云端浏览器状态。</p>
@@ -190,14 +190,14 @@ function WebNotificationSettings({ ready }: { ready: boolean }) {
     : status && !status.available ? "当前服务尚未配置网页通知。" : "";
   return <section aria-label="通知" className="flex flex-col gap-2">
     <div className={`${card} ${row}`}>
-      <span id={label} className="text-[17px]">允许通知</span>
+      <span id={label} className="text-base">允许通知</span>
       <SettingSwitch checked={status !== undefined && status !== "unsupported" && status.enabled} disabled={!available || busy || !ready}
         onChange={(value) => void change(value)} labelledBy={label} testID="settings-notifications" />
     </div>
     <p className={footnote}>助理回复你或做完任务时，会发通知告诉你。</p>
     {reason && <p className={footnote}>{reason}</p>}
     {available && blocked && <p className={footnote}>浏览器已阻止 Sprout 的通知，请在浏览器的网站设置中允许。</p>}
-    {notice && <p role="alert" className="px-1 text-[13px] leading-[18px] text-[#d9534f]">{notice}</p>}
+    {notice && <p role="alert" className="px-1 text-sm text-destructive">{notice}</p>}
     {loadError && <div className="flex items-center gap-2 px-1">
       <p className={footnote}>无法读取通知设置。</p>
       <Button type="button" variant="secondary" size="sm" onClick={() => void load()}>重试</Button>

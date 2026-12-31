@@ -31,17 +31,18 @@ func TestChatWritesMemoryWithoutDiscoveryAndReportsSoul(t *testing.T) {
 	m := replies(
 		llm.Assistant("", llm.ToolCall{ID: "read1", Name: "file.read", Arguments: `{"path":"USER.md"}`}),
 		llm.Assistant("", llm.ToolCall{ID: "write1", Name: "file.write", Arguments: `{"path":"USER.md","content":"用户本人喜欢蓝色"}`}),
+		llm.Assistant("", llm.ToolCall{ID: "read-soul", Name: "file.read", Arguments: `{"path":"SOUL.md"}`}),
 		llm.Assistant("", llm.ToolCall{ID: "edit1", Name: "file.edit", Arguments: `{"path":"` + home + `/soul.MD","old_text":"交流原则","new_text":"简洁"}`}),
 		llm.Assistant("", llm.ToolCall{ID: "read2", Name: "file.read", Arguments: `{"path":"AGENTS.md"}`}),
 		llm.Assistant("", llm.ToolCall{ID: "edit2", Name: "file.edit", Arguments: `{"path":"agents.MD","old_text":"## 工作方法","new_text":"## 工作方法\n- 导出后核对行数"}`}),
 		llm.Assistant("已保存。"))
 	r := fixtureRuntime(s, m, nil, docs, toolspkg.New(s, nil, nil, docs, nil, nil, toolspkg.WithWorkspaceFiles(files)), testAuthorizer(s))
-	traceExecute(t, r, traceWork("chat"), m, 6)
+	traceExecute(t, r, traceWork("chat"), m, 7)
 	var first []string
 	for _, spec := range m.Requests[0].Tools {
 		first = append(first, spec.Name)
 	}
-	if !slices.Equal(first, []string{"artifact.present", "file.edit", "file.read", "file.write", "memory.get", "memory.search", "skill.open", "skill.read", discovery.LoadToolNamespace}) ||
+	if !slices.Equal(first, []string{"artifact.present", "file.apply_patch", "file.edit", "file.read", "file.write", "memory.get", "memory.search", "skill.open", "skill.read", "tool.exec", discovery.LoadToolNamespace}) ||
 		!strings.Contains(m.Requests[0].System, "media.generate_speech") ||
 		!strings.Contains(m.Requests[0].System, "当场维护记忆") {
 		t.Fatalf("tools %v", first)

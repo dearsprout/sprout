@@ -83,7 +83,7 @@ export function FeedSkeleton() {
 /** Ideas page before its code arrives: the real title, then the three runnable-idea placeholders. */
 export function IdeasSkeleton() {
   return <div className="flex min-w-0 flex-col">
-    <h1 className="text-[25px] leading-[30px] font-bold">{term.idea}</h1>
+    <h1 className="text-3xl leading-[30px] font-bold">{term.idea}</h1>
     <Shimmer label={`正在加载${term.idea}`} testID="ideas-loading"><IdeaSkeletonRow /><IdeaSkeletonRow /><IdeaSkeletonRow /></Shimmer>
   </div>;
 }

@@ -3,6 +3,7 @@ package contract
 // Proposal contains a fully prepared local deliverable. The persistence layer
 // assigns the card ID; content is immutable once the card is published.
 type Proposal struct {
+	SceneDate            string            `json:"sceneDate,omitempty"`
 	Review               *Assessment       `json:"review,omitempty"`
 	Key                  string            `json:"key"`
 	Detail               Detail            `json:"detail"`
@@ -14,9 +15,10 @@ type Proposal struct {
 	EvidenceConnectorIDs []string          `json:"evidenceConnectorIds,omitempty"`
 }
 
-// ContextEvidence is a quotation from the exact private memory snapshot used
-// by both preparation and review. It describes relevance, never permission.
+// ContextEvidence records relevance, never permission. Only the host may set
+// SceneDate, in which case Quote is local time instead of a memory excerpt.
 type ContextEvidence struct {
-	Version string `json:"version"`
-	Quote   string `json:"quote"`
+	SceneDate string `json:"sceneDate,omitempty"`
+	Version   string `json:"version"`
+	Quote     string `json:"quote"`
 }

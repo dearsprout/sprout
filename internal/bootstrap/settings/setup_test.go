@@ -262,7 +262,11 @@ roles:
 			if tc.config == "" {
 				tc.config = defaults
 			}
-			src, _, path := testModelSettings(t, base+tc.config)
+			const review = "security:\n  content_safety: {enabled: false, provider: text, model: target}\n"
+			src, _, path := testModelSettings(t, base+tc.config+review)
+			if !src.Current().Connections["text"].UsedBySecurity || src.Current().Accounts[0].Editable {
+				t.Fatal("shared account must remain protected")
+			}
 			svc := models.New(src, func(string, string) models.ListModels { return nil }, nil, nil)
 			for i, d := range src.Current().RuntimeSources {
 				d.Inspect = func(context.Context, string, bool) models.Runtime {
@@ -270,6 +274,13 @@ roles:
 						return models.Runtime{Status: "not_installed"}
 					}
 					return models.Runtime{Status: "ready", LoggedIn: true, Installed: true, Models: []models.RuntimeModel{{ID: "old", Thinking: []string{"high"}}, {ID: "new", Thinking: []string{"high"}}}}
+				}
+			}
+			if tc.name == "external to builtin" {
+				status, err := svc.SetupStatus(t.Context(), data.Main, 0)
+				sqltest.Require(t, err)
+				if !slices.Contains(status.Candidates["p1"], "base") || !slices.Contains(status.Candidates["r1"], "old") || status.Roles[data.Main].EmptyReason != "" || status.Roles["feed"].EmptyReason == "" {
+					t.Fatalf("unexpected shared candidates: %+v", status)
 				}
 			}
 			if tc.name == "main" {
@@ -329,7 +340,7 @@ roles:
 			}
 			raw, err := os.ReadFile(path)
 			sqltest.Require(t, err)
-			if !strings.Contains(string(raw), "api_key: fixture-key") {
+			if !strings.Contains(string(raw), "api_key: fixture-key") || !strings.Contains(string(raw), review) {
 				t.Fatal("unexpected account edit")
 			}
 			report, _ := json.Marshal(out)

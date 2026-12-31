@@ -53,16 +53,16 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
           {nativeShell && <QuickAccessRow />}
           {sections.map(({ title, rows, card }) => (
             <section key={title} aria-label={title}>
-              <h3 className="mb-2.5 text-[14px] leading-5 font-semibold text-[#696a6d] dark:text-[#a5a5a8]">{title}</h3>
-              <ul className={card ? "overflow-hidden rounded-[14px] bg-[#f1f1f2] dark:bg-white/[0.06]" : "flex flex-col"}>
+              <h3 className="mb-2.5 text-base leading-5 font-semibold text-muted-foreground">{title}</h3>
+              <ul className={card ? "overflow-hidden rounded-xl bg-[#f1f1f2] dark:bg-white/[0.06]" : "flex flex-col"}>
                 {rows.map(({ label, keys, appOnly }) => {
                   const unavailable = appOnly && !nativeShell;
                   return (
                     <li key={label} className={card
-                      ? "flex h-[45px] items-center justify-between gap-4 px-4 text-[15px] not-first:border-t not-first:border-black/[0.06] dark:not-first:border-white/8"
-                      : "flex h-[34px] items-center justify-between gap-4 text-[16px]"}>
-                      <span className={unavailable ? "text-[#a0a2a5] dark:text-[#6e6e72]" : undefined}>{label}</span>
-                      <kbd className="shrink-0 font-[inherit] tracking-wide text-[#696a6d] dark:text-[#a5a5a8]">
+                      ? "flex h-[45px] items-center justify-between gap-4 px-4 text-base not-first:border-t not-first:border-black/[0.06] dark:not-first:border-white/8"
+                      : "flex h-[34px] items-center justify-between gap-4 text-base"}>
+                      <span className={unavailable ? "text-muted-foreground" : undefined}>{label}</span>
+                      <kbd className="shrink-0 font-[inherit] tracking-wide text-muted-foreground">
                         {mod ? keys.replace("⌘", "Ctrl").replace("⇧", "Shift").replace("⌥", "Alt") : keys}
                       </kbd>
                     </li>
@@ -79,20 +79,23 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
 /** 快捷键 → 快速访问: the Mac client's quick chat hot key, editable here. */
 function QuickAccessRow() {
   const prefs = useNativePrefs();
-  if (!prefs) return null;
+  // Keep the row mounted while the native shell answers prefs.get.
   return (
     <section aria-label="快捷键">
-      <h3 className="mb-2.5 text-[14px] leading-5 font-semibold text-[#696a6d] dark:text-[#a5a5a8]">快捷键</h3>
-      <div className="overflow-hidden rounded-[14px] bg-[#f1f1f2] dark:bg-white/[0.06]">
-        <label className="flex h-[53px] items-center justify-between gap-4 px-4 text-[15px]">
-          <span>快速访问</span>
-          <select value={prefs.hotKey} onChange={(event) => postNative({ type: "prefs.set", key: "hotKey", value: event.target.value })}
-            className="bg-transparent text-end text-[14px] text-[#111112] outline-none dark:text-[#f2f2f4]">
-            {prefs.hotKeys.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+      <h3 className="mb-2.5 text-base leading-5 font-semibold text-muted-foreground">快捷键</h3>
+      <div className="overflow-hidden rounded-xl bg-[#f1f1f2] dark:bg-white/[0.06]">
+        <label className="flex h-[53px] items-center justify-between gap-4 px-4 text-base">
+          <span className="flex flex-col">
+            快速访问
+            {prefs?.hotKeyState === "conflict" && <span role="status" className="text-sm text-warning">快捷键已被占用，请换一个。</span>}
+          </span>
+          <select disabled={!prefs} aria-busy={!prefs} value={prefs?.hotKey ?? ""} onChange={(event) => postNative({ type: "prefs.set", key: "hotKey", value: event.target.value })}
+            className="bg-transparent text-end text-base text-foreground outline-none">
+            {!prefs && <option value="">…</option>}
+            {prefs?.hotKeys.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
           </select>
         </label>
       </div>
-      {prefs.hotKeyState === "conflict" && <p className="mt-1 px-1 text-[13px] text-[#b25a00] dark:text-[#ffb45c]">这个组合已被其他应用占用，请换一个。</p>}
     </section>
   );
 }

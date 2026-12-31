@@ -70,13 +70,13 @@ export function ConnectSheet({ connector: initial, assistant = "Sprout", close }
 
   const cancel = <button type="button" className={sheetCancel} disabled={verifying || confirming} data-testid="connector-connect-cancel" onClick={() => close(false)}>取消</button>;
   const title = filling ? `连接${connector.name}` : connector.name;
-  const notice = failure && <p role="alert" className="pb-2 text-center text-[13px] leading-[18px] text-[#c02038] dark:text-[#ff5a66]">{failure}</p>;
+  const notice = failure && <p role="alert" className="pb-2 text-center text-sm text-destructive">{failure}</p>;
   return <BottomSheet title={title} description={connector.description || title} form={filling}
     locked={verifying || busy} close={() => close(false)} data-testid="connector-connect-sheet">
     <div className="flex flex-col items-center gap-1.5 text-center">
       <span className="mb-2"><ConnectorMark connector={connector} size={56} /></span>
-      <h2 aria-hidden="true" className="text-[22px] leading-7 font-bold wrap-anywhere">{title}</h2>
-      {connector.description && <p aria-hidden="true" className="text-[#676c6c] wrap-anywhere dark:text-[#adadad]">{connector.description}</p>}
+      <h2 aria-hidden="true" className="text-2xl leading-7 font-bold wrap-anywhere">{title}</h2>
+      {connector.description && <p aria-hidden="true" className="text-muted-foreground wrap-anywhere">{connector.description}</p>}
     </div>
     {filling ? <div className="mt-[18px] flex flex-col gap-1">
       {connection.type === "credential" && <CredentialForm key="credential" id={id} connection={connection} disabled={confirming} refresh={refresh} onPending={setVerifying} />}
@@ -105,7 +105,7 @@ function Point({ icon: Icon, title, children }: { icon: LucideIcon; title: strin
     <Icon aria-hidden="true" className="mx-0.5 mt-px size-[22px] shrink-0" strokeWidth={1.65} />
     <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
       <span className="font-semibold">{title}</span>
-      <span className="text-[13px] leading-[18px] text-[#676c6c] wrap-anywhere dark:text-[#adadad]">{children}</span>
+      <span className="text-sm text-muted-foreground wrap-anywhere">{children}</span>
     </span>
   </li>;
 }

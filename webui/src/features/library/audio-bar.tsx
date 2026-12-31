@@ -30,12 +30,12 @@ export function AudioBar({ item, sessionID, radius, fill, messageID }: { item: A
   const bars = (wave?.peaks ?? flat).map((peak, index) => <span key={index} style={{ height: 3.8 + peak * 24.2 }} className="w-[3.8px] shrink-0 rounded-full bg-current" />);
   const line = "absolute inset-0 flex items-center justify-between";
   return <div data-audio={item.id} role="group" aria-label={`音频 ${item.name}`} title={item.name} style={{ borderRadius: radius, backgroundColor: fill }}
-    className={cn("flex h-16 w-[383px] max-w-full min-w-0 items-center text-[#111112] dark:text-[#f4f4f4]", !fill && "bg-black/5 dark:bg-white/10")}>
+    className={cn("flex h-16 w-[383px] max-w-full min-w-0 items-center text-foreground", !fill && "bg-accent")}>
     <button type="button" data-keep-composer-focused aria-label={audio.playing ? "暂停" : "播放"} onClick={() => toggleAudio(url, track)}
-      className="flex h-full w-[51.5px] shrink-0 items-center ps-[20.5px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400">
+      className="flex h-full w-[51.5px] shrink-0 items-center ps-[20.5px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring">
       <AudioToggleIcon playing={audio.playing} loading={audio.loading} size={19} />
     </button>
-    {audio.failed || wave?.missing ? <span role="status" className="min-w-0 flex-1 truncate pe-4 text-[13px]">{wave?.missing ? "文件已丢失" : "无法播放，可以分享后用其他应用打开"}</span> : <>
+    {audio.failed || wave?.missing ? <span role="status" className="min-w-0 flex-1 truncate pe-4 text-sm">{wave?.missing ? "文件已丢失" : "无法播放，可以分享后用其他应用打开"}</span> : <>
       <div className="relative h-11 min-w-0 flex-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-700 dark:has-[:focus-visible]:outline-sky-400">
         <div aria-hidden="true" className={cn(line, "opacity-29")}>{bars}</div>
         <div aria-hidden="true" style={{ clipPath: `inset(0 ${(1 - share) * 100}% 0 0)` }} className={line}>{bars}</div>
@@ -43,7 +43,7 @@ export function AudioBar({ item, sessionID, radius, fill, messageID }: { item: A
           min={0} max={duration ?? 1} step="any" value={Math.min(audio.time, duration ?? 1)} onChange={(event) => seekAudio(url, event.currentTarget.valueAsNumber, track)}
           className="absolute inset-0 m-0 size-full cursor-pointer opacity-0 disabled:cursor-default" />
       </div>
-      <span className="min-w-[72px] shrink-0 pe-[21.5px] text-right text-[13px] tabular-nums opacity-80">{clock(begun ? audio.time : duration)}</span>
+      <span className="min-w-[72px] shrink-0 pe-[21.5px] text-right text-sm tabular-nums opacity-80">{clock(begun ? audio.time : duration)}</span>
     </>}
   </div>;
 }

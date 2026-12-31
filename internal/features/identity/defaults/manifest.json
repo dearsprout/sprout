@@ -27,14 +27,14 @@
       "part": "still",
       "appearance": "light",
       "file": "sprout_working_still.webp",
-      "sha256": "0b03a6fff8e7df5b01628cc1d50154a4d4ac1644d73fdaab1df3156df1eef9ce"
+      "sha256": "a6a44da7b1f9772c2fca0c8d2f5f95ba72d33e8fd84f2eb4d403bf0f439a166c"
     },
     {
       "asset": "status.working",
       "part": "video",
       "appearance": "light",
       "file": "sprout_working.mp4",
-      "sha256": "24e6a7e21b3b54f9e4aa4d117d64a2b86b6ad42649fb714a8395a7c204547549"
+      "sha256": "5aee6fce630aa1a5d6b10c952b2f3accfbe1f0e4ca9748baebe8c59fd9754fe5"
     },
     {
       "asset": "status.waking",
@@ -104,14 +104,14 @@
       "part": "still",
       "appearance": "dark",
       "file": "sprout_working_dark_still.webp",
-      "sha256": "152d261677b00fcdc84db79a35c614e063dbe7b1da4c8f0fc526ee8655ea4fd5"
+      "sha256": "e328efc279c435a06239f6ae810ad45b8cc82fcc1bfa1c8db151f5e3c5b52bc2"
     },
     {
       "asset": "status.working",
       "part": "video",
       "appearance": "dark",
       "file": "sprout_working_dark.mp4",
-      "sha256": "a28b0d1d93a53327e349138ecf95c21f6c2640ce8e84998ef952ad57ca40691f"
+      "sha256": "c7652fbe85263633107c7106cf8053ac5fb399c3efe154af707eed41a3bbfb9d"
     },
     {
       "asset": "status.waking",

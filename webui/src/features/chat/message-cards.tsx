@@ -59,30 +59,30 @@ export function AppCard({ reference, sessionID, open, corners }: { reference: Ca
   const [failed, setFailed] = useState(false);
   useAppReferenceIcon(reference, sessionID);
   const menuRow = "flex h-11 cursor-default items-center gap-2.5 rounded-2xl px-3 outline-none data-highlighted:bg-[#eeeef0] dark:data-highlighted:bg-[#2c2c2e]";
-  return <li style={{ borderRadius: corners.outer }} className="relative min-w-0 overflow-hidden inset-ring-[0.5px] inset-ring-black/8 bg-[#e8e8ea] text-[#101010] dark:inset-ring-white/10 dark:bg-[#2c2c2e] dark:text-[#f4f4f4]">
+  return <li style={{ borderRadius: corners.outer }} className="relative min-w-0 overflow-hidden inset-ring-[0.5px] inset-ring-black/8 bg-secondary text-foreground dark:inset-ring-white/10">
     <button type="button" onClick={(event) => open(event.currentTarget.closest("li") ?? undefined)} aria-label={`打开${term.app}：${reference.title}`} data-testid={`app-card-${reference.id}`}
-      className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400" />
+      className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" />
     <div aria-hidden="true" data-testid={cover ? undefined : "app-card-blank"} style={{ borderRadius: corners.cover }}
-      className="pointer-events-none relative mx-1 mt-1 aspect-[343/228] w-[calc(100%-8px)] overflow-hidden bg-white dark:bg-[#323232]">
+      className="pointer-events-none relative mx-1 mt-1 aspect-[343/228] w-[calc(100%-8px)] overflow-hidden bg-popover">
       {cover && <KeptPicture src={cover} className="absolute inset-0" />}
     </div>
     <div className="pointer-events-none flex items-center gap-3 py-2 ps-[11px] pe-1.5">
       <AppIcon appID={reference.id} className="size-9" fallback={
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-linear-to-b from-[#7da187] to-[#5e856b] text-white">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-linear-to-b from-[#7da187] to-[#5e856b] text-white">
           <House className="size-[19px]" strokeWidth={2} />
         </span>} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[17px] leading-[22px] font-medium">{reference.title}</span>
-        <span className="block text-[15px] leading-5 text-[#676c6c] dark:text-[#adadad]">{failed ? `无法导出${term.app}` : term.app}</span>
+        <span className="block truncate text-lg font-medium">{reference.title}</span>
+        <span className="block text-base leading-5 text-muted-foreground">{failed ? `无法导出${term.app}` : term.app}</span>
       </span>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
-          <button type="button" aria-label={`${term.app}操作`} className="pointer-events-auto relative grid size-11 place-items-center text-[#676c6c] dark:text-[#adadad]">
+          <button type="button" aria-label={`${term.app}操作`} className="pointer-events-auto relative grid size-11 place-items-center text-muted-foreground">
             <Glyph name="more" size={24} />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={6} className="sprout-menu z-40 min-w-40 rounded-[22px] border border-black/8 bg-white/95 p-1.5 text-[15px] shadow-lg backdrop-blur-lg dark:border-white/12 dark:bg-[#262626]/95">
+          <DropdownMenu.Content align="end" sideOffset={6} className="sprout-menu z-40 min-w-40 rounded-2xl border border-border bg-card/95 p-1.5 text-base shadow-lg backdrop-blur-lg">
             <DropdownMenu.Item onSelect={pin.toggle} className={menuRow}>
               <Glyph name={pin.pinned ? "pin.slash" : "pin"} size={18} />
               {pin.pinned ? "取消置顶" : "置顶"}
@@ -140,11 +140,11 @@ export function QuickReplies({ replies, choose, mobile }: { replies: NonNullable
     }
   }
 
-  return <div className="flex min-w-0 flex-col gap-2" role="group" aria-label="快捷回复" aria-busy={Boolean(pending)}>
+  return <div className="flex w-full min-w-0 flex-col gap-2" role="group" aria-label="快捷回复" aria-busy={Boolean(pending)}>
     {replies.options.map((option) => (
       <Button type="button" variant="outline" key={option.id} aria-pressed={replies.selectedId === option.id}
         disabled={!choose || Boolean(replies.selectedId || pending)}
-        className={cn("h-auto min-h-11 min-w-0 justify-between whitespace-normal wrap-anywhere text-start",
+        className={cn("h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal break-words text-start",
           replies.selectedId === option.id ? "disabled:opacity-100" : "border-dashed")}
         onMouseDown={(event) => { if (mobile && event.button === 0) event.preventDefault(); }}
         onClick={() => void select(option.id)}>

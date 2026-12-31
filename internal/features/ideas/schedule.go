@@ -8,7 +8,7 @@ import (
 )
 
 func DailyDecision(f data.ScheduleFacts, local time.Time) job.Decision {
-	if !f.Pending && !f.Changed {
+	if !f.Pending && !f.Changed && f.LastDay == "" {
 		return job.Decision{Reason: "unchanged"}
 	}
 	next := time.Date(local.Year(), local.Month(), local.Day(), 7, 0, 0, 0, local.Location())

@@ -98,7 +98,7 @@ func (r *services) Incomplete(ctx context.Context, e hook.Payload) (hook.Decisio
 			switch name {
 			case "avatar.create":
 				answer = "头像已生成，可以在这里查看。我没能写完最后的回复。"
-			case "image.generate", "video.generate", "file.write", "file.edit":
+			case "image.generate", "video.generate", "file.write", "file.edit", "file.apply_patch", "tool.exec":
 				answer = "文件已生成或更新，但没能整理完最后的回复。"
 			case "cron.create":
 				answer = "定时任务已创建，但没能写完最后的回复。"

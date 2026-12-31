@@ -34,7 +34,7 @@ const topPaginationThreshold = 320;
  * The transcript's virtual window and reading position: follows the newest line, holds the reader's place when rows
  * above change, and returns to it after older pages or an opened app.
  */
-export function useTranscriptScroll({ session, conversation, rows: preparedRows, pinnedKeys, mobile, following, keepPlace, activeConversation, mounted, fitOn }: {
+export function useTranscriptScroll({ session, conversation, rows: preparedRows, pinnedKeys, mobile, keepPlace, activeConversation, mounted, fitOn }: {
   session?: Session;
   conversation: ReturnType<typeof useConversation>;
   rows: TimelineRow[];
@@ -42,7 +42,6 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
   pinnedKeys: Set<string>;
   mobile: boolean;
   /** A reply is coming in at the end. */
-  following: () => boolean;
   /** A message is about to be revealed, so leaving an older window does not jump to the end. */
   keepPlace: boolean;
   activeConversation: ActiveConversation;
@@ -59,9 +58,6 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
   const pinned = useRef(true);
   const jumpFrame = useRef<number>(undefined);
 
-  /** Easing toward the bottom while a reply streams in (see `stickToBottom`). */
-  const followFrame = useRef<number>(undefined);
-
   /** Set while the chat moves under the reader; runs shortly after it stops. */
   const scrollEnd = useRef<number>(undefined);
 
@@ -71,8 +67,6 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
     window.clearTimeout(scrollEnd.current);
     setChatScrolling(false);
   }, []);
-  const smoothFollow = useRef(following);
-  smoothFollow.current = following;
   const scrollDimensions = useRef<{ height: number; viewport: number }>(undefined);
 
   // Virtual window measurement & scroll anchor state.
@@ -324,6 +318,12 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
     else shiftReading(top() - before);
   }
 
+  // The reply animates its height. Track each measured step without a second easing curve.
+  function stickToBottom(panel: HTMLDivElement) {
+    const bottom = panel.scrollHeight - panel.clientHeight;
+    if (panel.scrollTop < bottom) panel.scrollTop = bottom;
+  }
+
   function fitMessageViewport() {
     const panel = scrollPanel.current;
     if (!panel?.clientHeight) return;
@@ -336,44 +336,6 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
     syncViewportMetrics(panel);
     // While following, a line still easing into view is not “away from the latest”.
     setShowJumpToLatest(!pinned.current && bottom - panel.scrollTop > latestTolerance);
-  }
-
-  /**
-   * Keeps a following reader on the newest line. While a reply streams in, each new line eases into view
-   * (about 80 ms time constant) instead of snapping a whole line up; otherwise, or for a large change, it jumps.
-   * Only refs are read, so the row observer's first-render closure stays correct.
-   */
-  function stickToBottom(panel: HTMLDivElement) {
-    const bottom = panel.scrollHeight - panel.clientHeight;
-    if (panel.scrollTop >= bottom) return;
-    if (!smoothFollow.current() || bottom - panel.scrollTop > panel.clientHeight / 2
-        || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      cancelFollow();
-      panel.scrollTop = bottom;
-      return;
-    }
-    if (followFrame.current !== undefined) return;
-    let last = performance.now();
-    const step = (now: number) => {
-      const target = panel.scrollHeight - panel.clientHeight;
-      const gap = target - panel.scrollTop;
-      if (!pinned.current || gap <= 1.5) {
-        if (pinned.current && gap > 0) panel.scrollTop = target;
-        followFrame.current = undefined;
-        syncViewportMetrics(panel);
-        return;
-      }
-      panel.scrollTop += Math.max(1, gap * (1 - Math.exp(-(now - last) / 80)));
-      last = now;
-      followFrame.current = requestAnimationFrame(step);
-    };
-    followFrame.current = requestAnimationFrame(step);
-  }
-
-  function cancelFollow() {
-    if (followFrame.current === undefined) return;
-    cancelAnimationFrame(followFrame.current);
-    followFrame.current = undefined;
   }
 
   function scrollToLatest() {
@@ -420,7 +382,7 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
   }
 
   function onScroll(panel: HTMLDivElement) {
-    if (jumpFrame.current !== undefined || followFrame.current !== undefined) return;
+    if (jumpFrame.current !== undefined) return;
     if (panel.scrollHeight !== scrollDimensions.current?.height || panel.clientHeight !== scrollDimensions.current?.viewport) {
       // Browsers can scroll when layout changes before the resize observer runs.
       fitMessageViewport();
@@ -437,11 +399,6 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
       readingAnchor.current = undefined;
     }
     setShowJumpToLatest(away);
-  }
-
-  function interruptMotion() {
-    cancelJump();
-    cancelFollow();
   }
 
   /** Stops following, so the next change of content leaves the reader where they are. */
@@ -613,7 +570,7 @@ export function useTranscriptScroll({ session, conversation, rows: preparedRows,
 
   return {
     surface, composerDock, scrollPanel, listContainer, virtualLayout, virtualWindow, keyToIndex, showJumpToLatest,
-    bindRowRef, reserveCard, scrollToLatest, animateToLatest, onScroll, interruptMotion, release, rememberPlace, centre,
+    bindRowRef, reserveCard, scrollToLatest, animateToLatest, onScroll, interruptMotion: cancelJump, release, rememberPlace, centre,
   };
 }
 

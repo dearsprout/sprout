@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
  */
 export type NativeCommand =
   | "chat" | "search" | "searchChats" | "togglePanels" | "shortcuts" | "settings"
-  | "feed" | "ideas" | "goals" | "library" | "focusComposer" | "splitChat" | "createApp" | "report" | "help";
+  | "feed" | "ideas" | "goals" | "library" | "focusComposer" | "voiceCall" | "dictate" | "splitChat" | "createApp" | "report" | "help";
 
 type NativeMessage =
   | { type: "ready"; surface: NativeSurface }

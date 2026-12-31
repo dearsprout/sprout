@@ -14,12 +14,12 @@ import (
 // Changes contains only invalidation hints. Every reader still checks the
 // committed database, including eligibility and fencing conditions.
 type Changes struct {
-	Events, Queue, Schedule, Watchers, Feed, Waits, Push record.Signal
-	local                                                atomic.Uint64
+	Events, Inputs, Queue, Schedule, Watchers, Feed, Waits, Push record.Signal
+	local                                                        atomic.Uint64
 }
 
 func (c *Changes) notifyAll() {
-	for _, s := range []*record.Signal{&c.Events, &c.Queue, &c.Schedule, &c.Watchers, &c.Feed, &c.Waits, &c.Push} {
+	for _, s := range []*record.Signal{&c.Events, &c.Inputs, &c.Queue, &c.Schedule, &c.Watchers, &c.Feed, &c.Waits, &c.Push} {
 		s.Notify()
 	}
 }
@@ -35,7 +35,10 @@ func (c *Changes) collect(conn *sql.Conn) (func(), func(), error) {
 		switch row.TableName {
 		case "chat_events", "session_events", "session_inventory_events", "activity_events", "feed_events", "avatar_state", "assistant_settings", "user_settings":
 			pending[&c.Events] = true
+		case "work_inputs":
+			pending[&c.Inputs] = true
 		case "work_items":
+			pending[&c.Inputs] = true
 			// Admission, prompt binding and lifecycle changes share one row.
 			pending[&c.Feed] = true
 			fallthrough

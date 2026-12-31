@@ -8,9 +8,8 @@ import { APIError, api, newRequestID } from "@/client/api";
 import type { FeedPost, FeedReaction } from "@/client/api";
 import { errorMessage } from "@/client/format";
 import { Glyph } from "@/components/ui/glyph";
-import { ImageHero } from "@/components/ui/image-hero";
+import { FeedGallery } from "@/components/ui/feed-gallery";
 import { PressMenu, pressable, pressMenuRow } from "@/components/ui/press-menu";
-import { feedImageSource } from "./feed-image";
 import { DesktopIcon } from "@/components/ui/desktop-icon";
 import { InlineMarkdown } from "@/components/ui/inline-markdown";
 import { MessageMarkdown } from "@/features/chat/message-markdown";
@@ -58,7 +57,6 @@ export function Feed({ sessionID, modelOverride, hasTextModel, discuss, editProm
   // Each post locks only its own reaction while the request runs (iOS `pendingReactions`).
   const [pendingReactions, setPendingReactions] = useState<ReadonlySet<string>>(() => new Set());
   const [requestedReactions, setRequestedReactions] = useState<Record<string, FeedReaction | null>>({});
-  const [image, setImage] = useState<{ url: string; title: string; source: HTMLElement }>();
   const [removing, setRemoving] = useState<FeedPost>();
   const [editing, setEditing] = useState<FeedPost>();
   const reacting = useRef(new Set<string>());
@@ -172,21 +170,21 @@ export function Feed({ sessionID, modelOverride, hasTextModel, discuss, editProm
     void feed.readSchedule();
   }
 
-  const line = "text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]";
+  const line = "text-sm text-muted-foreground";
   return <div ref={viewport} className="relative flex min-w-0 flex-col gap-[13px]">
     {preferences && !promptInHeader && <button type="button" aria-label={`编辑${term.feed}版块说明`} data-testid="feed-prompt"
       onClick={() => { tapHaptic(); if (editPrompt) editPrompt(); else setEditor("prompt"); }}
-      className="flex min-h-12 w-full min-w-0 items-center rounded-full border border-[#e6e6e6] bg-white px-4 text-start text-[17px] text-[#101010]/70 dark:border-[#2a2a2a] dark:bg-[#323232] dark:text-[#f4f4f4]/70">
+      className="flex min-h-12 w-full min-w-0 items-center rounded-full border border-border bg-popover px-4 text-start text-lg text-foreground/70">
       <span className="min-w-0 truncate">{preferences.prompt}</span>
     </button>}
     {shownNotice && <div className="flex flex-col items-start gap-2" data-testid="feed-notice">
       <p role="status" className={line}>{shownNotice}</p>
-      <button type="button" className="min-h-6 text-[17px] text-[#0264d4] dark:text-[#1493ff]" onClick={retry}>重试</button>
+      <button type="button" className="min-h-6 text-lg text-link" onClick={retry}>重试</button>
     </div>}
     {blocked && <div className="pt-[72px]"><PageLoadError prominent testID="feed-error" title={`${term.feed}暂时打不开`} message="加载失败，请重试。" retry={retry} /></div>}
     {firstLoad && <FeedSkeleton />}
     {!loading && !error && !posts.length && !preparing && !latest &&
-      <p className="text-[15px] text-[#676c6c] dark:text-[#adadad]" data-testid="feed-empty">还没有{term.feed}。你可以在聊天中请助理准备一篇。</p>}
+      <p className="text-base text-muted-foreground" data-testid="feed-empty">还没有{term.feed}。你可以在聊天中请助理准备一篇。</p>}
     {posts.length > 0 && <div className="flex flex-col">
       {posts.map((post, index) => <Fragment key={post.id}>
         {/* Rules run edge to edge between posts, as in the reference. */}
@@ -199,14 +197,11 @@ export function Feed({ sessionID, modelOverride, hasTextModel, discuss, editProm
           edit={!post.temporary && post.postRevision !== undefined ? () => setEditing(post) : undefined}
           move={!post.temporary && feed.canMove ? (step) => void feed.movePost(post.id, step).catch((failure) => setNotice(errorMessage(failure))) : undefined}
           movable={moveBounds(posts, post.id)}
-          openImage={(url, source) => setImage({ url, title: post.title, source })} />
+          />
       </Fragment>)}
     </div>}
     {next ? <OlderSentinel key={next} paging={paging} more={() => void feed.more()} />
       : null}
-    {/* As iOS `FeedImageViewer`: the picture grows out of its 14 px card and goes back into it. */}
-    {image && <ImageHero src={image.url} thumbnail={image.url} label={image.title || `${term.feed}配图`} source={image.source} sourceCorner={14}
-      onClosed={() => setImage(undefined)} />}
     {editing && feed.editPost && <EditPostDialog post={posts.find((item) => item.id === editing.id) ?? editing} save={feed.editPost} close={() => setEditing(undefined)} />}
     {removing && feed.deletePost && <DeletePostDialog post={removing} remove={feed.deletePost} close={() => setRemoving(undefined)} />}
     {editor === "schedule" && <ScheduleEditor schedule={schedule} loadError={scheduleError} read={feed.readSchedule}
@@ -370,16 +365,14 @@ function sourceLink(post: FeedPost) {
  * picture at its own aspect ratio; then like, discuss, age and the “why” toggle. The toggle expands
  * “为什么推荐这条” in place and pushes the rows below; the post's menu appears only while it is expanded.
  */
-function FeedRow({ post, first, desktop, reaction, saving, expanded, toggleReason, react, share, discuss, remove, edit, move, movable, openImage }: {
+function FeedRow({ post, first, desktop, reaction, saving, expanded, toggleReason, react, share, discuss, remove, edit, move, movable }: {
   post: FeedPost; first: boolean; desktop?: boolean; reaction: FeedReaction | null; saving: boolean; expanded: boolean;
   toggleReason: () => void; react: (reaction: FeedReaction | null | undefined) => void;
   share: (trigger: HTMLButtonElement) => void; discuss?: () => void; remove?: () => void;
   edit?: () => void; move?: (step: -1 | 1) => void; movable: { up: boolean; down: boolean };
-  openImage: (url: string, source: HTMLElement) => void;
 }) {
   const source = sourceLink(post);
   // As iOS: any picture on this service, not only chat artifacts.
-  const image = feedImageSource(post.imageUrl, window.location.origin);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -390,11 +383,11 @@ function FeedRow({ post, first, desktop, reaction, saving, expanded, toggleReaso
     <div className="min-h-0 overflow-clip" inert={!expanded}>
       <section aria-label="为什么推荐这条" className="flex flex-col gap-1 pt-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[16px] font-semibold">为什么推荐这条</h3>
+          <h3 className="text-base font-semibold">为什么推荐这条</h3>
           {!desktop && <PostMenu share={share} remove={remove} edit={edit} move={move} movable={movable} />}
         </div>
-        {post.why && <div data-selectable=""><InlineMarkdown text={post.why} className="text-[16px] leading-[21px] text-[#676c6c] dark:text-[#adadad]" /></div>}
-        <p className="text-[16px] text-[#676c6c] dark:text-[#adadad]">{weekdayTime.format(new Date(post.publishedAt))}</p>
+        {post.why && <div data-selectable=""><InlineMarkdown text={post.why} className="text-base leading-[21px] text-muted-foreground" /></div>}
+        <p className="text-base text-muted-foreground">{weekdayTime.format(new Date(post.publishedAt))}</p>
       </section>
     </div>
   </div>;
@@ -406,18 +399,18 @@ function FeedRow({ post, first, desktop, reaction, saving, expanded, toggleReaso
       className="relative -mx-4 flex min-w-0 flex-col px-4 pt-4 pb-3 md:-mx-16 md:px-16">
       <CatalogIcon name={post.icon} kind="feed" desktop />
       <div className="flex min-w-0 items-start gap-1">
-        <h2 data-selectable="" className="min-w-0 flex-1 text-[18px] leading-[26px] font-semibold wrap-anywhere">{post.title}</h2>
-        <span className="mt-0.5 shrink-0 text-[13px] leading-[18px] tabular-nums text-[#696a6d] dark:text-[#a5a5a8]">{age === "刚刚" || /\d月/.test(age) ? age : `${age}前`}</span>
+        <h2 data-selectable="" className="min-w-0 flex-1 text-xl font-semibold wrap-anywhere">{post.title}</h2>
+        <span className="mt-0.5 shrink-0 text-sm tabular-nums text-muted-foreground">{age === "刚刚" || /\d月/.test(age) ? age : `${age}前`}</span>
         <DesktopPostMenu reasonOpen={expanded} toggleReason={post.why?.trim() ? toggleReason : undefined} remove={remove} />
       </div>
-      <MessageMarkdown data-selectable="" text={post.body} className="mt-[3px] text-[16px] leading-[21px]" />
-      {source && <a href={source.href} target="_blank" rel="noreferrer noopener" className="self-start text-[16px] text-[#3266ce] dark:text-[#5b9dff]">{source.hostname}</a>}
-      {image && <PostImage url={image} open={(trigger) => openImage(image, trigger)} />}
+      <MessageMarkdown data-selectable="" text={post.body} className="mt-[3px] text-base leading-[21px]" />
+      {source && <a href={source.href} target="_blank" rel="noreferrer noopener" className="self-start text-base text-link">{source.hostname}</a>}
+      <FeedGallery post={post} />
       {reason}
       <div className="-ms-2 mt-[11px] flex h-10 items-center">
         <ReactionControl postID={post.id} reaction={reaction} saving={saving} temporary={post.temporary === true} react={react} compact />
         <button type="button" disabled={!discuss} onClick={discuss} data-testid={`feed-discuss-${post.id}`}
-          className="flex h-10 items-center gap-[5px] rounded-full px-[11px] text-[16px] hover:bg-black/[0.05] disabled:opacity-40 dark:hover:bg-white/10">
+          className="flex h-10 items-center gap-[5px] rounded-full px-[11px] text-base hover:bg-black/[0.05] disabled:opacity-40 dark:hover:bg-white/10">
           {/* Desktop: the speech bubble, 16.5 pt of ink; the button is 78 pt wide. */}
           <DesktopIcon name="chat" size={19} /> 讨论
         </button>
@@ -428,19 +421,19 @@ function FeedRow({ post, first, desktop, reaction, saving, expanded, toggleReaso
     className={cn("flex min-w-0 items-start gap-3.5 pb-1", first ? "pt-1.5" : "pt-4")}>
     <CatalogIcon name={post.icon} kind="feed" />
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <h2 data-selectable="" className="text-[17px] leading-[22px] font-semibold wrap-anywhere">{post.title}</h2>
-      <MessageMarkdown data-selectable="" text={post.body} className="text-[16px] leading-[21px]" />
-      {source && <a href={source.href} target="_blank" rel="noreferrer noopener" className="self-start text-[16px] text-[#0264d4] dark:text-[#1493ff]">{source.hostname}</a>}
-      {image && <PostImage url={image} open={(trigger) => openImage(image, trigger)} />}
+      <h2 data-selectable="" className="text-lg font-semibold wrap-anywhere">{post.title}</h2>
+      <MessageMarkdown data-selectable="" text={post.body} className="text-base leading-[21px]" />
+      {source && <a href={source.href} target="_blank" rel="noreferrer noopener" className="self-start text-base text-link">{source.hostname}</a>}
+      <FeedGallery post={post} />
       {reason}
       <div className="-ms-3 -me-2 flex min-h-11 items-center">
         <ReactionControl postID={post.id} reaction={reaction} saving={saving} temporary={post.temporary === true} react={react} />
         {/* As iOS: 21 pt heart and bubble with about 18 pt of air between them; the heart keeps its 44 pt target. */}
         <button type="button" disabled={!discuss} onClick={discuss} data-testid={`feed-discuss-${post.id}`}
-          className="ms-1.5 flex min-h-11 items-center gap-1 ps-0 pe-1.5 text-[16px] disabled:opacity-40">
+          className="ms-1.5 flex min-h-11 items-center gap-1 ps-0 pe-1.5 text-base disabled:opacity-40">
           <Glyph name="tab.chat" size={21} /> 讨论
         </button>
-        <span className="ms-auto text-[15px] tabular-nums text-[#676c6c] dark:text-[#adadad]">{feedAge(post.publishedAt, now)}</span>
+        <span className="ms-auto text-base tabular-nums text-muted-foreground">{feedAge(post.publishedAt, now)}</span>
         <button type="button" aria-label="帖子来源" aria-expanded={expanded} data-testid={`feed-info-${post.id}`} onClick={toggleReason}
           className="grid h-11 w-9 place-items-center">
           <Glyph name={expanded ? "info.fill" : "info"} size={24} />
@@ -448,20 +441,6 @@ function FeedRow({ post, first, desktop, reaction, saving, expanded, toggleReaso
       </div>
     </div>
   </article>;
-}
-
-/**
- * The post picture at its full aspect ratio (iOS `scaledToFit`). A grey placeholder holds its place while
- * it loads; a picture that fails to load leaves no gap. A tap lifts it out of the card (`ImageHero`).
- */
-function PostImage({ url, open }: { url: string; open: (trigger: HTMLElement) => void }) {
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  if (state === "failed") return null;
-  return <button type="button" aria-label="查看大图" onClick={(event) => open(event.currentTarget)} disabled={state !== "ready"}
-    className={cn("relative mt-3 block w-full overflow-hidden rounded-[14px]", state === "loading" && "min-h-[170px] bg-[#eaeaec] dark:bg-[#1f1f1f]")}>
-    <img src={url} alt="" loading="lazy" onLoad={() => setState("ready")} onError={() => setState("failed")}
-      className={cn("block h-auto w-full", state === "loading" && "invisible absolute")} />
-  </button>;
 }
 
 /**
@@ -488,7 +467,7 @@ function ReactionControl({ postID, reaction, saving, temporary, react, compact =
       aria-description={saving ? "正在保存" : undefined} data-reaction={reaction ?? "none"} data-testid={`feed-like-${postID}`}
       onClick={() => react(tapReaction(reaction))}
       className={cn("relative grid place-items-center disabled:cursor-default", pressable, compact ? "size-10 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/10" : "size-11",
-        positive ? "text-[#fb4657]" : reaction === "dislike" ? "text-[#676c6c] dark:text-[#adadad]" : "text-[#101010] dark:text-[#f4f4f4]")}>
+        positive ? "text-[#fb4657]" : reaction === "dislike" ? "text-muted-foreground" : "text-foreground")}>
       {reaction === "dislike" ? <HeartOff className="size-5" strokeWidth={1.8} />
         : <Glyph name={positive ? "heart.fill" : "heart"} size={compact ? 22 : 21} />}
     </button>
@@ -507,19 +486,19 @@ function DesktopPostMenu({ reasonOpen, toggleReason, remove }: { reasonOpen: boo
   if (!toggleReason && !remove) return null;
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild>
-      <button type="button" aria-label={`${term.feed}单元选项`} className="-me-2 -mt-2 grid size-9 shrink-0 place-items-center rounded-full text-[#696a6d] hover:bg-black/[0.05] data-[state=open]:bg-black/[0.05] dark:text-[#a5a5a8] dark:hover:bg-white/10 dark:data-[state=open]:bg-white/10">
+      <button type="button" aria-label={`${term.feed}单元选项`} className="-me-2 -mt-2 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-black/[0.05] data-[state=open]:bg-black/[0.05] dark:hover:bg-white/10 dark:data-[state=open]:bg-white/10">
         <Glyph name="more" size={20} />
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content align="end" sideOffset={4} aria-label={`${term.feed}单元选项`}
-        className="z-40 w-[224px] rounded-[16px] border border-black/5 bg-white p-1.5 text-[14px] shadow-[0_4px_12px_#1111121f,0_6px_24px_#11111214] motion-safe:animate-[sprout-menu-in_150ms_cubic-bezier(.15,1,.4,1)] dark:border-white/10 dark:bg-[#2a2a2c]">
-        {toggleReason && <DropdownMenu.Item onSelect={toggleReason} className="flex h-9 cursor-default items-center gap-2.5 rounded-[10px] px-2.5 outline-none data-highlighted:bg-black/5 dark:data-highlighted:bg-white/10">
+        className="z-40 w-[224px] rounded-xl border border-black/5 bg-popover p-1.5 text-base shadow-lg motion-safe:animate-[sprout-menu-in_150ms_cubic-bezier(.15,1,.4,1)] dark:border-white/10">
+        {toggleReason && <DropdownMenu.Item onSelect={toggleReason} className="flex h-9 cursor-default items-center gap-2.5 rounded-lg px-2.5 outline-none data-highlighted:bg-accent">
           <Glyph name="info" size={18} />{reasonOpen ? "收起推荐理由" : "为什么推荐这条"}
         </DropdownMenu.Item>}
         {remove && <>
-          {toggleReason && <DropdownMenu.Separator className="mx-2 my-1 h-px bg-black/10 dark:bg-white/10" />}
-          <DropdownMenu.Item onSelect={remove} data-testid="feed-delete" className="flex h-9 cursor-default items-center gap-2.5 rounded-[10px] px-2.5 text-[#e5484d] outline-none data-highlighted:bg-black/5 dark:text-[#ff6369] dark:data-highlighted:bg-white/10">
+          {toggleReason && <DropdownMenu.Separator className="mx-2 my-1 h-px bg-border" />}
+          <DropdownMenu.Item onSelect={remove} data-testid="feed-delete" className="flex h-9 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-destructive outline-none data-highlighted:bg-accent">
             <Glyph name="trash" size={18} />删除
           </DropdownMenu.Item>
         </>}
@@ -540,12 +519,12 @@ function PostMenu({ remove }: {
   if (!remove) return null;
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild>
-      <button type="button" aria-label="更多操作" className="-me-[11px] grid h-8 w-11 place-items-center text-[#676c6c] dark:text-[#adadad]">
+      <button type="button" aria-label="更多操作" className="-me-[11px] grid h-8 w-11 place-items-center text-muted-foreground">
         <Glyph name="more" size={22} />
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content align="end" sideOffset={6} className="sprout-menu z-40 min-w-36 rounded-[22px] border border-black/8 bg-white/95 p-1.5 text-[15px] shadow-lg backdrop-blur-lg dark:border-white/12 dark:bg-[#262626]/95">
+      <DropdownMenu.Content align="end" sideOffset={6} className="sprout-menu z-40 min-w-36 rounded-2xl border border-border bg-card/95 p-1.5 text-base shadow-lg backdrop-blur-lg">
         <DropdownMenu.Item onSelect={remove} data-testid="feed-delete"
           className="flex h-11 cursor-default items-center gap-2.5 rounded-2xl px-3 text-[#fb4657] outline-none data-highlighted:bg-[#eeeef0] dark:data-highlighted:bg-[#2c2c2e]">
           <Glyph name="trash" size={22} /> 删除
@@ -650,6 +629,6 @@ function OlderSentinel({ paging, more }: { paging: boolean; more: () => void }) 
   }, []);
   return <div ref={node} data-testid="feed-older" className="flex min-h-11 items-center justify-center">
     {paging ? <span role="status" className="sr-only">正在加载更早的{term.feed}</span>
-      : <button type="button" onClick={latest.current} className="sr-only focus:not-sr-only focus:text-[15px] focus:text-[#0264d4] dark:focus:text-[#1493ff]">更早的{term.feed}</button>}
+      : <button type="button" onClick={latest.current} className="sr-only focus:not-sr-only focus:text-base focus:text-link">更早的{term.feed}</button>}
   </div>;
 }

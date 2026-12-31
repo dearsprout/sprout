@@ -8,7 +8,7 @@ import (
 )
 
 type feedImageStore interface {
-	FeedImage(context.Context, string) (publicwebcontract.Image, error)
+	FeedImage(context.Context, string, int) (publicwebcontract.Image, error)
 }
 
 func (a *feedRoutes) registerFeedMedia(mux *http.ServeMux) {
@@ -21,7 +21,12 @@ func (a *feedRoutes) registerFeedMedia(mux *http.ServeMux) {
 		if !validFeedID(w, id) {
 			return
 		}
-		image, err := store.FeedImage(r.Context(), id)
+		index, valid := map[string]int{"": 0, "0": 0, "1": 1, "2": 2}[r.URL.Query().Get("index")]
+		if !valid {
+			http.NotFound(w, r)
+			return
+		}
+		image, err := store.FeedImage(r.Context(), id, index)
 		if err != nil {
 			a.fail(w, r, err)
 			return

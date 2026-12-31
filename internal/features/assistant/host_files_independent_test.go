@@ -41,7 +41,10 @@ func TestIndependentHostRuntimeInterruptedRecovery(t *testing.T) {
 				w := workdata.Work{Submission: workdata.Submission{ID: "independent-work", SessionID: "independent-session", Kind: "chat"}}
 				call := rttool.Call{ToolCall: llm.ToolCall{Arguments: `{"path":"note.txt","content":"addition\n","mode":"append"}`, ID: "effect", Name: name}, Step: 7}
 				if name == "file.edit" {
-					call.Arguments = `{"path":"note.txt","old_text":"target","new_text":"replacement"}`
+					if _, err := files.ReadForModel(t.Context(), w.SessionID, "note.txt", 1, 10); err != nil {
+						t.Fatal(err)
+					}
+					call.Arguments = `{"path":"note.txt","start_line":1,"end_line":1,"old_text":"target","new_text":"replacement"}`
 				}
 				store := &workStore{}
 				r := newTestRuntime(store, inference.Config{}, nil, nil, nil, nil, toolspkg.WithWorkspaceFiles(files))

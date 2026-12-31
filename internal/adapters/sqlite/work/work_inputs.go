@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
+	"github.com/dearsprout/sprout/internal/adapters/sqlite/activity"
 	"github.com/dearsprout/sprout/internal/adapters/sqlite/common"
 	"github.com/dearsprout/sprout/internal/adapters/sqlite/transaction"
 	chatdata "github.com/dearsprout/sprout/internal/features/chat/contract"
@@ -99,7 +101,16 @@ func (s *WorkStore) SubmitWorkInput(ctx context.Context, sessionID, workID, requ
 			_, err = transaction.AppendCardMessage(ctx, tx, sessionID, workID, chatdata.Message{Role: "user", Text: stickerdata.UserBody(text, stickerID), Cards: []chatdata.Card{ref}})
 			return err
 		}
-		return transaction.AppendEvent(ctx, tx, sessionID, workID, "message.created", text, "user", nil)
+		if err := transaction.AppendEvent(ctx, tx, sessionID, workID, "message.created", text, "user", nil); err != nil {
+			return err
+		}
+		if work.InteractiveChat() && workdata.IsStopInput(text) {
+			if err := activity.StopActivityTx(ctx, tx, workID); err != nil {
+				return err
+			}
+			work.State = "cancelled"
+		}
+		return nil
 	})
 	if work.DelegationRecipientID != "" {
 		work.Text, work.Result, work.Error = "后台子任务", "", ""
@@ -131,4 +142,26 @@ func (s *WorkStore) WorkInputs(ctx context.Context, work workdata.Work, after in
 		}
 		return v, err
 	})
+}
+
+// WaitWorkInput never consumes a message or advances a checkpoint. Subscribe
+// before reading so input committed during prompt construction is also seen.
+func (s *WorkStore) WaitWorkInput(ctx context.Context, id string, after int64) bool {
+	ticker := time.NewTicker(4 * time.Second)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		changed := s.Changes.Inputs.Watch()
+		var found bool
+		if err := s.Pool.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM work_inputs WHERE work_id=?1 AND input_seq>?2)
+            OR EXISTS(SELECT 1 FROM active_work_items WHERE work_id=?1 AND status='cancelled')`, id, after).Scan(&found); err == nil && found {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-changed:
+		case <-ticker.C:
+		}
+	}
+	return false
 }

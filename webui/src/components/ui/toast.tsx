@@ -34,7 +34,7 @@ function Toast({ text }: { text: string }) {
   return createPortal(<div ref={ref} style={{ top: top === undefined ? "calc(var(--top-inset, 0px) + 8px)" : top + 8 }}
     className="pointer-events-none fixed start-1/2 z-[90] w-max max-w-[calc(100%-48px)] -translate-x-1/2">
     <p role="status" data-testid="toast"
-      className="rounded-[20px] bg-[#292929]/92 px-4 py-2.5 text-center text-[15px] leading-5 text-white shadow-[0_2px_12px_#00000029] dark:bg-[#4d4d52]/96 motion-safe:animate-[sprout-toast-in_200ms_ease-out]">{text}</p>
+      className="rounded-2xl bg-[#292929]/92 px-4 py-2.5 text-center text-base leading-5 text-white shadow-[0_2px_12px_#00000029] dark:bg-[#4d4d52]/96 motion-safe:animate-[sprout-toast-in_200ms_ease-out]">{text}</p>
   </div>, document.body);
 }
 

@@ -144,7 +144,7 @@ export function useSidebarRowDrag(container: RefObject<HTMLElement | null>, drop
   const preview = lifted && typeof document !== "undefined" ? createPortal(
     <div aria-hidden="true" data-testid="sidebar-drag-preview"
       style={{ left: lifted.left + lifted.x - lifted.startX, top: lifted.top + lifted.y - lifted.startY, width: lifted.width, height: lifted.height }}
-      className="pointer-events-none fixed z-[60] flex items-center rounded-full bg-white px-3.5 text-[17px] font-medium text-[#101010] shadow-[0_5px_14px_#00000024] dark:bg-[#323232] dark:text-[#f4f4f4]">
+      className="pointer-events-none fixed z-[60] flex items-center rounded-full bg-popover px-3.5 text-lg font-medium text-foreground shadow-[0_5px_14px_#00000024]">
       {lifted.title}
     </div>, document.body) : null;
 

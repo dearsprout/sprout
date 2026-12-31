@@ -26,7 +26,7 @@ const (
 	visualRetries  = 1
 	// Include Retry-After and leave time for saving the report after capture.
 	auditTimeout      = captureTimeout + (1+visualRetries)*visualTimeout + visualRetries*time.Minute + 30*time.Second
-	incompleteSummary = "页面已做好，审查没有完成，尚未发布，可以重试。"
+	incompleteSummary = "审查服务未返回有效结论，页面已保留，尚未发布，可以重试。"
 	auditFailureLimit = 3
 )
 
@@ -322,7 +322,13 @@ func (x *run) audit(ctx context.Context, call tool.Call, args tool.Arguments) (t
 	report.recordFailures(ctx, &b)
 	b.AuditCallID, b.AuditStep = call.ID, call.Step
 	if report.Reviews != nil {
-		report.Hint = report.Reviews.hint()
+		reviews := report.Reviews
+		reviews.Released = b.Rejections == 1 && !reviews.allows(false) && reviews.allows(true)
+		if reviews.Released {
+			report.Hint = "复审仅余一般改进项，已允许交付。请直接调用 app_builder.exit(success)，把限制记入 verification_notes。"
+		} else {
+			report.Hint = reviews.hint()
+		}
 	}
 	b.Diagnostics = json.RawMessage(encode(report))
 	if report.Reviews != nil && report.Reviews.incomplete() {

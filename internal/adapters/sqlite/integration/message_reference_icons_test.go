@@ -3,6 +3,7 @@ package integration_test
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	sqltest "github.com/dearsprout/sprout/internal/bootstrap/testdata/sqlitetest"
@@ -23,7 +24,7 @@ func TestCardIconsFollowCurrentTargets(t *testing.T) {
 	sqltest.Require(t, err)
 	var builtin ideasdata.Execution
 	sqltest.Require(t, json.Unmarshal(sqltest.PCRequest(t, app, "POST", "/api/v1/ideas/short-story-practice/execute",
-		`{"sessionId":"`+session+`","requestId":"reading"}`, 201), &builtin))
+		`{"sessionId":"`+session+`","requestId":"reading","mode":"selectedItems","itemIds":["weekly-plan","reading-log"]}`, 201), &builtin))
 	_, err = s.Pool.ExecContext(ctx, `INSERT INTO feed_posts(post_id,origin,title,body,icon)
 		VALUES('post','generated','标题','正文','rocket')`)
 	sqltest.Require(t, err)
@@ -41,12 +42,13 @@ func TestCardIconsFollowCurrentTargets(t *testing.T) {
 	}
 	check := func(messages []chatdata.Message) {
 		t.Helper()
-		if len(messages) != 6 || messages[0].ID != activation.UserMessageID || detail.Icon == "" ||
+		if len(messages) != 7 || messages[0].ID != activation.UserMessageID || detail.Icon == "" ||
 			messages[0].Cards[0].IconName != detail.Icon || messages[1].Cards[0].Icon == nil ||
-			messages[2].ID != builtin.UserMessageID || messages[2].Cards[0].IconName != "open_book" {
+			messages[3].ID != builtin.UserMessageID || messages[3].Cards[0].IconName != "open_book" ||
+			!slices.Equal(messages[3].Cards[0].SelectedItemIDs, []string{"weekly-plan", "reading-log"}) || len(messages[0].Cards[0].SelectedItemIDs) == 0 {
 			t.Fatalf("idea and app references: %+v", messages)
 		}
-		for _, msg := range messages[4:] {
+		for _, msg := range messages[5:] {
 			if len(msg.Cards) != 1 || msg.Cards[0].IconName != "microscope" ||
 				msg.ReplyTo == nil || msg.ReplyTo.MessageID != activation.UserMessageID {
 				t.Fatalf("mixed references: %+v", msg.Cards)
@@ -55,15 +57,15 @@ func TestCardIconsFollowCurrentTargets(t *testing.T) {
 	}
 	history := read("")
 	check(history)
-	check(read("?around=" + builtin.UserMessageID + "&limit=6"))
-	for _, index := range []int{0, 2, 4} {
+	check(read("?around=" + builtin.UserMessageID + "&limit=7"))
+	for _, index := range []int{0, 3, 5} {
 		sqltest.ReadMessageReplySSE(t, ctx, app, session, history[index])
 	}
 
 	sqltest.Require(t, s.DeleteFeedPost(ctx, "post", feeddata.Mutation{}))
 	_, err = s.Pool.ExecContext(ctx, `UPDATE ideas SET is_active=false, retired_at=utc_now() WHERE idea_id=?1`, id)
 	sqltest.Require(t, err)
-	for _, index := range []int{0, 4} {
+	for _, index := range []int{0, 5} {
 		raw := sqltest.PCRequest(t, app, "GET", path+"?limit=1&around="+history[index].ID, "", 200)
 		if bytes.Contains(raw, []byte(`"iconName"`)) || !bytes.Contains(raw, []byte(history[index].Cards[0].Title)) {
 			t.Fatalf("missing target should keep the snapshot without iconName: %s", raw)

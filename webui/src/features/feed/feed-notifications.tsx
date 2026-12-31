@@ -32,7 +32,7 @@ export function FeedNotificationSetting() {
       }
     } finally { if (!signal.aborted) setSaving(false); }
   }
-  return <div className="flex flex-col gap-2 rounded-[18px] border border-black/10 bg-[#f3f4f5] p-3 dark:border-white/14 dark:bg-[#2c2c2e]">
+  return <div className="flex flex-col gap-2 rounded-2xl border border-black/10 bg-muted p-3 dark:border-white/14">
     <label className="flex items-center gap-3"><input type="checkbox" checked={schedule?.notifyEdition ?? false}
       disabled={!schedule || saving} onChange={(event) => void save(event.target.checked)} data-testid="feed-notify-edition" />每日{term.feed}出刊通知</label>
     <p className="text-sm text-muted-foreground">主版有新内容时通知一次，遵循设备通知权限和安静时段。</p>

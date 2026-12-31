@@ -380,11 +380,17 @@ func TestAvatarHistoryScopedToSessionSelectionScopedToInstance(t *testing.T) {
 		sqltest.Require(t, f.store.CreateWidget(f.ctx, f.w, w, "", false))
 		text += widgetdata.Token(w.ID)
 	}
-	shared := finish(text)
-	if len(shared.Cards) != 4 || !strings.Contains(shared.Text, "fallback3") {
+	widgets := finish(text)
+	if len(widgets.Cards) != 3 || !strings.Contains(widgets.Text, "fallback3") {
+		t.Fatal(widgets)
+	}
+	pair, err := f.store.Messages(f.ctx, side.ID, 2)
+	sqltest.Require(t, err)
+	shared := pair[0]
+	if len(shared.Cards) != 1 || shared.Text != "" {
 		t.Fatal(shared)
 	}
-	ref := shared.Cards[3]
+	ref := shared.Cards[0]
 	if ref.Kind != "avatar_share" || ref.ID != first || ref.SessionID != sourceID || ref.ArtifactID != source.Attachments[0].ID {
 		t.Fatal(ref)
 	}
@@ -413,7 +419,7 @@ func TestAvatarHistoryScopedToSessionSelectionScopedToInstance(t *testing.T) {
 	sqltest.Require(t, f.store.DeleteArtifact(f.ctx, sourceID, ref.ArtifactID))
 	msgs, err := f.store.MessagesAround(f.ctx, side.ID, shared.ID, 1)
 	sqltest.Require(t, err)
-	if len(msgs[0].Cards) != 3 {
+	if len(msgs[0].Cards) != 0 {
 		t.Fatal("deleted share or unrelated reference retained incorrectly")
 	}
 	sqltest.ReadMessageReplySSE(t, f.ctx, api, side.ID, msgs[0])

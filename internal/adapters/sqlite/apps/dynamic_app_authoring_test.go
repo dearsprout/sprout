@@ -100,7 +100,29 @@ func TestBuildResumesPlanAndPublishesToInitiatingChat(t *testing.T) {
 	sqltest.Require(t, store.Finish(ctx, claim(), "进度应用已创建", ""))
 	history, err := store.Messages(ctx, main.ID, 20)
 	sqltest.Require(t, err)
-	last := history[len(history)-1]
+	if len(history) < 2 {
+		t.Fatal("missing delivery")
+	}
+	last, answer := history[len(history)-2], history[len(history)-1]
+	if last.ID == answer.ID || !last.DeliveryPart || !answer.DeliveryPart || last.Text != "" || answer.Text != "进度应用已创建" || len(answer.Cards) != 0 {
+		t.Fatal("combined delivery")
+	}
+	_, err = store.SetMessageReaction(ctx, main.ID, last.ID, "👍")
+	sqltest.Require(t, err)
+	pair, err := store.Messages(ctx, main.ID, 2)
+	sqltest.Require(t, err)
+	if len(pair[0].Reactions) != 1 || len(pair[1].Reactions) != 0 {
+		t.Fatal("reaction leaked")
+	}
+	sqltest.Require(t, store.DeleteMessage(ctx, main.ID, last.ID))
+	remaining, err := store.Messages(ctx, main.ID, 1)
+	sqltest.Require(t, err)
+	if len(remaining) != 1 || remaining[0].ID != answer.ID {
+		t.Fatal("answer removed")
+	}
+	sqltest.Require(t, store.DeleteMessage(ctx, main.ID, answer.ID))
+	_, err = store.DynamicPublication(ctx, b.Published)
+	sqltest.Require(t, err)
 	if len(last.Cards) != 1 || last.Cards[0].ID != b.Published {
 		t.Fatalf("missing card %+v", last)
 	}

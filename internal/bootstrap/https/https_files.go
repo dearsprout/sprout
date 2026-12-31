@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -19,7 +20,7 @@ const caFile = "ca.pem"
 // A missing tls directory denotes a fresh instance. An existing directory with
 // no bundle may have lost a trusted CA, so only an explicit reset can repair it.
 // Pin the directory for the entire read or publish, including the final rename.
-func openLocalCA(home string, create, reset bool) (*localCA, error) {
+func openLocalCA(home string, create, reset bool, extraIPs ...net.IP) (*localCA, error) {
 	dir := filepath.Join(home, "tls")
 	fresh := false
 	if create || reset {
@@ -64,7 +65,7 @@ func openLocalCA(home string, create, reset bool) (*localCA, error) {
 	if err := cfg.InitializeInstance(); err != nil {
 		return nil, err
 	}
-	ca, err := newLocalCA(cfg.InstanceID, time.Now())
+	ca, err := newLocalCA(cfg.InstanceID, time.Now(), extraIPs...)
 	if err != nil {
 		return nil, errors.New("无法生成本机 CA")
 	}

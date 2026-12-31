@@ -33,6 +33,8 @@ interface History {
   messages: Message[];
   /** The session whose read produced this history. */
   loadedFor?: string;
+  /** The service's recommended starting event cursor for this snapshot. */
+  eventCursor?: number;
 }
 
 interface PaginationState {
@@ -152,7 +154,7 @@ export function useConversation(
     if (activeRead.current?.sessionID === sessionID) return activeRead.current.promise;
     const epoch = ++fetchEpoch.current;
     const startedVoiceEpoch = voiceMutationEpoch.current;
-    const promise = api.messages(sessionID, signal, historyPageLimit).then((fetchedMessages) => {
+    const promise = api.messagesPage(sessionID, signal, historyPageLimit).then(({ messages: fetchedMessages, eventCursor }) => {
       let resolved: Message[] = fetchedMessages;
       if (epoch === fetchEpoch.current && !signal?.aborted) {
         const previousHistory = latest.current.history;
@@ -163,7 +165,7 @@ export function useConversation(
           latest.current.deletedMessageIDs,
           startedVoiceEpoch < voiceMutationEpoch.current,
         );
-        const snapshot: History = { messages: resolved, loadedFor: sessionID };
+        const snapshot: History = { messages: resolved, loadedFor: sessionID, eventCursor };
         setHistory(snapshot);
         setPagination((prev) => {
           if (prev.sessionID !== sessionID) {
@@ -199,7 +201,7 @@ export function useConversation(
         });
         setError("");
       }
-      return { messages: resolved, loadedFor: sessionID };
+      return { messages: resolved, loadedFor: sessionID, eventCursor };
     }).catch((failure: unknown) => {
       if (epoch === fetchEpoch.current && !signal?.aborted) {
         if (isConnectionFailure(failure)) reportFailure();
@@ -375,7 +377,7 @@ export function useConversation(
     }
   }
 
-  /** Deletes one of the user's messages. The tombstone applies to every window of this session. */
+  /** Deletes a user message or an independent delivery. The tombstone applies to every window of this session. */
   async function deleteMessage(messageID: string) {
     const current = scope.current;
     if (!sessionID || !current || current.id !== sessionID || isPaused()) return;
@@ -605,7 +607,7 @@ export function useConversation(
         return;
       }
       operation.throwIfAborted();
-      if (!cursor && snapshot) cursor = replayStart(snapshot.messages);
+      if (!cursor && snapshot) cursor = snapshot.eventCursor ?? replayStart(snapshot.messages);
       replaying = true;
       setLoading(false);
       close();

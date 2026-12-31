@@ -27,6 +27,7 @@ const (
 )
 
 type Post struct {
+	ImageURLs []string `json:"imageUrls,omitempty"`
 	Editorial
 	Icon         string     `json:"icon"`
 	EditionID    string     `json:"editionId,omitempty"`
@@ -158,6 +159,7 @@ type ReaderContextItem struct {
 }
 
 type Coverage struct {
+	Seen     bool   `json:"seen"`
 	Title    string `json:"title"`
 	Category string `json:"category,omitempty"`
 	Topic    string `json:"topic,omitempty"`
@@ -298,4 +300,18 @@ func (p Post) Summary(limit int) string {
 
 func Reference(post Post) chatdata.Card {
 	return chatdata.Card{Kind: "feed_post", ID: post.ID, Title: post.Title, Summary: post.Summary(360)}
+}
+
+// SetImages keeps the cover URL stable for single-image cards and chat citations.
+func (p *Post) SetImages() {
+	if p.CoverID != "" && p.ImageURL == "" {
+		p.ImageURL = "/api/v1/feed/posts/" + url.PathEscape(p.ID) + "/image"
+	}
+	if p.ImageURL == "" {
+		return
+	}
+	p.ImageURLs = []string{p.ImageURL}
+	for i := range p.ExtraImageIDs {
+		p.ImageURLs = append(p.ImageURLs, fmt.Sprintf("%s?index=%d", p.ImageURL, i+1))
+	}
 }

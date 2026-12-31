@@ -95,40 +95,51 @@ func ReadActivitySource(ctx context.Context, tx *common.Tx, id string) (activity
 
 func (s *ActivityStore) StopActivity(ctx context.Context, id string) error {
 	return s.Write(ctx, func(tx *common.Tx) error {
-		var root string
-		if err := tx.QueryRowContext(ctx, `SELECT thread_id FROM active_activity_threads WHERE thread_id=?1`, id).Scan(&root); err != nil {
-			return transaction.Missing(err)
-		}
-		snap, err := ReadActivitySource(ctx, tx, root)
-		if err != nil {
-			return err
-		}
-		active := false
-		for _, w := range snap.Works {
-			active = active || w.Active() || w.AwaitingInput
-		}
-		if !active {
-			return nil
-		}
-		// Suppress a new main-thread continuation when stopping already-delegated work.
-		if _, err = tx.ExecContext(ctx, `UPDATE work_items SET metadata_json=json_set(metadata_json,'$.activityStopped',json('true')) WHERE work_id=?1`, root); err != nil {
-			return err
-		}
-		if err = transaction.CancelWork(ctx, tx, root); err != nil {
-			return err
-		}
-		for i := len(snap.Works) - 1; i >= 0; i-- {
-			if err := transaction.CancelWork(ctx, tx, snap.Works[i].ID); err != nil {
-				return err
-			}
-		}
-		snap, err = ReadActivitySource(ctx, tx, root)
-		if err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, `UPDATE activity_monitor_tasks SET lease_token=NULL,lease_expires_at=NULL WHERE work_id=?`, root); err != nil {
-			return err
-		}
-		return ProjectActivity(ctx, tx, snap)
+		return StopActivityTx(ctx, tx, id)
 	})
+}
+
+// A reply may still be in its first inference, before any tool creates an activity.
+func StopActivityTx(ctx context.Context, tx *common.Tx, id string) error {
+	var root string
+	if err := tx.QueryRowContext(ctx, `SELECT thread_id FROM active_activity_threads WHERE thread_id=?1
+        UNION ALL SELECT work_id FROM active_work_items WHERE work_id=?1 AND kind='chat'
+        AND parent_work_id IS NULL AND status IN ('running','queued')
+        AND COALESCE(metadata_json->>'onboardingPhase','')=''
+        AND COALESCE(metadata_json->>'scheduled',0)=0
+        AND COALESCE(metadata_json->>'backgroundSilent',0)=0
+        AND COALESCE(metadata_json->>'delegationContinuation',0)=0 LIMIT 1`, id).Scan(&root); err != nil {
+		return transaction.Missing(err)
+	}
+	snap, err := ReadActivitySource(ctx, tx, root)
+	if err != nil {
+		return err
+	}
+	active := false
+	for _, w := range snap.Works {
+		active = active || w.Active() || w.AwaitingInput
+	}
+	if !active {
+		return nil
+	}
+	// Suppress a new main-thread continuation when stopping already-delegated work.
+	if _, err = tx.ExecContext(ctx, `UPDATE work_items SET metadata_json=json_set(metadata_json,'$.activityStopped',json('true')) WHERE work_id=?1`, root); err != nil {
+		return err
+	}
+	if err = transaction.CancelWork(ctx, tx, root); err != nil {
+		return err
+	}
+	for i := len(snap.Works) - 1; i >= 0; i-- {
+		if err := transaction.CancelWork(ctx, tx, snap.Works[i].ID); err != nil {
+			return err
+		}
+	}
+	snap, err = ReadActivitySource(ctx, tx, root)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE activity_monitor_tasks SET lease_token=NULL,lease_expires_at=NULL WHERE work_id=?`, root); err != nil {
+		return err
+	}
+	return ProjectActivity(ctx, tx, snap)
 }

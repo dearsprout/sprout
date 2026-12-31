@@ -13,7 +13,7 @@ export function StickerMessage({ reference, menuOpen }: { reference: CardOf<"sti
     <div data-sticker={reference.id} data-message-menu-open={menuOpen ? "" : undefined} tabIndex={-1} style={size}
       className="outline-none motion-safe:transition-transform motion-safe:duration-200">
       <img src={api.stickerURL(reference.id)} alt={`表情包：${reference.title}`} {...size} draggable={false} decoding="async"
-        className="block size-full rounded-[16px] object-contain select-none motion-safe:animate-[sprout-fade-in_200ms_ease-out]" />
+        className="block size-full rounded-xl object-contain select-none motion-safe:animate-[sprout-fade-in_200ms_ease-out]" />
     </div>
   </div>;
 }

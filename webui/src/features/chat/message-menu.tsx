@@ -49,6 +49,7 @@ export function MessageMenu({
   own,
   text,
   card = false,
+  copyTitle,
   file,
   sticker,
   onFavorite,
@@ -68,6 +69,7 @@ export function MessageMenu({
   text: string;
   /** A page inside the message: it can be answered and shared, and has no text to copy or select. */
   card?: boolean;
+  copyTitle?: string;
   /** The message is this file, which 分享 hands over. */
   file?: { url: string; name: string };
   /** The menu is about this sticker. */
@@ -120,16 +122,15 @@ export function MessageMenu({
   // One deleted from the stickers stays in the chat and can no longer be kept.
   const kept = useStickers().stickers?.find(({ id }) => id === sticker);
   if (onReply) actions.push({ id: "reply", title: "回复", glyph: "reply", run: () => { onReply(); close(); } });
-  if (!card) actions.push({ id: "copy", title: "复制", glyph: "copy", run: () => { void copyText(); } });
+  if (!card || copyTitle) actions.push({ id: "copy", title: "复制", glyph: "copy", run: () => { void copyText(); } });
   if (!card) actions.push({ id: "select", title: "选择", glyph: "select", run: () => onSelectText() });
   if (kept && onFavorite) actions.push({ id: "favorite", title: kept.favorite ? "取消收藏" : "收藏", icon: kept.favorite ? StarOff : Star, run: () => { onFavorite(kept.id, !kept.favorite); close(); } });
   if (!sticker && onAddSticker) actions.push({ id: "sticker", title: "添加为表情包", icon: SmilePlus, run: () => { onAddSticker(); close(); } });
-  if (own) {
-    if (onDelete) actions.push({ id: "delete", title: "删除", glyph: "trash", destructive: true, run: () => { onDelete(); close(); } });
-  } else if (!sticker && (file || text)) {
+  if (!own && !sticker && (file || text)) {
     actions.push({ id: "share", title: "分享", glyph: "share", run: () => { void (file ? handOver(file) : shareText()); } });
   }
 
+  if (onDelete) actions.push({ id: "delete", title: "删除", glyph: "trash", destructive: true, run: () => { onDelete(); close(); } });
   const actionCount = actions.length;
   const hasReactions = Boolean(onReact);
 
@@ -304,7 +305,7 @@ export function MessageMenu({
   }, [anchor, close, selecting, emojiOpen]);
 
   async function copyText() {
-    if (await copyPlainText(text)) {
+    if (await copyPlainText(copyTitle ?? text)) {
       if (alive.current) close();
     } else if (alive.current) {
       setActionError("无法复制。请选择文本后手动复制。");
@@ -385,7 +386,7 @@ export function MessageMenu({
             aria-label={`${emoji === selectedReaction ? "取消回应" : "回应"} ${emoji}`}
             aria-pressed={emoji === selectedReaction}
             style={{ animationDelay: `${index * 20}ms` }}
-            className="relative grid h-full w-[31px] shrink-0 place-items-center text-[27px] leading-none motion-safe:animate-[sprout-pop-in_300ms_cubic-bezier(0.3,1.5,0.5,1)_both]"
+            className="relative grid h-full w-[31px] shrink-0 place-items-center text-3xl leading-none motion-safe:animate-[sprout-pop-in_300ms_cubic-bezier(0.3,1.5,0.5,1)_both]"
             onClick={(event) => { if (deliberate(event)) void react(emoji); }}
           >
             {emoji === selectedReaction && (
@@ -400,7 +401,7 @@ export function MessageMenu({
         aria-label="更多表情"
         disabled={pending}
         onClick={(event) => { if (deliberate(event)) setEmojiOpen(true); }}
-        className="me-[6px] grid size-[34px] shrink-0 place-items-center rounded-full bg-[#ececec] text-[#101010] dark:bg-[#3b3b3b] dark:text-[#f4f4f4]"
+        className="me-[6px] grid size-[34px] shrink-0 place-items-center rounded-full bg-secondary text-foreground"
       >
         <Glyph name="plus" size={20} />
       </button>
@@ -447,7 +448,7 @@ export function MessageMenu({
             <p
               role="alert"
               style={{ left: placement.barLeft, top: Math.max(4, placement.barTop - 30) }}
-              className="pointer-events-auto absolute rounded-full bg-white px-3 py-1 text-xs text-[#676c6c] shadow dark:bg-[#262626] dark:text-[#adadad]"
+              className="pointer-events-auto absolute rounded-full bg-card px-3 py-1 text-xs text-muted-foreground shadow"
             >
               {actionError || "表态未确认，请重试。"}
             </p>
@@ -464,7 +465,7 @@ export function MessageMenu({
               transformOrigin: own ? "top right" : "top left",
             }}
             inert={scrolled}
-            className={cn("absolute flex flex-col overflow-hidden rounded-[26px] border border-black/8 bg-[#fefefe]/95 py-1.5 shadow-[0_8px_28px_#0000002a] backdrop-blur-xl motion-safe:animate-[sprout-menu-in_320ms_cubic-bezier(0.3,1.25,0.5,1)] dark:border-white/12 dark:bg-[#282828]/95",
+            className={cn("absolute flex flex-col overflow-hidden rounded-3xl border border-border bg-[#fefefe]/95 py-1.5 shadow-[0_8px_28px_#0000002a] backdrop-blur-xl motion-safe:animate-[sprout-menu-in_320ms_cubic-bezier(0.3,1.25,0.5,1)] dark:bg-[#282828]/95",
               "motion-safe:transition-opacity motion-safe:duration-200", scrolled ? "opacity-0" : "pointer-events-auto")}
           >
             {actions.map(({ id, title, glyph, icon: Icon, destructive, run }) => (
@@ -474,8 +475,8 @@ export function MessageMenu({
                 role="menuitem"
                 data-testid={`message-menu-${id}`}
                 className={cn(
-                  "flex min-h-11 items-center gap-3 px-4 py-2 text-start text-[17px] leading-[22px] outline-none hover:bg-[#ececec] focus-visible:bg-[#ececec] dark:hover:bg-[#3b3b3b] dark:focus-visible:bg-[#3b3b3b]",
-                  destructive ? "text-[#b3263a] dark:text-[#ff5a66]" : "text-[#101010] dark:text-[#f4f4f4]",
+                  "flex min-h-11 items-center gap-3 px-4 py-2 text-start text-lg outline-none hover:bg-secondary focus-visible:bg-secondary",
+                  destructive ? "text-destructive" : "text-foreground",
                 )}
                 onClick={(event) => { if (deliberate(event)) run(); }}
               >

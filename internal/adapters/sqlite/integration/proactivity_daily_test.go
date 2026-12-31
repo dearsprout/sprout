@@ -131,6 +131,11 @@ func TestProactivityFrozenMessagesAndDailyCatchupAcrossRestart(t *testing.T) {
 	}
 	finish(retry, r)
 	restart()
+	scene, packet := observationAt(t, s, at.Add(48*time.Hour), true)
+	if scene.Kind != "ideas" || packet.NewFacts || admittedDay(t, s) <= secondDay {
+		t.Fatal("missing silent calendar pass")
+	}
+	finish(scene, packet)
 	observationAt(t, s, at.Add(50*time.Hour-time.Second), false)
 	due, check := observationAt(t, s, at.Add(50*time.Hour), true)
 	if due.Kind != "proactivity" || check.NewFacts || !check.CheckDue || admittedDay(t, s) != "" {

@@ -53,17 +53,17 @@
     <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
     <title>Sprout</title>
   </head>
-  <body class="bg-[#fcfcfc] max-md:bg-[#f8f8f8] text-[#111112] dark:bg-[#171717] dark:text-[#f4f4f4]">
+  <body class="bg-background text-base text-foreground">
     <!-- Shown from the first paint until the first page is ready (src/app/launch.ts). The Mac client has its own. -->
-    <div id="launch" aria-hidden="true" class="pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-[#fcfcfc] transition-opacity duration-[220ms] ease-out max-md:bg-[#f8f8f8] dark:bg-[#171717] in-data-native-surface:hidden">
+    <div id="launch" aria-hidden="true" class="pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-background transition-opacity duration-[220ms] ease-out in-data-native-surface:hidden">
       <svg viewBox="0 0 128 128" class="size-[116px] text-[#006efd] dark:text-[#4c9aff]"><path fill="currentColor" d="M93.76 9.03C93.42 9.07 92.11 9.21 90.84 9.33C45.41 13.86 7.99 41.23 21.4 60.13C26.04 66.68 34.37 69.77 62.94 75.54C79.05 78.8 83.33 80.12 83.77 81.97C84.77 86.19 52.36 94.37 30.66 95.37C10.87 96.28 7.05 120 26.7 119.95C38.86 119.93 71.59 111.86 87.18 105.06C114.16 93.28 120.95 72.85 101.18 62.93C94.23 59.44 87.39 57.52 64.87 52.7C46.74 48.82 43.91 47.51 46.75 44.28C52.79 37.42 78.86 29.77 96.27 29.76C104.77 29.75 109.73 25.53 109.25 18.7C108.76 11.75 102.75 8 93.76 9.03" /></svg>
     </div>
     <!-- iOS fills the status bar with the colour of an opaque bar fixed to the top edge, and blurs the page into it when
          there is none. This one is never visible (its background is clipped to text it does not have) and always has the
          colour of whatever is at the top (src/lib/canvas.ts). -->
-    <div id="status-edge" aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-0 z-[2147483647] h-3 bg-[#f8f8f8] bg-clip-text md:hidden dark:bg-[#171717]"></div>
+    <div id="status-edge" aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-0 z-[2147483647] h-3 bg-background bg-clip-text md:hidden"></div>
     <!-- The phone layout is portrait only, as the iOS app. Shown by index.css while a phone lies on its side. -->
-    <div id="turn-upright" role="alert" class="fixed inset-0 z-[2147483646] flex-col items-center justify-center gap-3 bg-[#f8f8f8] text-[17px] text-[#101010] dark:bg-[#171717] dark:text-[#f4f4f4]">
+    <div id="turn-upright" role="alert" class="fixed inset-0 z-[2147483646] flex-col items-center justify-center gap-3 bg-background text-lg text-foreground">
       <svg viewBox="0 0 24 24" aria-hidden="true" class="size-9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4" /><path d="M10.8 18.6h2.4" /></svg>
       请竖屏使用
     </div>

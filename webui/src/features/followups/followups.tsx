@@ -135,8 +135,8 @@ export function Followups({ sessionID }: { sessionID: string }) {
       <div className="flex w-full min-w-0 flex-col gap-4">
         <FeedNotificationSetting />
         <header className="flex flex-col gap-1">
-          <h1 className="text-[16px] leading-[22px] font-medium">跟进设置</h1>
-          <p id="followups-delivery-help" className="text-[13px] leading-[18px] text-[#00040996] dark:text-[#adadad]">安静时段内，提醒和跟进结果会等候送达。关闭主动跟进后，新的检查结果会静默，提醒和其他待送达消息会暂停投递。</p>
+          <h1 className="text-base font-medium">跟进设置</h1>
+          <p id="followups-delivery-help" className="text-sm text-muted-foreground">安静时段内，提醒和跟进结果会等候送达。关闭主动跟进后，新的检查结果会静默，提醒和其他待送达消息会暂停投递。</p>
         </header>
         {readFailed && <div className="flex flex-col items-start gap-2">
           <Failure message={saved ? "跟进偏好未能更新，当前显示上次读取的设置。" : "无法读取跟进偏好，请重试。"} />
@@ -145,9 +145,9 @@ export function Followups({ sessionID }: { sessionID: string }) {
           </Button>
         </div>}
         {error && <Failure message={error} />}
-        {notice && <p role="status" className="text-sm text-[#00040996] dark:text-[#adadad]">{notice}</p>}
+        {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
         {settings ? (
-          <form onSubmit={(event) => void save(event)} className="flex flex-col gap-4 rounded-[18px] border border-black/10 dark:border-white/14 bg-[#f3f4f5] dark:bg-[#2c2c2e] p-3">
+          <form onSubmit={(event) => void save(event)} className="flex flex-col gap-4 rounded-2xl border border-black/10 dark:border-white/14 bg-muted p-3">
             <FieldGroup className="gap-4">
               <Field orientation="horizontal">
                 <input
@@ -184,7 +184,7 @@ export function Followups({ sessionID }: { sessionID: string }) {
         ) : !readFailed && <Loading label="正在读取跟进偏好" />}
         <form onSubmit={(event) => void sendEvent(event)} className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">测试事件</h2>
-          <p className="text-[13px] leading-[18px] text-[#00040996] dark:text-[#adadad]">向当前会话提交一条事件，验证跟进规则。</p>
+          <p className="text-sm text-muted-foreground">向当前会话提交一条事件，验证跟进规则。</p>
           <Field>
             <FieldLabel htmlFor="event-text">事件内容</FieldLabel>
             <Input id="event-text" value={signal} maxLength={2000} onChange={(event) => setSignal(event.target.value)} required />

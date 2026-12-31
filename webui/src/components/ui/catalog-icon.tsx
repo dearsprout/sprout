@@ -8,7 +8,7 @@ export function CatalogIcon({ name, kind, desktop = false, compact = false }: Ca
   const layout = compact ? "grid size-9" : kind === "feed"
     ? desktop ? "absolute start-[14px] top-[19px] hidden size-9 md:grid" : "grid size-10"
     : desktop ? "grid size-11" : "grid size-[42px]";
-  return <span aria-hidden="true" className={`${layout} shrink-0 place-items-center ${compact ? "" : "text-[#0264d4] dark:text-[#1493ff]"}`}>
+  return <span aria-hidden="true" className={`${layout} shrink-0 place-items-center ${compact ? "" : "text-link"}`}>
     {name && name !== failed
       ? <img alt="" draggable={false} className="size-full object-contain" src={`/api/v1/icons/${encodeURIComponent(name)}`}
           onError={() => setFailed(name)} />

@@ -144,15 +144,15 @@ export function BrowserReferenceCard({ sessionID, id, title, summary, detailOpen
     <Button type="button" variant="ghost" aria-label={`查看浏览器任务 ${title}`} aria-describedby={status ? statusID : undefined} onClick={() => { if (reopens) window.open(phonePage, "_blank", "noopener,noreferrer"); else open(); }}
       style={{ borderRadius: radius }} className="flex h-auto w-full min-w-0 flex-col items-stretch gap-3 bg-[#e8e9e9] px-[14px] pt-[11px] pb-[14px] text-start whitespace-normal hover:bg-[#e0e3e2] dark:bg-[#2c2e2d] dark:hover:bg-[#333735]">
       <span className="flex min-w-0 items-center gap-2.5">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#e8f7e4] text-[#49a841] dark:bg-[#25472c] dark:text-[#a1e096]">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#e8f7e4] text-success dark:bg-[#25472c]">
           <span className="relative">
             <Globe className="size-[19px]" strokeWidth={1.8} />
             {status === "已完成" && <Check className="absolute -end-0.5 -bottom-0.5 size-[11px] rounded-full bg-[#e8f7e4] dark:bg-[#25472c]" strokeWidth={2.6} />}
           </span>
         </span>
         <span className="min-w-0 flex-1 wrap-anywhere">
-          <span className="block text-[15px] font-semibold leading-5">浏览器</span>
-          <span className="flex min-w-0 flex-wrap gap-x-1 text-[14px] font-normal leading-5 text-[#626667] dark:text-stone-300">
+          <span className="block text-base font-semibold leading-5">浏览器</span>
+          <span className="flex min-w-0 flex-wrap gap-x-1 text-base font-normal leading-5 text-muted-foreground">
             {status && <span id={statusID}>{status}</span>}
             {status && taskTitle && <span aria-hidden="true">·</span>}
             {taskTitle && <span className="min-w-0 truncate">{taskTitle}</span>}
@@ -161,10 +161,10 @@ export function BrowserReferenceCard({ sessionID, id, title, summary, detailOpen
       </span>
       {previewAvailable && <span className="relative grid aspect-[1.92] w-full place-items-center overflow-hidden rounded-lg bg-white dark:bg-[#222524]">
         {preview ? <KeptPicture src={preview} onError={() => { setPreview(""); setPreviewFailed(true); }} className="absolute inset-0 object-contain" /> : previewVisible && previewFailed ?
-          <span className="text-sm font-normal text-stone-600 dark:text-stone-300">暂时无法加载预览</span> :
+          <span className="text-sm font-normal text-muted-foreground">暂时无法加载预览</span> :
           <Globe aria-hidden="true" className="size-5 text-stone-400" />}
       </span>}
-      <span className="flex min-h-[33px] items-center justify-center rounded-full bg-white/55 px-3 text-center text-[15px] font-semibold dark:bg-white/8">
+      <span className="flex min-h-[33px] items-center justify-center rounded-full bg-white/55 px-3 text-center text-base font-semibold dark:bg-white/8">
         {reopens ? "重新打开网页" : ended && !previewAvailable ? "查看浏览器记录" : "打开浏览器"}
       </span>
     </Button>

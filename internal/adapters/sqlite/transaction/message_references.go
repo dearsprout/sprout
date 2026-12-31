@@ -29,16 +29,50 @@ func AppendCardMessage(ctx context.Context, tx *common.Tx, sessionID, workID str
 }
 
 func appendMessageWithData(ctx context.Context, tx *common.Tx, sessionID, workID string, message chatdata.Message) (string, error) {
+	// Keep only the final response bound to the streamed turn. Standalone
+	// results share its transaction, but each gets its own action target.
+	message.DeliveryPart = false
+	if message.Role == "assistant" {
+		var standalone, inline []chatdata.Card
+		for _, card := range message.Cards {
+			switch card.Kind {
+			case "app", "task", "alarm", "skin", "avatar_share":
+				standalone = append(standalone, card)
+			default:
+				inline = append(inline, card)
+			}
+		}
+		if len(standalone) > 0 {
+			message.DeliveryPart = true
+			message.Cards = inline
+			if len(inline) == 0 && strings.TrimSpace(message.Text) == "" && len(message.Attachments) == 0 && message.QuickReplies == nil && message.ReplyTo == nil {
+				message.Cards = standalone[len(standalone)-1:]
+				standalone = standalone[:len(standalone)-1]
+			}
+			for _, card := range standalone {
+				_, err := writeMessage(ctx, tx, sessionID, "", chatdata.Message{Role: "assistant", CreatedAt: message.CreatedAt, OriginRun: workID, DeliveryPart: true, Cards: []chatdata.Card{card}})
+				if err != nil {
+					return "", err
+				}
+			}
+		}
+	}
+	return writeMessage(ctx, tx, sessionID, workID, message)
+}
+
+func writeMessage(ctx context.Context, tx *common.Tx, sessionID, workID string, message chatdata.Message) (string, error) {
 	data, err := json.Marshal(struct {
-		ReplyTo      *chatdata.ReplyTo        `json:"replyTo,omitempty"`
-		Cards        []chatdata.Card          `json:"cards,omitempty"`
-		Attachments  []artifactsdata.Artifact `json:"attachments,omitempty"`
-		QuickReplies *chatdata.QuickReplies   `json:"quickReplies,omitempty"`
-	}{ReplyTo: message.ReplyTo, Cards: message.Cards, Attachments: message.Attachments, QuickReplies: message.QuickReplies})
+		DeliveryWorkID string                   `json:"deliveryWorkId,omitempty"`
+		DeliveryPart   bool                     `json:"deliveryPart,omitempty"`
+		ReplyTo        *chatdata.ReplyTo        `json:"replyTo,omitempty"`
+		Cards          []chatdata.Card          `json:"cards,omitempty"`
+		Attachments    []artifactsdata.Artifact `json:"attachments,omitempty"`
+		QuickReplies   *chatdata.QuickReplies   `json:"quickReplies,omitempty"`
+	}{DeliveryWorkID: message.OriginRun, DeliveryPart: message.DeliveryPart, ReplyTo: message.ReplyTo, Cards: message.Cards, Attachments: message.Attachments, QuickReplies: message.QuickReplies})
 	if err != nil {
 		return "", err
 	}
-	if len(message.Cards)+len(message.Attachments) == 0 && message.ReplyTo == nil && message.QuickReplies == nil {
+	if !message.DeliveryPart && len(message.Cards)+len(message.Attachments) == 0 && message.ReplyTo == nil && message.QuickReplies == nil {
 		data = nil
 	}
 	if message.ID == "" {
@@ -83,6 +117,9 @@ func messageBody(text string, cards []chatdata.Card) string {
 	}
 	var labels []string
 	for _, ref := range cards {
+		if ref.Kind == "app" || ref.Kind == "task" || ref.Kind == "skin" || ref.Kind == "avatar_share" {
+			labels = append(labels, ref.Title)
+		}
 		if ref.Kind == "alarm" {
 			labels = append(labels, "[闹钟] "+ref.Title)
 		}

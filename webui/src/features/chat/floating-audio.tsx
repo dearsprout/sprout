@@ -37,16 +37,16 @@ export function FloatingAudio({ panel, identity, mobile, open }: { panel: RefObj
   if (!underway || inView || !url || !track?.messageID) return null;
   const { messageID } = track;
   const skip = (seconds: number) => { if (duration) seekAudio(url, Math.min(Math.max(audio.time + seconds, 0), duration)); };
-  const control = "relative grid h-full w-[46px] shrink-0 place-items-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-sky-700 disabled:opacity-40 dark:focus-visible:outline-sky-400";
+  const control = "relative grid h-full w-[46px] shrink-0 place-items-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring disabled:opacity-40 dark:focus-visible:outline-sky-400";
   return <div style={{ top: mobile ? "calc(var(--top-inset) + var(--sprout-chat-header-offset, 112px))" : "calc(var(--sprout-chat-header-offset, 72px) + 24px)" }}
     className="pointer-events-none absolute inset-x-0 z-10 mx-auto w-full max-w-3xl px-4 md:px-6">
-    <div role="group" aria-label={`正在播放 ${track.name}`} data-testid="floating-audio" className="pointer-events-auto relative flex h-[72px] items-center overflow-hidden rounded-3xl border-[0.5px] border-black/20 bg-white/70 bg-clip-padding pe-1 text-[#111112] shadow-[inset_0_1px_1.5px_#ffffff,0_4px_18px_#0000001f] backdrop-blur-xl motion-safe:animate-in motion-safe:fade-in dark:border-white/20 dark:bg-[#262626]/75 dark:text-[#f4f4f4] dark:shadow-[0_4px_18px_#00000066]">
+    <div role="group" aria-label={`正在播放 ${track.name}`} data-testid="floating-audio" className="pointer-events-auto relative flex h-[72px] items-center overflow-hidden rounded-3xl border-[0.5px] border-black/20 bg-white/70 bg-clip-padding pe-1 text-foreground shadow-[inset_0_1px_1.5px_#ffffff,0_4px_18px_#0000001f] backdrop-blur-xl motion-safe:animate-in motion-safe:fade-in dark:border-white/20 dark:bg-[#262626]/75 dark:shadow-[0_4px_18px_#00000066]">
       <button type="button" data-keep-composer-focused onClick={() => open(messageID)} aria-label={`回到消息：${track.name}`}
-        className="flex h-full min-w-0 flex-1 items-center gap-2 ps-2 text-start focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400">
-        <span className="size-9 shrink-0 overflow-hidden rounded-[10px] bg-white"><AvatarPortrait avatar={identity.avatar} still className="size-full" /></span>
+        className="flex h-full min-w-0 flex-1 items-center gap-2 ps-2 text-start focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring">
+        <span className="size-9 shrink-0 overflow-hidden rounded-lg bg-white"><AvatarPortrait avatar={identity.avatar} still className="size-full" /></span>
         <span className="min-w-0">
-          <span className="block truncate text-[15px] leading-[18px] font-medium">{track.name.replace(/\.[^.]+$/, "")}</span>
-          <span className="block truncate text-[13px] leading-4 opacity-64">{identity.name}</span>
+          <span className="block truncate text-base leading-[18px] font-medium">{track.name.replace(/\.[^.]+$/, "")}</span>
+          <span className="block truncate text-sm leading-4 opacity-64">{identity.name}</span>
         </span>
       </button>
       <button type="button" data-keep-composer-focused className={control} disabled={!duration} aria-label="后退 15 秒" onClick={() => skip(-15)}><Skip back /></button>
@@ -55,7 +55,7 @@ export function FloatingAudio({ panel, identity, mobile, open }: { panel: RefObj
       </button>
       <button type="button" data-keep-composer-focused className={control} disabled={!duration} aria-label="前进 15 秒" onClick={() => skip(15)}><Skip /></button>
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-current/5">
-        <span style={{ width: `${duration ? Math.min(audio.time / duration, 1) * 100 : 0}%` }} className="block h-full bg-[#0264d4] dark:bg-[#1493ff]" />
+        <span style={{ width: `${duration ? Math.min(audio.time / duration, 1) * 100 : 0}%` }} className="block h-full bg-primary" />
       </span>
     </div>
   </div>;

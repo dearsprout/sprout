@@ -366,6 +366,9 @@ func (g *generation) openWorkspace(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("open workspace file service: %w", err)
 	}
+	if _, err := identity.SyncDefaultMedia(fileService); err != nil {
+		g.log.WarnContext(ctx, "sync built-in avatar files", telemetry.FailureAt("avatar.sync", err))
+	}
 	fileContext, stopFiles := context.WithCancel(ctx)
 	filesDone := make(chan struct{})
 	go func() { defer close(filesDone); fileService.Watch(fileContext) }()

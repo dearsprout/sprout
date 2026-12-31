@@ -168,10 +168,10 @@ func TestVoiceChatToolParity(t *testing.T) {
 	scheduled := strings.Fields(`artifact.edit artifact.list artifact.read artifact.write browser.find
         browser.lookup_citation_url browser.open browser.search connector.invoke connector.list_commands
         connector.search cron.create cron.delete cron.get cron.list cron.pause cron.resume cron.run
-        cron.update file.edit file.read file.write followup.get followup.set goal.create
+        cron.update file.apply_patch file.edit file.read file.write followup.get followup.set goal.create
         goal.create_entry goal.get goal.list goal.search goal.set_status goal.update memory.get memory.search
         onboarding.update_identity skill.open skill.read subagent.close subagent.list subagent.send
-        subagent.spawn tool.load tracking.create tracking.create_entry tracking.get
+        subagent.spawn tool.exec tool.load tracking.create tracking.create_entry tracking.get
         tracking.list tracking.search tracking.set_status tracking.update
         watcher.create watcher.delete watcher.disable watcher.dry_run watcher.enable watcher.get watcher.list watcher.list_runs watcher.update`)
 	for _, sub := range []workdata.Submission{

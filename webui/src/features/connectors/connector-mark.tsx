@@ -41,7 +41,7 @@ export function ConnectorMark({ connector, size, className }: { connector: Pick<
   const image = (src: string, className: string) => <ConnectorImage key={src} src={src} size={size} className={className} onError={() => setFailed(url)} />;
   return <span aria-hidden="true" data-connector-icon={showsIcon ? "brand" : "initial"}
     style={{ width: size, height: size, borderRadius: size * 0.27, fontSize: size * 0.44 }}
-    className={cn("grid shrink-0 place-items-center overflow-hidden bg-[#f4f4f6] font-semibold text-[#111112] dark:bg-[#1a1a1a] dark:text-[#f4f4f4]", className)}>
+    className={cn("grid shrink-0 place-items-center overflow-hidden bg-[#f4f4f6] font-semibold text-foreground dark:bg-[#1a1a1a]", className)}>
     {showsIcon && url ? <>
       {image(url, darkUrl ? "dark:hidden" : "")}
       {darkUrl && image(darkUrl, "hidden dark:block")}

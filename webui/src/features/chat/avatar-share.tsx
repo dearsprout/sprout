@@ -13,7 +13,7 @@ import { canDownload, downloadFile, shareFile } from "@/lib/download-file";
 import { copyImage } from "@/features/library/media-actions";
 import { cn } from "@/lib/utils";
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const plates = ["linear-gradient(160deg,#ffe3ec,#ffc6d6)", "linear-gradient(160deg,#ffe9d6,#ffd0ac)"];
 
 const stateNames: Record<AvatarMotionState, string> = { idle: "待机", working: "工作中", making_something: "创作中", waking: "唤醒", milestone_level_up: "庆祝" };
@@ -42,7 +42,7 @@ export function AvatarShareCard({ reference, sessionID, mobile, radius, fill, wo
   const owner = reference.sessionId ?? sessionID;
   return <li className="flex w-[340px] max-w-full flex-col items-start gap-2">
     {picture && <button type="button" disabled={owner !== sessionID} aria-label="查看新头像" data-attachment={picture} data-keep-composer-focused onMouseDown={keepComposerFocus}
-      onClick={() => open(picture)} className={cn("relative block size-[218px] max-w-full overflow-hidden rounded-[20px]", focus)}>
+      onClick={() => open(picture)} className={cn("relative block size-[218px] max-w-full overflow-hidden rounded-2xl", focus)}>
       <KeptPicture src={api.artifactURL(owner, picture, true)} className="size-full" />
       {idle && <LoopingAvatarVideo src={idle.video} className="absolute inset-0 size-full" />}
     </button>}
@@ -50,7 +50,7 @@ export function AvatarShareCard({ reference, sessionID, mobile, radius, fill, wo
       <p className="font-semibold">{reference.title}</p>
       {reference.summary && <p className="mt-0.5">{reference.summary}</p>}
       {picture && <button type="button" data-keep-composer-focused onMouseDown={keepComposerFocus} onClick={() => setSharing(true)}
-        className={cn("mt-3 min-h-11 w-full rounded-full bg-white text-[16px] font-semibold text-[#101010] dark:bg-white/14 dark:text-[#f4f4f4]", focus)}>分享头像</button>}
+        className={cn("mt-3 min-h-11 w-full rounded-full bg-white text-base font-semibold text-foreground dark:bg-white/14", focus)}>分享头像</button>}
     </div>
     {sharing && picture && <AvatarShareSheet mobile={mobile} close={() => setSharing(false)}
       pictures={clips.length ? clips.map(({ state, still, video }) => ({ still, video, name: stateNames[state] }))
@@ -82,28 +82,28 @@ function AvatarShareSheet({ pictures, mobile, close }: { pictures: SharePicture[
   ] as const;
 
   const body = <div className="flex h-full min-h-0 flex-col">
-    <p aria-hidden="true" className="px-4 pt-[20px] pe-16 text-[22px] leading-7 font-semibold">{title}</p>
+    <p aria-hidden="true" className="px-4 pt-[20px] pe-16 text-2xl leading-7 font-semibold">{title}</p>
     <div role="group" aria-label="头像图片" tabIndex={0} onScroll={(event) => {
       const { scrollLeft, clientWidth } = event.currentTarget;
       if (clientWidth) setPage(Math.min(pictures.length - 1, Math.max(0, Math.round(scrollLeft / clientWidth))));
     }} className="mt-4 flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain outline-none [scrollbar-width:none]">
       {pictures.map(({ still, video, name }, index) => <div key={still + name} className="grid h-full w-full shrink-0 snap-center grid-rows-[minmax(0,1fr)] place-items-center px-4">
-        <div style={{ backgroundImage: plates[index % plates.length] }} className="grid aspect-[4/5] h-full max-h-[420px] max-w-full place-items-center rounded-[28px]">
-          <div className="relative aspect-square w-[70%] overflow-hidden rounded-[24px] shadow-[0_10px_30px_#00000024]">
+        <div style={{ backgroundImage: plates[index % plates.length] }} className="grid aspect-[4/5] h-full max-h-[420px] max-w-full place-items-center rounded-3xl">
+          <div className="relative aspect-square w-[70%] overflow-hidden rounded-3xl shadow-[0_10px_30px_#00000024]">
             <img src={still} alt={name} draggable={false} className="size-full object-cover" />
             {video && index === page && <LoopingAvatarVideo src={video} className="absolute inset-0 size-full" />}
           </div>
         </div>
       </div>)}
     </div>
-    {current.video && <p aria-hidden="true" className="mt-3 text-center text-[15px] text-black/55 dark:text-white/60">{current.name}</p>}
+    {current.video && <p aria-hidden="true" className="mt-3 text-center text-base text-black/55 dark:text-white/60">{current.name}</p>}
     {pictures.length > 1 && <div aria-hidden="true" className="mt-3 flex justify-center gap-1.5">
       {pictures.map(({ still, name }, index) => <span key={still + name} className={cn("size-[7px] rounded-full", index === page ? "bg-current" : "bg-current/20")} />)}
     </div>}
     <ul className="mt-4 flex gap-2 border-t border-black/6 px-4 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] dark:border-white/10">
       {actions.map((action) => <li key={action.label}>
-        <button type="button" disabled={busy} className="flex w-[80px] flex-col items-center gap-2 text-[13px] leading-[17px] disabled:opacity-50" onClick={() => void run(action.run)}>
-          <span className="grid size-[58px] place-items-center rounded-full bg-black/5 dark:bg-white/10"><Glyph name={action.icon} size={24} /></span>
+        <button type="button" disabled={busy} className="flex w-[80px] flex-col items-center gap-2 text-sm leading-[17px] disabled:opacity-50" onClick={() => void run(action.run)}>
+          <span className="grid size-[58px] place-items-center rounded-full bg-accent"><Glyph name={action.icon} size={24} /></span>
           {action.label}
         </button>
       </li>)}
@@ -113,7 +113,7 @@ function AvatarShareSheet({ pictures, mobile, close }: { pictures: SharePicture[
 
   if (mobile) return <DetentSheet title={title} description="左右滑动选择一张头像" rest={0.76} grows={false} scrolls={false} close={close} closeLabel="关闭分享">{body}</DetentSheet>;
   return <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
-    <DialogContent className="h-[min(640px,86dvh)] max-w-[420px] overflow-hidden rounded-[26px] p-0">
+    <DialogContent className="h-[min(640px,86dvh)] max-w-[420px] overflow-hidden rounded-3xl p-0">
       <DialogTitle className="sr-only">{title}</DialogTitle>
       <DialogDescription className="sr-only">左右滑动选择一张头像</DialogDescription>
       {body}

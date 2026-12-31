@@ -167,10 +167,10 @@ func TestConcurrentReviewsAndDesignUsePinnedInputs(t *testing.T) {
 			return "[建议] 间距\nVERDICT: pass", nil
 		case "pinned:app-builder/review-security":
 			var payload map[string]json.RawMessage
-			if len(i.Images) != 0 || json.Unmarshal([]byte(i.Text()), &payload) != nil || len(payload) != 4 || string(payload["plan"]) != `{"capabilities":[]}` || payload["brief"] == nil || payload["source"] == nil || payload["mode"] == nil {
+			if len(i.Images) != 0 || json.Unmarshal([]byte(i.Text()), &payload) != nil || len(payload) != 5 || string(payload["answer"]) != `"按月"` || string(payload["plan"]) != `{"capabilities":[]}` || payload["brief"] == nil || payload["source"] == nil || payload["mode"] == nil {
 				t.Errorf("security input: %s", i.Text())
 			}
-			return "[必须修复] 违规外发\nVERDICT: reject", nil
+			return "[必须修复] 违规外发\nVERDICT: block", nil
 		case "pinned:app-builder/visual-check":
 			if len(i.Images) != 4 || strings.Contains(i.Text(), "手写体") || !strings.Contains(i.Text(), `"design_review":true`) {
 				t.Error("design context")
@@ -204,7 +204,7 @@ func TestIndependentInputDigestsRepairAndExit(t *testing.T) {
 	x.ObserveImages = func(_ context.Context, q observation.Task) (string, error) {
 		content = append(content, q)
 		if len(content) == 1 {
-			return "[必须修复] 旧版\nVERDICT: reject", nil
+			return "[必须修复] 旧版\nVERDICT: block", nil
 		}
 		return "[建议] 增加留白\nVERDICT: pass", nil
 	}
@@ -290,7 +290,7 @@ func TestEachReviewRepairsFromItsLastCompletedSource(t *testing.T) {
 		return "", context.Canceled // provider stopped, parent is still live
 	}
 	x.ObserveText = func(context.Context, observation.Task) (string, error) {
-		return "[必须修复] 外发\nVERDICT: reject", nil
+		return "[必须修复] 外发\nVERDICT: block", nil
 	}
 	r := runAudit(t, x, 2)
 	if r.Reviews.Content.Status != "incomplete" || r.Reviews.Security.Status != "rejected" ||
@@ -383,14 +383,14 @@ func TestReviewLimitsStopBeforeAnotherModelRequest(t *testing.T) {
 				if mode == "incomplete" {
 					return passReview(ctx, q)
 				}
-				return "[必须修复] 内容遗漏\nVERDICT: reject", nil
+				return "[必须修复] 内容遗漏\nVERDICT: block", nil
 			}
 			x.ObserveText = func(context.Context, observation.Task) (string, error) {
 				text++
 				if mode == "incomplete" {
 					return "", context.DeadlineExceeded
 				}
-				return "[建议] 美化\n[必须修复] 外发\nVERDICT: reject", nil
+				return "[建议] 美化\n[必须修复] 外发\nVERDICT: block", nil
 			}
 			if mode == "incomplete" {
 				limit, reason = incompleteLimit, errReviewIncomplete
@@ -413,10 +413,10 @@ func TestReviewLimitsStopBeforeAnotherModelRequest(t *testing.T) {
 				t.Fatal("bad settlement", f.out, f.reason, vision, text)
 			}
 			if mode == "incomplete" {
-				if f.b.Rejections != 0 || f.b.IncompleteReviews != 2 || f.out.Summary != incompleteSummary || !f.b.ContentReview.Passed() || text != 2 || f.captures != 1 {
+				if f.b.Rejections != 0 || f.b.IncompleteReviews != 2 || !strings.Contains(f.out.Summary, "安全审查超时") || !f.b.ContentReview.Passed() || text != 2 || f.captures != 1 {
 					t.Fatal("lost completed review", f.b)
 				}
-			} else if f.b.Rejections != 3 || f.b.IncompleteReviews != 0 || !strings.Contains(f.out.Summary, "内容遗漏") || !strings.Contains(f.out.Summary, "外发") || strings.Contains(f.out.Summary, "美化") || text != 1 {
+			} else if f.b.Rejections != 2 || f.b.IncompleteReviews != 0 || !strings.Contains(f.out.Summary, "内容遗漏") || !strings.Contains(f.out.Summary, "外发") || strings.Contains(f.out.Summary, "美化") || text != 1 {
 				t.Fatal("wrong combined rejection", f.out, f.b)
 			}
 		})
@@ -469,5 +469,163 @@ func TestPartialReviewSurvivesCancelAndLostLease(t *testing.T) {
 				t.Fatal("bad recovery", err, f.captures)
 			}
 		})
+	}
+}
+
+func TestFirstRejectionRequiresRepairBeforeFailureExit(t *testing.T) {
+	report := Report{
+		Phase: "验证",
+		Reviews: &Reviews{
+			Content:  appsdata.ReviewResult{Status: appsdata.ReviewPassed},
+			Security: appsdata.ReviewResult{Status: appsdata.ReviewRejected, Issues: []string{"[必须修复] index.html:12 将凭据发送到无关站点"}},
+		},
+	}
+	failArgs := `{"status":"failure","summary":"安全审查未通过","verification_notes":"源码走查与实测核验"}`
+	b := appsdata.Build{Rejections: 1, EditsSinceAudit: 0, Diagnostics: json.RawMessage(encode(report))}
+	if _, err := parseExit(failArgs, b); err == nil || !strings.Contains(err.Error(), "首次审查未通过") {
+		t.Fatalf("expected repair guard on first rejection without edit, got %v", err)
+	}
+	b.EditsSinceAudit = 1
+	if _, err := parseExit(failArgs, b); err != nil {
+		t.Fatalf("expected failure allowed after edit, got %v", err)
+	}
+	b.EditsSinceAudit = 0
+	b.Rejections = 2
+	if _, err := parseExit(failArgs, b); err != nil {
+		t.Fatalf("expected failure allowed on second rejection, got %v", err)
+	}
+}
+
+func TestConflictingSecurityReportRetriesOnlySecurity(t *testing.T) {
+	x, f := newReview(t)
+	x.build.Answer = "只在本机展示"
+	x.ObserveImages = passReview
+	calls := 0
+	x.ObserveText = func(ctx context.Context, q observation.Task) (string, error) {
+		calls++
+		if !strings.Contains(q.Input[0].Text(), `"answer":"只在本机展示"`) {
+			t.Error("missing clarification")
+		}
+		if calls == 1 {
+			return "[必须修复] textContent 安全，撤回此条。\nVERDICT: pass", nil
+		}
+		return passReview(ctx, q)
+	}
+	if _, err := x.audit(t.Context(), auditCall(1), nil); err != nil || f.b.SecurityReview != nil || !f.b.ContentReview.Passed() || f.b.Rejections != 0 || f.b.IncompleteReviews != 1 || f.b.AuditDigest != "" {
+		t.Fatalf("invalid report counted or cached: %v", err)
+	}
+	x.ObserveImages = func(context.Context, observation.Task) (string, error) {
+		t.Error("completed review repeated")
+		return "", nil
+	}
+	if _, err := x.audit(t.Context(), auditCall(2), nil); err != nil || !f.b.Reviewed() || calls != 2 || f.captures != 1 || f.b.Rejections != 0 {
+		t.Fatalf("retry failed: %v", err)
+	}
+}
+
+func TestImprovementRequiresCompletedSecondReview(t *testing.T) {
+	for _, role := range []string{contentID, securityID} {
+		t.Run(role, func(t *testing.T) {
+			x, f := newReview(t)
+			calls := 0
+			minor := func(context.Context, observation.Task) (string, error) {
+				calls++
+				return "[需改进] 次要说明文字换行\nVERDICT: improve", nil
+			}
+			if role == contentID {
+				x.ObserveImages = minor
+			} else {
+				x.ObserveText = minor
+			}
+			first := runAudit(t, x, 1)
+			if first.Reviews.Released || f.b.Rejections != 1 || f.b.Reviewed() {
+				t.Fatal("first review released")
+			}
+			replay := auditCall(1)
+			replay.InFlight = &rttool.Annotations{Idempotent: true}
+			if out, err := x.audit(t.Context(), replay, nil); err != nil || !out.IsError || calls != 1 {
+				t.Fatal("replay counted as repair")
+			}
+			second := runAudit(t, x, 2)
+			if !second.Reviews.Released || !f.b.Reviewed() || calls != 2 || !strings.Contains(second.Hint, "允许交付") {
+				t.Fatal("missing independent second review", second, calls)
+			}
+			if _, err := parseExit(successArgs, f.b); err != nil {
+				t.Fatal(err)
+			}
+			it := agent.Assistant("", rttool.Call{ToolCall: llm.ToolCall{ID: "exit", Name: exit, Arguments: successArgs}})
+			if v, err := x.validate(t.Context(), it); err != nil || v.Hint != "" || len(v.Structured) == 0 {
+				t.Fatal(err, v)
+			}
+			f.b.Rejections = 0
+			if f.b.Reviewed() {
+				t.Fatal("release without first rejection")
+			}
+		})
+	}
+}
+
+func TestImprovementNeverOverridesSecurityOrTimeout(t *testing.T) {
+	for _, unsafe := range []string{"[必须修复] 泄露凭据\nVERDICT: block", "[必须修复] 泄露凭据\nVERDICT: improve", "VERDICT: improve", "[需改进] 缺陷\nVERDICT: pass", ""} {
+		x, f := newReview(t)
+		x.ObserveImages = func(context.Context, observation.Task) (string, error) {
+			return "[需改进] 次要排版\nVERDICT: improve", nil
+		}
+		runAudit(t, x, 1)
+		f.html = `<!doctype html><html lang="zh-CN"><head></head><body>修改后</body></html>`
+		x.ObserveText = func(context.Context, observation.Task) (string, error) {
+			if unsafe == "" {
+				return "", context.DeadlineExceeded
+			}
+			return unsafe, nil
+		}
+		r := runAudit(t, x, 2)
+		if r.Reviews.Released || f.b.Reviewed() || f.b.AuditDigest != "" {
+			t.Fatal("unsafe release", unsafe)
+		}
+		if _, err := parseExit(successArgs, f.b); err == nil {
+			t.Fatal("accepted unsafe exit")
+		}
+	}
+}
+
+func TestReviewFeedbackStartsWithImpact(t *testing.T) {
+	b := appsdata.Build{ContentReview: &appsdata.ReviewRecord{ReviewResult: appsdata.ReviewResult{Status: appsdata.ReviewRejected, Issues: []string{"[必须修复] 底栏挡住返程日期。index.html:18 padding-bottom 不足。"}}}}
+	got := rejectedSummary(b)
+	if !strings.Contains(got, "底栏挡住返程日期") || strings.Contains(got, "index.html") || !strings.Contains(got, "未发布") {
+		t.Fatal(got)
+	}
+}
+
+func (f *reviewFixture) AppBuildSource(context.Context, appsdata.Brief) (dynamicdata.Source, string, dynamicdata.Definition, error) {
+	return dynamicdata.Source{HTML: "<div>旧</div>", InitialState: json.RawMessage(`{"private":true}`)}, "v1", dynamicdata.Definition{}, nil
+}
+
+func TestEditReviewAndPlanningScope(t *testing.T) {
+	x, _ := newReview(t)
+	x.build.Brief.AppID = "existing"
+	x.build.Base = "v1"
+	src := dynamicdata.Source{HTML: "<div>新</div>"}
+	requests, err := x.reviewRequests(t.Context(), src, "digest", nil, Report{}, &Reviews{})
+	if err != nil || len(requests) != 2 {
+		t.Fatal(err, len(requests))
+	}
+	for _, r := range requests {
+		var p struct {
+			Diff []change `json:"published_diff"`
+		}
+		if err := json.Unmarshal([]byte(r.task.Input[0].Text()), &p); err != nil || len(p.Diff) != 1 || p.Diff[0].Before != "旧" || p.Diff[0].After != "新" {
+			t.Fatal(err, p)
+		}
+	}
+	x.build.Plan = nil
+	path := x.dir() + "index.html"
+	if !x.allowBatch(path, "read") || x.allowBatch("apps/other/index.html", "read") {
+		t.Fatal("wrong read scope")
+	}
+	for _, op := range []string{"write", "edit", "add", "delete", "patch"} {
+		if x.allowBatch(path, op) {
+			t.Fatal(op)
+		}
 	}
 }

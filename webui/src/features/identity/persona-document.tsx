@@ -25,15 +25,15 @@ const documents = {
   soul: { filename: "SOUL.md", description: "人设记录助理在对话中遵循的价值观和行事习惯。" },
   memory: { filename: "MEMORY.md", description: "这里保存助理可在后续对话中参考的长期资料。你可以直接修改或移除其中的信息。" },
 } as const;
-const helperText = "text-sm text-stone-600 dark:text-stone-300";
+const helperText = "text-sm text-muted-foreground";
 // The desktop document toolbar (1200 × 800): 36 × 37 buttons in three groups, centred over the page, with thin rules between.
 const formatGroups = [
   [{ format: "bold", label: "粗体", icon: Bold, weight: 2.6 }, { format: "italic", label: "斜体", icon: Italic, weight: 2 }],
   [{ format: "h1", label: "标题 1", icon: Heading1, weight: 2 }, { format: "h2", label: "标题 2", icon: Heading2, weight: 2 }, { format: "h3", label: "标题 3", icon: Heading3, weight: 2 }],
   [{ format: "bullet", label: "点符清单", icon: List, weight: 2 }, { format: "number", label: "编号清单", icon: ListOrdered, weight: 2 }],
 ] as const;
-const toolButton = "h-[37px] w-9 rounded-full p-0 text-[#111112] hover:bg-[#f3f4f5] dark:text-[#f4f4f4] dark:hover:bg-[#2c2c2e]";
-const documentText = "text-[16px] leading-[23px] text-[#111112] dark:text-[#f4f4f4]";
+const toolButton = "h-[37px] w-9 rounded-full p-0 text-foreground hover:bg-muted";
+const documentText = "text-base leading-[23px] text-foreground";
 
 type DocumentState =
   | { kind: "loading" }
@@ -294,7 +294,7 @@ export function PersonaDocumentDialog({ id, updateIdentity, trigger, close, onRe
 
   const about = desktop
     // Each file opens with a grey, left-ruled note about what the file is.
-    ? <blockquote className="border-s-[3px] border-[#e5e5e5] ps-[22px] text-[16px] leading-[23px] text-[#686a6d] dark:border-[#3a3a3c] dark:text-[#adadad]">
+    ? <blockquote className="border-s-[3px] border-[#e5e5e5] ps-[22px] text-base leading-[23px] text-muted-foreground dark:border-[#3a3a3c]">
       {documents[id].description} 这段说明不会写入文件。
     </blockquote>
     : <p className={cn("italic leading-relaxed", helperText)}>
@@ -310,7 +310,7 @@ export function PersonaDocumentDialog({ id, updateIdentity, trigger, close, onRe
   };
 
   const desktopHeader = <header className="relative flex h-[59px] shrink-0 items-start ps-5 pe-3 pt-[11px]">
-    <DialogTitle className="flex h-[37px] min-w-0 items-center truncate text-[15px] leading-5 font-medium text-[#111112] dark:text-[#f4f4f4]">{title}</DialogTitle>
+    <DialogTitle className="flex h-[37px] min-w-0 items-center truncate text-base leading-5 font-medium text-foreground">{title}</DialogTitle>
     {document?.editable && <div role="toolbar" aria-label="格式" className="absolute start-1/2 top-[11px] flex -translate-x-1/2 items-center gap-0.5">
       {formatGroups.map((group, index) => <Fragment key={index}>
         {index > 0 && <span aria-hidden="true" className="mx-[5px] h-4 w-px bg-[#e5e5e5] dark:bg-[#3a3a3c]" />}
@@ -349,7 +349,7 @@ export function PersonaDocumentDialog({ id, updateIdentity, trigger, close, onRe
       }}
       className={desktop
         ? "top-0 right-0 bottom-0 left-[78px] flex h-auto w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-white p-0 shadow-none ring-0 dark:bg-[#171717]"
-        : cn("flex min-h-0 flex-col gap-0 bg-[#f8f8f8] dark:bg-[#171717]", detents.className, sheetContentMotion)}>
+        : cn("flex min-h-0 flex-col gap-0 bg-background", detents.className, sheetContentMotion)}>
       <DialogDescription className="sr-only">查看和编辑助理文档</DialogDescription>
       {desktop ? desktopHeader : (
         <header className="grid shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-4 pt-[var(--bar-inset)] pb-3">
@@ -402,7 +402,7 @@ export function PersonaDocumentDialog({ id, updateIdentity, trigger, close, onRe
             spellCheck={false} autoCorrect="off" autoCapitalize="off" disabled={saveState === "saving"} autoFocus={desktop && !pendingFormat.current}
             className={desktop
               ? cn("mx-auto min-h-0 w-full max-w-[720px] flex-1 resize-none bg-transparent pb-20 outline-none", documentText)
-              : "mx-auto min-h-0 w-full max-w-3xl flex-1 resize-none bg-transparent py-2 font-mono text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:focus-visible:ring-sky-400"} />
+              : "mx-auto min-h-0 w-full max-w-3xl flex-1 resize-none bg-transparent py-2 font-mono text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring"} />
           {!desktop && <Button type="button" size="sm" variant="quiet" className="mt-1 self-center" onClick={() => exit("edit")}
             disabled={Boolean(saveState)}>取消编辑</Button>}
         </div>

@@ -12,6 +12,8 @@ import (
 type Arguments map[string]json.RawMessage
 type Field struct {
 	Name, Kind        string
+	Alias             string
+	Positive          bool
 	Required, Literal bool
 	MaxBytes          int // Optional per-string limit. Zero keeps the standard 64 KiB cap.
 	Schema            map[string]any
@@ -46,6 +48,16 @@ func ValidateArguments(fields []Field, a Arguments) (Arguments, error) {
 	checked := 0
 	for _, f := range fields {
 		value, ok := a[f.Name]
+		if f.Alias != "" && a.Has(f.Alias) {
+			if ok {
+				return nil, InputError("conflicting " + f.Name)
+			}
+			a = maps.Clone(a)
+			value = a[f.Alias]
+			ok = true
+			a[f.Name] = value
+			delete(a, f.Alias)
+		}
 		if !ok {
 			if f.Required {
 				return nil, InputError("missing " + f.Name)
@@ -53,6 +65,9 @@ func ValidateArguments(fields []Field, a Arguments) (Arguments, error) {
 			continue
 		}
 		checked++
+		if f.Positive && a.Integer(f.Name) < 1 {
+			return nil, InputError(f.Name + " must be positive")
+		}
 		valid := false
 		switch f.Kind {
 		case "string", "nullable_string":

@@ -24,6 +24,8 @@ type stubStore struct {
 	artifactModifiedAt string
 }
 
+func (*stubStore) SessionEventCursor(context.Context, string) (int64, error) { return 0, nil }
+
 func (s *stubStore) Submit(_ context.Context, sub workdata.Submission) (workdata.Work, error) {
 	if sub.ModelRequest != nil {
 		model, err := sub.ModelRequest.Resolve()
@@ -141,6 +143,12 @@ func TestLANRequestValidation(t *testing.T) {
 		{"wrong host", "192.168.1.6:8780", "external.example:8780", "", http.StatusForbidden},
 		{"wrong port", "192.168.1.6:8780", "192.168.1.6:80", "", http.StatusForbidden},
 		{"cross origin", "192.168.1.6:8780", "192.168.1.6:8780", "http://external.example", http.StatusForbidden},
+		{"corporate 30.x exact", "30.12.34.56:8780", "30.12.34.56:8780", "http://30.12.34.56:8780", http.StatusOK},
+		{"corporate 30.x wrong host", "30.12.34.56:8780", "30.12.34.57:8780", "", http.StatusForbidden},
+		{"wildcard loopback ip", "0.0.0.0:8780", "127.0.0.1:8780", "http://127.0.0.1:8780", http.StatusOK},
+		{"wildcard localhost", "0.0.0.0:8780", "localhost:8780", "http://localhost:8780", http.StatusOK},
+		{"wildcard wrong port", "0.0.0.0:8780", "127.0.0.1:9999", "", http.StatusForbidden},
+		{"wildcard external domain", "0.0.0.0:8780", "external.example:8780", "", http.StatusForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handler := newTestServer(&stubStore{}, Config{ListenAddress: tc.listen})

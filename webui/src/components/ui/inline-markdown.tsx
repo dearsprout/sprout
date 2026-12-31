@@ -11,7 +11,7 @@ export function InlineMarkdown({ text, className, linkClassName }: { text: strin
   return <span className={cn("whitespace-pre-wrap wrap-anywhere", className)}>{parse(text, linkClassName ?? defaultLink, "m")}</span>;
 }
 
-const defaultLink = "text-[#0264d4] underline-offset-2 hover:underline dark:text-[#1493ff]";
+const defaultLink = "text-link underline-offset-2 hover:underline";
 
 type Rule = { open: string; close: string; render: (children: ReactNode, key: string) => ReactNode };
 const pairs: Rule[] = [

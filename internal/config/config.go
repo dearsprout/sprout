@@ -36,6 +36,7 @@ type Config struct {
 	InstanceID       string
 	WorkspaceDir     string
 	Listen           string
+	Auth             string
 	HTTPS            bool
 	DatabasePath     string
 	SkillsDir        string
@@ -135,6 +136,13 @@ func (l Loader) Load(home, path string, overrides map[string]string) (Config, er
 	if err != nil {
 		return Config{}, err
 	}
+	auth := strings.ToLower(strings.TrimSpace(get("SPROUT_AUTH")))
+	if auth == "" {
+		auth = "auto"
+	}
+	if auth != "auto" && auth != "required" && auth != "off" {
+		return Config{}, errors.New("SPROUT_AUTH must be auto, required or off")
+	}
 	https := get("SPROUT_HTTPS")
 	if https != "" && https != "true" && https != "false" {
 		return Config{}, errors.New("SPROUT_HTTPS must be true or false")
@@ -153,7 +161,7 @@ func (l Loader) Load(home, path string, overrides map[string]string) (Config, er
 	ip := net.ParseIP(host)
 	port, portErr := strconv.ParseUint(service, 10, 16)
 	if !localnet.ListenIP(ip) || portErr != nil {
-		return Config{}, errors.New("SPROUT_LISTEN must be a loopback or private IP address and numeric port")
+		return Config{}, errors.New("SPROUT_LISTEN must be a valid local IP address (or 0.0.0.0 / ::) and numeric port")
 	}
 	listen = net.JoinHostPort(ip.String(), strconv.FormatUint(port, 10))
 
@@ -196,7 +204,7 @@ func (l Loader) Load(home, path string, overrides map[string]string) (Config, er
 		Sources: sources, CLI: cli,
 		ExternalAccess: file.ExternalAccess, Runtimes: file.Runtimes, LocalSpeech: file.LocalSpeech,
 		Secrets: secrets, ConfigPath: path, ConfigRevision: file.revision, ModelOverride: get("SPROUT_ROLES") != "", Overrides: overrides, Security: security, ModelProviders: providers, ProviderOverrides: providerOverrides,
-		Home: home, CacheRoot: cacheRoot, WorkspaceDir: workspaceDir, Listen: listen, HTTPS: https == "true", DatabasePath: filepath.Clean(databasePath),
+		Home: home, CacheRoot: cacheRoot, WorkspaceDir: workspaceDir, Listen: listen, Auth: auth, HTTPS: https == "true", DatabasePath: filepath.Clean(databasePath),
 		SkillsDir: get("SPROUT_SKILLS_DIR"), BrowserPath: browserPath, BrowserUserAgent: browserUserAgent, Parameters: parameters,
 	}
 	if err := cfg.resolveSelections(entries); err != nil {
@@ -204,4 +212,18 @@ func (l Loader) Load(home, path string, overrides map[string]string) (Config, er
 	}
 	cfg.InstanceID, err = cfg.ReadInstanceID()
 	return cfg, err
+}
+
+// DirectAuthEnabled reports whether direct connections to the listener require
+// access-token authentication. Under the default "auto" policy, every
+// non-loopback listener requires authentication while loopback stays open.
+func (c Config) DirectAuthEnabled() bool {
+	switch c.Auth {
+	case "off":
+		return false
+	case "required":
+		return true
+	default:
+		return !localnet.IsLoopbackListen(c.Listen)
+	}
 }

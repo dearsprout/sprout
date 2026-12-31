@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/dearsprout/sprout/internal/runtime/agent"
@@ -86,7 +87,12 @@ func (x *execution) step(ctx context.Context) error {
 		}
 	}
 	ctx = agent.WithSnapshot(ctx, agent.Snapshot{Cursor: *cp, Items: x.input})
-	response, err := plan.complete(ctx, x.a, x.in.RunID, cp.Steps+1, stream)
+	attempt, stop := x.interruptible(ctx)
+	response, err := plan.complete(attempt, x.a, x.in.RunID, cp.Steps+1, stream)
+	stop(nil)
+	if errors.Is(context.Cause(attempt), agent.ErrInput) && ctx.Err() == nil {
+		return agent.ErrInput
+	}
 	if err != nil {
 		var protocol *llm.ProtocolError
 		if x.a.Output == nil || x.a.Output.Validate == nil || !(errors.Is(err, llm.ErrEmptyReply) || errors.As(err, &protocol) && protocol.Kind == llm.ThinkingOnly) {
@@ -240,4 +246,25 @@ func (x *execution) CanRetry(err error) bool {
 	var protocol *llm.ProtocolError
 	f := x.finalPolicy()
 	return f != nil && f.RetryProvider && !errors.As(err, &protocol)
+}
+
+// Only the private inference attempt is interruptible. The main loop reads
+// committed input and resumes with the same tool receipts and run lease.
+func (x *execution) interruptible(ctx context.Context) (context.Context, context.CancelCauseFunc) {
+	attempt, cancel := context.WithCancelCause(ctx)
+	for i, source := range x.a.Sources {
+		waiter, ok := source.(interface {
+			WaitForInput(context.Context, int64) bool
+		})
+		if !ok {
+			continue
+		}
+		after := x.cp.Offsets[strconv.Itoa(i+1)]
+		go func() {
+			if waiter.WaitForInput(attempt, after) {
+				cancel(agent.ErrInput)
+			}
+		}()
+	}
+	return attempt, cancel
 }

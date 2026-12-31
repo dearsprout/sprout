@@ -114,6 +114,9 @@ func (p inference) complete(ctx context.Context, a *agent.Agent, id string, step
 			req.System += p.Notice()
 		}
 		result, events, err := infer(ctx, a, p.Client, req, attempt, sink)
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		if err == nil && (p.Withhold == nil || !p.Withhold(result.Message)) {
 			for _, e := range events {
 				if err = send(e); err != nil {

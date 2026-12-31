@@ -6,11 +6,11 @@ import { isPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 /** iOS `SheetActionStyle` and `SheetCancelStyle`: the filled capsule at the end of a sheet, and the plain choice under it. */
-const action = "flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 py-2 text-center text-[17px] font-semibold outline-offset-2 transition-opacity focus-visible:outline-2 focus-visible:outline-sky-700 active:opacity-80 dark:focus-visible:outline-sky-400";
-const inactive = "disabled:bg-[#e5e5e5] disabled:bg-none disabled:text-stone-500 dark:disabled:bg-[#3a3a3a] dark:disabled:text-[#adadad]";
+const action = "flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 py-2 text-center text-lg font-semibold outline-offset-2 transition-opacity focus-visible:outline-2 focus-visible:outline-ring active:opacity-80 dark:focus-visible:outline-sky-400";
+const inactive = "disabled:bg-secondary disabled:bg-none disabled:text-muted-foreground";
 export const sheetAction = cn(action, inactive, "bg-linear-to-r from-[#0063d3] to-[#4253e3] text-white");
 const sheetDanger = cn(action, inactive, "bg-linear-to-r from-[#c02038] to-[#c01e4b] text-white");
-export const sheetCancel = cn(action, "text-[#101010] disabled:opacity-40 dark:text-[#f4f4f4]");
+export const sheetCancel = cn(action, "text-foreground disabled:opacity-40");
 
 
 /**
@@ -41,9 +41,9 @@ export function BottomSheet({ title, description, close, locked = false, form = 
         event.preventDefault();
         content.current?.focus({ preventScroll: true });
       }}
-      className={cn("block overflow-y-auto overscroll-contain bg-[#fcfcfc] px-[22px] text-[15px] leading-5 text-[#101010] ring-0 dark:bg-[#292929] dark:text-[#f4f4f4]", sheet
-        ? "inset-x-0 top-auto bottom-0 left-0 max-h-[calc(100dvh-env(safe-area-inset-top)-10px)] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[32px] rounded-b-none pt-[34px] pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-2px_24px_#00000014]"
-        : "max-h-[calc(100dvh-64px)] max-w-[420px] rounded-[28px] pt-7 pb-4", draggable && "touch-none", sheet ? sheetContentMotion : dialogContentMotion)}>
+      className={cn("block overflow-y-auto overscroll-contain bg-popover px-[22px] text-base leading-5 text-foreground ring-0", sheet
+        ? "inset-x-0 top-auto bottom-0 left-0 max-h-[calc(100dvh-env(safe-area-inset-top)-10px)] w-full max-w-none translate-x-0 translate-y-0 rounded-t-4xl rounded-b-none pt-[34px] pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-2px_24px_#00000014]"
+        : "max-h-[calc(100dvh-64px)] max-w-[420px] rounded-3xl pt-7 pb-4", draggable && "touch-none", sheet ? sheetContentMotion : dialogContentMotion)}>
       {sheet && !form && grabber && <span aria-hidden="true" className="absolute start-1/2 top-[7px] h-[5px] w-9 -translate-x-1/2 rounded-full bg-black/20 dark:bg-white/25" />}
       <DialogTitle className="sr-only">{title}</DialogTitle>
       <DialogDescription className="sr-only">{description}</DialogDescription>
@@ -58,9 +58,9 @@ export function ConfirmSheet({ title, message, action: label, cancel = "取消",
 }) {
   return <BottomSheet title={title} description={message} close={close} locked={pending} data-testid="confirm-sheet" data-theme={theme}>
     <div className="flex flex-col gap-[18px]">
-      <p aria-hidden="true" className="text-[20px] leading-6 font-semibold wrap-anywhere">{title}</p>
+      <p aria-hidden="true" className="text-2xl leading-6 font-semibold wrap-anywhere">{title}</p>
       <p aria-hidden="true" className="whitespace-pre-line wrap-anywhere">{message}</p>
-      {error && <p role="alert" className="text-[13px] leading-[18px] text-[#c02038] dark:text-[#ff5a66]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="mt-1 flex flex-col gap-1">
         <button type="button" className={safe ? sheetAction : sheetDanger} disabled={pending} aria-busy={pending} data-testid={testID} onClick={confirm}>
           {pending && <Spinner />}{label}

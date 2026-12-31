@@ -12,6 +12,7 @@ import (
 
 // ExternalAccess is assembled once per public listener, outside runtime resets.
 type ExternalAccess struct {
+	DirectAuth              bool
 	PublicOrigin, LANOrigin string
 	TrustedProxies          []netip.Addr
 	LANCIDRs                []netip.Prefix
@@ -60,10 +61,10 @@ func (a *ExternalAccess) incoming(r *http.Request) (*http.Request, netip.Addr, b
 		}
 	}
 	origin := "https://" + r.Host
-	public := strings.EqualFold(origin, a.PublicOrigin)
-	lan := strings.EqualFold(origin, a.LANOrigin)
+	public := a.PublicOrigin != "" && strings.EqualFold(origin, a.PublicOrigin)
+	lan := a.LANOrigin != "" && strings.EqualFold(origin, a.LANOrigin)
 	if !proxy {
-		return r, netip.Addr{}, !public && !lan
+		return r, peer.Addr().Unmap(), !public && !lan
 	}
 	// A trusted TCP peer must always speak the forwarding protocol, even if
 	// the request Host happens to be exactly our own listening address.
@@ -107,7 +108,10 @@ func Protect(listen string, access *ExternalAccess, next http.Handler) http.Hand
 			return
 		}
 		if access != nil {
-			if verifiedOrigin(r) == access.PublicOrigin && !access.authorize(w, r, client) {
+			verified := verifiedOrigin(r)
+			needsAuth := (access.PublicOrigin != "" && verified == access.PublicOrigin) || (access.DirectAuth && verified == "")
+			isPublicCert := verified == "" && r.Method == http.MethodGet && r.URL.Path == "/certificate/sprout-ca.cer"
+			if needsAuth && !isPublicCert && !access.authorize(w, r, client) {
 				return
 			}
 			for _, name := range []string{"Authorization", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-IP", "Via"} {

@@ -844,5 +844,8 @@ func TestDailyCatchupUsesDurableResearchAfterRestart(t *testing.T) {
 	if !same {
 		t.Fatal("lost completed searches across the two durable checkpoints")
 	}
-	observationAt(t, f.s, now.Add(48*time.Hour), false)
+	scene, packet := observationAt(t, f.s, now.Add(48*time.Hour), true)
+	if scene.Kind != "ideas" || packet.NewFacts {
+		t.Fatal("expected only the next calendar pass")
+	}
 }

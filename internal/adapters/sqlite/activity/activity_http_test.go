@@ -517,3 +517,26 @@ func TestActivityHTTPWorkRoutesRemovedWithoutCompatibility(t *testing.T) {
 		t.Fatal(detail)
 	}
 }
+
+func TestStopBeforeFirstTool(t *testing.T) {
+	f := newActivityHTTP(t)
+	var stopped server.ActivityRecord
+	f.request(t, "POST", "/api/v1/activity/"+f.w.ID+"/status", map[string]string{"status": "stop"}, 200, &stopped)
+	if stopped.Details.Thread.FinishStatus != "cancelled" {
+		t.Fatal(stopped)
+	}
+}
+
+func TestStopInputDoesNotCancelQualifiedMessage(t *testing.T) {
+	f := newActivityHTTP(t)
+	for _, tc := range []struct{ text, state string }{{"停止用旧的图，改用新的", "running"}, {"停止！", "cancelled"}} {
+		id := recorderr.NewID()
+		for range 2 {
+			w, err := f.s.SubmitWorkInput(f.ctx, f.sid, f.w.ID, id, tc.text)
+			sqltest.Require(t, err)
+			if w.State != tc.state {
+				t.Fatal(w.State)
+			}
+		}
+	}
+}

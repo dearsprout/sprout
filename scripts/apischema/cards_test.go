@@ -22,6 +22,7 @@ func TestCardWireFields(t *testing.T) {
 				Kind: kind, ID: "id", Title: "title",
 				Icon: &chat.AppIcon{URL: "/icon", ETag: "tag"}, IconName: "icon", SessionID: "session", Summary: "summary",
 				MediaType: "image/png", Width: 10, Height: 12, URL: "https://example.org", ArtifactID: "artifact",
+				IdeaReference:  &chat.IdeaReference{SelectedItemIDs: []string{"item"}},
 				AlarmReference: &chat.AlarmReference{ExpectedFireAt: time.Now()},
 				Card:           &skin.Card{SkinID: "skin", Name: "name", PreviousSkinID: "old", PreviousName: "old name", PreviousBubbleSource: "source"},
 			}
@@ -53,7 +54,7 @@ func TestCardWireFields(t *testing.T) {
 			}
 			check(true)
 			c.Icon = nil
-			c.IconName, c.Summary = "", ""
+			c.IconName, c.Summary, c.SelectedItemIDs = "", "", nil
 			c.AlarmReference.ExpectedFireAt = time.Time{}
 			c.Card.PreviousSkinID, c.Card.PreviousName, c.Card.PreviousBubbleSource = "", "", ""
 			if kind == "browser_run" {

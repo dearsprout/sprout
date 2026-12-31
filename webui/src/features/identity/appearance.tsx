@@ -140,24 +140,24 @@ export function AppearanceForm({ identity, update, avatarOnly = false, personaOn
 
   return (
     <form onSubmit={(event) => void save(event)} className="flex min-w-0 flex-col gap-4">
-      {!personaOnly && <div className="flex flex-col items-center gap-2 rounded-[20px] bg-white dark:bg-[#262626] px-4 py-5">
+      {!personaOnly && <div className="flex flex-col items-center gap-2 settings-panel rounded-2xl bg-card px-4 py-5">
         <div className="flex gap-5">
-          <div className="flex flex-col items-center gap-1 text-[12px] text-[#676c6c] dark:text-[#adadad]">
+          <div className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
             <AvatarPortrait avatar={previewAvatar} dark={false} preview={lightPreview} className="size-[68px]" />
             浅色
           </div>
-          <div className="flex flex-col items-center gap-1 text-[12px] text-[#676c6c] dark:text-[#adadad]">
+          <div className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
             <AvatarPortrait avatar={previewAvatar} dark preview={darkPreview || (!previewAvatar.darkmodeImage ? lightPreview : undefined)} className="size-[68px]" />
             深色
           </div>
         </div>
-        <p className="max-w-full truncate text-[15px] font-semibold">{(fields.name ?? identity.name).trim() || "Sprout"}</p>
-        {!avatarOnly && <span style={{ backgroundColor: previewColor }} className={cn("max-w-full rounded-[22px] px-[15px] py-2 text-[14px]", contrastingText(previewColor))}>聊天颜色预览</span>}
+        <p className="max-w-full truncate text-base font-semibold">{(fields.name ?? identity.name).trim() || "Sprout"}</p>
+        {!avatarOnly && <span style={{ backgroundColor: previewColor }} className={cn("max-w-full rounded-2xl px-[15px] py-2 text-base", contrastingText(previewColor))}>聊天颜色预览</span>}
       </div>}
       {error && <Failure message={error} />}
-      {notice && <p role="status" className="text-[14px] text-[#4d5656] dark:text-[#c6c6c6]">{notice}</p>}
+      {notice && <p role="status" className="text-base text-muted-foreground">{notice}</p>}
       <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
-        {!avatarOnly && <FieldGroup className="gap-3 rounded-[20px] bg-white dark:bg-[#262626] p-4">
+        {!avatarOnly && <FieldGroup className="gap-3 settings-panel rounded-2xl bg-card p-4">
           <Field>
             <FieldLabel htmlFor="appearance-name">助理名称</FieldLabel>
             <Input id="appearance-name" value={fields.name ?? identity.name} onChange={(event) => field("name", event.target.value)} required />
@@ -173,16 +173,16 @@ export function AppearanceForm({ identity, update, avatarOnly = false, personaOn
             <Textarea id="appearance-description" value={fields.description ?? identity.description ?? ""} onChange={(event) => field("description", event.target.value)} rows={2} />
           </Field>
         </FieldGroup>}
-        {!personaOnly && <FieldGroup className="gap-3 rounded-[20px] bg-white dark:bg-[#262626] p-4">
+        {!personaOnly && <FieldGroup className="gap-3 settings-panel rounded-2xl bg-card p-4">
           <Field>
             <FieldLabel htmlFor="appearance-image">头像</FieldLabel>
             <Input key={`image:${inputRevision}`} id="appearance-image" type="file" accept={allowedAvatarImages} onChange={(event) => choose(event.target.files?.[0], false)} className="h-auto min-h-10" />
-            {image && <p className="text-[13px] wrap-anywhere text-[#676c6c] dark:text-[#adadad]">{image.name}</p>}
+            {image && <p className="text-sm wrap-anywhere text-muted-foreground">{image.name}</p>}
           </Field>
           <Field>
             <FieldLabel htmlFor="appearance-dark">深色头像</FieldLabel>
             <Input key={`dark:${inputRevision}`} id="appearance-dark" type="file" accept={allowedAvatarImages} onChange={(event) => choose(event.target.files?.[0], true)} className="h-auto min-h-10" />
-            {dark && <p className="text-[13px] wrap-anywhere text-[#676c6c] dark:text-[#adadad]">{dark.name}</p>}
+            {dark && <p className="text-sm wrap-anywhere text-muted-foreground">{dark.name}</p>}
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" size="sm" aria-pressed={removeImage} onClick={() => {

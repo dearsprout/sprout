@@ -21,11 +21,11 @@ import { cn } from "@/lib/utils";
 import { isAddress, joined, mailDay, mailStamp, mailStatus, ownersProblem, parseAddresses, replyStatus, subjectText } from "./mail-text";
 
 const mailEvents = ["mailbox.updated", "mailbox.thread_updated"] as const;
-const note = "text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]";
-const card = "rounded-[21px] bg-white p-4 dark:bg-[#323232]";
-const danger = "text-[#c02038] dark:text-[#ff5a66]";
+const note = "text-sm text-muted-foreground";
+const card = "rounded-2xl bg-popover p-4";
+const danger = "text-destructive";
 /** Choices in a form look like the rows of the settings. */
-const optionField = "min-h-11 rounded-lg border border-stone-300 bg-white px-3 py-1 text-base md:text-sm dark:border-[#484848] dark:bg-[#262626]";
+const optionField = "min-h-11 rounded-lg border border-input bg-card px-3 py-1 text-base";
 
 interface MailboxRecords { seq: number; state: MailboxState; threads: MailboxPage }
 
@@ -85,36 +85,36 @@ export function MailboxPanel({ avatar }: { avatar: Identity["avatar"] }) {
 
   return <>
     {!isBound(state) ? <div className="flex min-h-[300px] flex-col items-center justify-center gap-1.5 px-4 text-center" data-testid="mailbox-unbound">
-      <h3 className="text-[17px] leading-[22px] font-semibold wrap-anywhere">{isPending(state) ? state.address : "给助理一个邮箱"}</h3>
-      <p className="max-w-[320px] text-[15px] leading-5 text-[#676c6c] dark:text-[#adadad]">{isPending(state) ? state.description : "把邮件发给助理，它会阅读并整理结果，回信前先问你。"}</p>
+      <h3 className="text-lg font-semibold wrap-anywhere">{isPending(state) ? state.address : "给助理一个邮箱"}</h3>
+      <p className="max-w-[320px] text-base leading-5 text-muted-foreground">{isPending(state) ? state.description : "把邮件发给助理，它会阅读并整理结果，回信前先问你。"}</p>
       <div className="mt-4 flex w-full max-w-[340px] justify-center gap-2.5">
       {!isPending(state) && <button type="button" className={cn(sheetCancel, "min-w-0 flex-1 bg-black/6 px-3 dark:bg-white/10")} onClick={() => setOpen("bind")}>绑定已有邮箱</button>}
       <button type="button" className={cn(sheetAction, "min-w-0 flex-1 px-3")} onClick={() => setOpen("signup")}>{state.errorCode === "signup_unknown" ? "查看" : isPending(state) ? "继续开通" : "开通新邮箱"}</button>
       </div>
     </div> : <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-[17px] leading-[22px] font-semibold">收件箱</h3>
+        <h3 className="text-lg font-semibold">收件箱</h3>
         <button type="button" aria-label="邮箱设置" onClick={() => setOpen("settings")} data-testid="mailbox-settings"
-          className="-me-3 grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-sky-700"><Glyph name="gear" size={22} /></button>
+          className="-me-3 grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring"><Glyph name="gear" size={22} /></button>
       </div>
       {(state.state !== "connected" || state.verificationNote) && <p className={cn(note, "-mt-3", state.state === "error" && danger)}>{state.state !== "connected" ? state.description : state.verificationNote}</p>}
       {items.length ? <section aria-label="收件箱" className="flex flex-col gap-6">
         {items.map((item) => <button key={item.id} type="button" onClick={() => setThread(item.id)} data-testid={`mailbox-thread-${item.id}`}
-          className="flex min-w-0 flex-col gap-0.5 rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700">
+          className="flex min-w-0 flex-col gap-0.5 rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
           <span className="flex w-full items-center gap-1">
             {item.outgoing && <Glyph name="arrow.out" size={20} className="shrink-0" />}
-            <span className="min-w-0 flex-1 truncate text-[17px] leading-[22px] font-semibold">{item.outgoing && <span className="sr-only">已回信 </span>}{item.counterpart}</span>
-            <time dateTime={item.receivedAt} className="shrink-0 ps-2 text-[15px] leading-5 text-[#8a8f8f] dark:text-[#8e8e93]">{mailDay(item.receivedAt)}</time>
+            <span className="min-w-0 flex-1 truncate text-lg font-semibold">{item.outgoing && <span className="sr-only">已回信 </span>}{item.counterpart}</span>
+            <time dateTime={item.receivedAt} className="shrink-0 ps-2 text-base leading-5 text-muted-foreground">{mailDay(item.receivedAt)}</time>
           </span>
-          <span className="line-clamp-1 text-[15px] leading-5 wrap-anywhere">{subjectText(item.subject)}</span>
-          {item.snippet && <span className="mt-1 line-clamp-2 text-[15px] leading-[19px] wrap-anywhere text-[#676c6c] dark:text-[#adadad]">{item.snippet}</span>}
-          {item.status !== "done" && <span className={cn("mt-1 line-clamp-2 text-[13px] leading-[18px]", item.status === "waiting_approval" ? "text-[#0264d4] dark:text-[#1493ff]" : item.status === "failed" ? danger : "text-[#676c6c] dark:text-[#adadad]")}>{joined(mailStatus(item.status), item.reason)}</span>}
+          <span className="line-clamp-1 text-base leading-5 wrap-anywhere">{subjectText(item.subject)}</span>
+          {item.snippet && <span className="mt-1 line-clamp-2 text-base leading-[19px] wrap-anywhere text-muted-foreground">{item.snippet}</span>}
+          {item.status !== "done" && <span className={cn("mt-1 line-clamp-2 text-sm", item.status === "waiting_approval" ? "text-link" : item.status === "failed" ? danger : "text-muted-foreground")}>{joined(mailStatus(item.status), item.reason)}</span>}
         </button>)}
         {threads.nextCursor && <Button type="button" variant="quiet" disabled={reading} onClick={() => void loadMore(threads.nextCursor!)}>
           {reading ? "正在加载…" : moreFailed ? "加载失败，重试" : "加载更早的邮件"}
         </Button>}
       </section> : <div className="flex min-h-[220px] flex-col items-center justify-center gap-1 text-center">
-        <p className="text-[15px] leading-5 font-semibold">还没有邮件</p>
+        <p className="text-base leading-5 font-semibold">还没有邮件</p>
         <p className={cn(note, "wrap-anywhere")}>发送一封邮件到 {state.address} 试试</p>
       </div>}
     </div>}
@@ -165,7 +165,7 @@ function MailThread({ id, version, close, changed }: { id: string; version?: Mai
 
   return <FormSheet title="邮件往来" description="查看邮件、处理结果和待确认的回信" close={close} rest={0.62} wide="max-h-[82dvh] max-w-[640px] overflow-y-auto bg-[#f4f4f6] dark:bg-[#1a1a1a]" data-testid="mail-thread">
     <div className="flex flex-col gap-3.5">
-      {thread && <h3 className="text-[20px] leading-6 font-semibold wrap-anywhere">{subjectText(thread.messages?.[0]?.subject ?? "")}</h3>}
+      {thread && <h3 className="text-2xl leading-6 font-semibold wrap-anywhere">{subjectText(thread.messages?.[0]?.subject ?? "")}</h3>}
       {actionError && <Failure message={actionError} />}
       {!thread && (readError ? <div className="flex flex-col items-center gap-2 py-20 text-center"><p>{readError}</p>
         <Button type="button" variant="quiet" onClick={() => setRound((value) => value + 1)}>重试</Button></div> : <Loading label="正在读取邮件" />)}
@@ -182,23 +182,23 @@ const sheetCard = cn(card, "border border-black/6 dark:border-white/8");
 
 function MailCard({ message, busy, retry }: { message: MailboxMessage; busy: string; retry: () => void }) {
   const reply = message.replyStatus && message.replyStatus !== "pending" ? replyStatus(message.replyStatus) : undefined;
-  return <article className={cn(sheetCard, "flex min-w-0 flex-col gap-2.5 text-[15px] leading-5")}>
+  return <article className={cn(sheetCard, "flex min-w-0 flex-col gap-2.5 text-base leading-5")}>
     <header className="flex justify-between gap-3"><span className="truncate font-semibold">{message.from}</span><time dateTime={message.receivedAt} className={cn(note, "shrink-0")}>{mailStamp(message.receivedAt)}</time></header>
     <p className="whitespace-pre-wrap wrap-anywhere">{message.body || "（没有正文）"}</p>
     {message.attachments?.map((file, index) => <p key={index} className={cn(note, "flex items-center gap-1.5")}><Glyph name="paperclip" size={16} className="shrink-0" /><span className="wrap-anywhere">{file.name} · {file.sizeApproximate && "约 "}{fileSize(file.size)}</span></p>)}
-    <div className="flex flex-col gap-1.5 border-t border-black/8 pt-2.5 dark:border-white/12">
+    <div className="flex flex-col gap-1.5 border-t border-border pt-2.5">
       <p className={cn(note, "font-semibold", message.status === "failed" && danger)}>{joined(mailStatus(message.status), message.reason)}</p>
       {message.result && <p className="whitespace-pre-wrap wrap-anywhere">{message.result}</p>}
       {reply && <p className={cn(note, "mt-1 font-semibold")}>{reply}</p>}
-      {reply && message.replyBody && <p className="whitespace-pre-wrap wrap-anywhere text-[#676c6c] dark:text-[#adadad]">{message.replyBody}</p>}
-      {message.retryable && <button type="button" disabled={Boolean(busy)} onClick={retry} className="min-h-9 self-start font-semibold text-[#0264d4] disabled:opacity-50 dark:text-[#1493ff]">{busy === message.id ? "正在重试…" : "重新处理"}</button>}
+      {reply && message.replyBody && <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{message.replyBody}</p>}
+      {message.retryable && <button type="button" disabled={Boolean(busy)} onClick={retry} className="min-h-9 self-start font-semibold text-link disabled:opacity-50">{busy === message.id ? "正在重试…" : "重新处理"}</button>}
     </div>
   </article>;
 }
 
 function ReplyApproval({ item, busy, decide }: { item: MailboxApproval; busy: string; decide: (allow: boolean) => void }) {
-  return <section aria-label="待确认的回信" data-testid={`mail-approval-${item.id}`} className={cn(sheetCard, "flex min-w-0 flex-col gap-2.5 border-[#0264d4]/35 text-[15px] leading-5 dark:border-[#1493ff]/40")}>
-    <h4 className="text-[17px] leading-[22px] font-semibold">要发送这封回信吗？</h4>
+  return <section aria-label="待确认的回信" data-testid={`mail-approval-${item.id}`} className={cn(sheetCard, "flex min-w-0 flex-col gap-2.5 border-[#0264d4]/35 text-base leading-5 dark:border-[#1493ff]/40")}>
+    <h4 className="text-lg font-semibold">要发送这封回信吗？</h4>
     <div className={cn(note, "wrap-anywhere")}>
       <p>收件人：{item.to}</p>
       <p>发件人：{item.from}</p>
@@ -259,7 +259,7 @@ function SignUpMailbox({ state, close, changed }: { state: MailboxState; close: 
       <Field><FieldLabel htmlFor="mailbox-signup-name">邮箱名</FieldLabel>
         <div className="flex items-center gap-2">
           <Input id="mailbox-signup-name" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="英文、数字" value={name} disabled={Boolean(step)} onChange={(event) => setName(event.target.value)} />
-          <span className="shrink-0 text-[15px] text-[#676c6c] dark:text-[#adadad]">@agentmail.to</span>
+          <span className="shrink-0 text-base text-muted-foreground">@agentmail.to</span>
         </div></Field>
       <Field><FieldLabel htmlFor="mailbox-signup-human">你的邮箱</FieldLabel>
         <Input id="mailbox-signup-human" type="email" autoComplete="email" placeholder="name@example.com" value={human} disabled={Boolean(step)} onChange={(event) => setHuman(event.target.value)} />
@@ -328,7 +328,7 @@ function BindMailbox({ providers, close, bound }: { providers: MailboxProvider[]
 function CodeField({ id, code, setCode, disabled, provider }: { id: string; code: string; setCode: (code: string) => void; disabled: boolean; provider?: MailboxProvider }) {
   return <Field><FieldLabel htmlFor={id}>授权码</FieldLabel>
     <Input id={id} type="password" autoComplete="new-password" placeholder="粘贴授权码" value={code} disabled={disabled} onChange={(event) => setCode(event.target.value)} />
-    {provider && <FieldDescription>{!provider.helpUrl ? provider.help : <a href={provider.helpUrl} target="_blank" rel="noreferrer" className="whitespace-nowrap text-[#0264d4] underline-offset-2 hover:underline dark:text-[#1493ff]">如何获取授权码</a>}</FieldDescription>}
+    {provider && <FieldDescription>{!provider.helpUrl ? provider.help : <a href={provider.helpUrl} target="_blank" rel="noreferrer" className="whitespace-nowrap text-link underline-offset-2 hover:underline">如何获取授权码</a>}</FieldDescription>}
   </Field>;
 }
 
@@ -353,9 +353,9 @@ function ServerFields({ title, id, value, change, disabled }: { title: string; i
 
 type SettingsPage = "main" | "name" | "owners" | "add" | "code";
 const pageTitles: Record<SettingsPage, string> = { main: "Sprout 邮箱", name: "编辑发件人名字", owners: "你的发信地址", add: "添加邮箱", code: "更换授权码" };
-const settingsCard = "rounded-[21px] bg-white px-[18px] dark:bg-[#323232]";
-const settingsRow = "flex min-h-14 w-full items-center gap-3 py-2 text-start text-[17px] leading-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700 disabled:opacity-50";
-const settingsField = "h-14 rounded-[21px] border-0 bg-white px-[18px] text-[17px] shadow-none md:text-[17px] dark:bg-[#323232]";
+const settingsCard = "rounded-2xl bg-popover px-[18px]";
+const settingsRow = "flex min-h-14 w-full items-center gap-3 py-2 text-start text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:opacity-50";
+const settingsField = "h-14 rounded-2xl border-0 bg-popover px-[18px] text-lg shadow-none";
 
 /** 助理邮箱的设置，与 iOS `MailboxSettingsSheet` 一致：首页，以及从首页进入的几页。 */
 function MailboxSettings({ avatar, state, close, changed }: { avatar: Identity["avatar"]; state: MailboxState; close: () => void; changed: (state: MailboxState) => void }) {
@@ -410,7 +410,7 @@ function MailboxSettings({ avatar, state, close, changed }: { avatar: Identity["
   }
 
   const chevron = <Glyph name="chevron.right" size={18} className="shrink-0 opacity-40" />;
-  const failure = error && <p role="alert" className={cn(danger, "px-3 text-[13px] leading-[18px]")}>{error}</p>;
+  const failure = error && <p role="alert" className={cn(danger, "px-3 text-sm")}>{error}</p>;
   const form = (label: string, about: ReactNode, input: ReactNode, unchanged = false) => <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); if (value && !busy && !unchanged) submit(); }}>
     {input}
     <p className={cn(note, "px-3")}>{about}</p>
@@ -423,8 +423,8 @@ function MailboxSettings({ avatar, state, close, changed }: { avatar: Identity["
     {page === "main" && <div className="flex flex-col gap-4">
       <div className={cn(settingsCard, "flex min-h-[92px] items-center gap-4 ps-3")}>
         <span className="size-11 shrink-0 overflow-hidden rounded-full"><AvatarPortrait avatar={avatar} still className="size-full" /></span>
-        <span className="min-w-0 flex-1"><span className="block truncate text-[17px] leading-[22px]">{state.address}</span><span className={cn(note, "block truncate")}>{state.senderName}</span></span>
-        <button type="button" disabled={busy} onClick={() => show("name", state.senderName)} className="min-h-11 shrink-0 text-[17px] text-[#0264d4] focus-visible:outline-2 focus-visible:outline-sky-700 dark:text-[#1493ff]">编辑</button>
+        <span className="min-w-0 flex-1"><span className="block truncate text-lg">{state.address}</span><span className={cn(note, "block truncate")}>{state.senderName}</span></span>
+        <button type="button" disabled={busy} onClick={() => show("name", state.senderName)} className="min-h-11 shrink-0 text-lg text-link focus-visible:outline-2 focus-visible:outline-ring">编辑</button>
       </div>
       {(state.state === "error" || state.state === "connecting") && <p className={cn(note, "px-3", state.state === "error" && danger)}>{state.description}</p>}
       <div className="flex flex-col gap-2">
@@ -440,13 +440,13 @@ function MailboxSettings({ avatar, state, close, changed }: { avatar: Identity["
       <button type="button" className={cn(settingsCard, settingsRow, danger)} disabled={busy} onClick={() => setUnbinding(true)}>解绑邮箱</button>
     </div>}
     {page === "owners" && <div className="flex flex-col gap-6">
-      <div className={cn(settingsCard, "py-3.5 text-[15px] leading-5")}><p className="font-semibold">运作方式</p>
+      <div className={cn(settingsCard, "py-3.5 text-base leading-5")}><p className="font-semibold">运作方式</p>
         <p>{state.senderVerification ? "来自这些地址的邮件，助理收到后直接处理，回信前会先问你。请使用只有你能访问的邮箱。" : "这家邮箱暂不支持核对发件人，来信只供查看。"}</p></div>
       <section aria-label="你的邮箱" className="flex flex-col gap-2">
-        <h3 className="px-3 text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]">你的邮箱</h3>
+        <h3 className="px-3 text-sm text-muted-foreground">你的邮箱</h3>
         <div className={cn(settingsCard, "divide-y divide-black/10 dark:divide-white/12")}>
-          {owners.map((item) => <div key={item} className="flex min-h-14 items-center gap-2"><span className="min-w-0 flex-1 truncate text-[17px]">{item}</span>
-            <button type="button" aria-label={`移除 ${item}`} disabled={busy} onClick={() => setRemoving(item)} className="-me-3 grid size-11 shrink-0 place-items-center rounded-full text-[#676c6c] focus-visible:outline-2 focus-visible:outline-sky-700 dark:text-[#adadad]"><CircleMinus aria-hidden="true" className="size-5" strokeWidth={1.7} /></button></div>)}
+          {owners.map((item) => <div key={item} className="flex min-h-14 items-center gap-2"><span className="min-w-0 flex-1 truncate text-lg">{item}</span>
+            <button type="button" aria-label={`移除 ${item}`} disabled={busy} onClick={() => setRemoving(item)} className="-me-3 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"><CircleMinus aria-hidden="true" className="size-5" strokeWidth={1.7} /></button></div>)}
           <button type="button" className={settingsRow} disabled={busy || owners.length >= 50} onClick={() => show("add")}><Glyph name="plus" size={22} />添加邮箱</button>
         </div>
       </section>
@@ -456,7 +456,7 @@ function MailboxSettings({ avatar, state, close, changed }: { avatar: Identity["
       <Input aria-label="发件人名字" autoFocus maxLength={64} value={text} disabled={busy} onChange={(event) => setText(event.target.value)} className={settingsField} />, value === state.senderName)}
     {page === "add" && form("添加", "助理会直接处理从这个地址发来的邮件。",
       <Input aria-label="你的邮箱" type="email" autoFocus autoCapitalize="none" placeholder="你的邮箱" value={text} disabled={busy} onChange={(event) => { setText(event.target.value); setError(""); }} className={settingsField} />)}
-    {page === "code" && form("验证并保存", provider?.helpUrl ? <a href={provider.helpUrl} target="_blank" rel="noreferrer" className="text-[#0264d4] dark:text-[#1493ff]">如何获取授权码</a> : provider?.help,
+    {page === "code" && form("验证并保存", provider?.helpUrl ? <a href={provider.helpUrl} target="_blank" rel="noreferrer" className="text-link">如何获取授权码</a> : provider?.help,
       <Input aria-label="授权码" type="password" autoComplete="new-password" autoFocus placeholder="粘贴授权码" value={text} disabled={busy} onChange={(event) => setText(event.target.value)} className={settingsField} />)}
     {removing && <ConfirmSheet title="移除邮箱？" message={`助理将不再处理来自 ${removing} 的邮件。`} action="移除" pending={busy} close={() => setRemoving(undefined)}
       confirm={() => void save("owners", { ownerAddresses: owners.filter((item) => item !== removing) })} testID="mailbox-owner-remove-confirm" />}

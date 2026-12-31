@@ -65,7 +65,7 @@ func (s *IdeasStore) TickIdeasAt(ctx context.Context, candidates []string, at ti
 }
 
 func (s *IdeasStore) admitObservation(ctx context.Context, candidates []string, at time.Time, kind string) error {
-	if len(candidates) == 0 {
+	if len(candidates) == 0 && kind != ideasdata.WorkKind {
 		return nil
 	}
 	return s.Write(ctx, func(tx *common.Tx) error {
@@ -78,6 +78,15 @@ func (s *IdeasStore) admitObservation(ctx context.Context, candidates []string, 
 			return err
 		}
 		local := at.In(location)
+		if kind == ideasdata.WorkKind {
+			if _, err := tx.ExecContext(ctx, `UPDATE ideas SET is_active=false,retired_at=utc_now()
+ WHERE is_active AND julianday(detail_json->>'expiresAt')<=julianday('now')`); err != nil {
+				return err
+			}
+		}
+		if len(candidates) == 0 {
+			return nil
+		}
 		var sessionID string
 		err = tx.QueryRowContext(ctx, transaction.FeedPrimaryQuery+` AND settings_json->'followups'='true'`).Scan(&sessionID)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -103,7 +112,7 @@ func (s *IdeasStore) admitObservation(ctx context.Context, candidates []string, 
 		if err != nil {
 			return err
 		}
-		// Only an outstanding daily pass can run independently. Skip collecting
+		// A new local day also permits a silent scene pass. Skip collecting
 		// a second copy of the conversation and app directory on every tick.
 		if kind == ideasdata.WorkKind && !tx.Rules.Ideas.Daily(state, local).Admit {
 			return nil

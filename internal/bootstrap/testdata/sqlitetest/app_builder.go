@@ -67,7 +67,10 @@ func FinishBuild(t *testing.T, s *sqlite.Store, ctx context.Context, child workd
 	Require(t, s.Finish(ctx, delivery, "已更新", ""))
 	messages, err := s.Messages(ctx, child.SessionID, 10)
 	Require(t, err)
-	last := messages[len(messages)-1]
+	if len(messages) < 2 || messages[len(messages)-1].Text != "已更新" || len(messages[len(messages)-1].Cards) != 0 {
+		t.Fatal("missing standalone answer")
+	}
+	last := messages[len(messages)-2]
 	if len(last.Cards) != 1 || last.Cards[0].ID != b.Published {
 		t.Fatal("unexpected card", last.Cards)
 	}

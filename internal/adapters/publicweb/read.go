@@ -182,6 +182,7 @@ func read(ctx context.Context, rawURL string, network networkState) (page public
 		page.ResponseDigest = publicwebcontract.Digest(entity)
 		extracted, extractErr := extract(entity, media, current)
 		page.PublicationConflict = extracted.publicationConflict
+		page.ExtraImages = extracted.extraImages
 		page.Title, page.Publication, page.Paragraphs, page.Cover = extracted.title, extracted.publication, extracted.paragraphs, extracted.cover
 		page.Links, page.LinksTruncated, page.LinksOmitted = extracted.links, extracted.linksTruncated, extracted.linksOmitted
 		if extractErr != nil {

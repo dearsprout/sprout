@@ -106,7 +106,7 @@ func (s Service) Blueprint(ctx context.Context, r *assistantdata.Role) error {
 			return hook.Decision{}, x.fail(ctx, rejectedSummary(x.build), errReviewRejected)
 		}
 		if errors.Is(e.Failure, errReviewIncomplete) {
-			return hook.Decision{}, x.fail(ctx, incompleteSummary, errReviewIncomplete)
+			return hook.Decision{}, x.fail(ctx, incompleteReason(x.build), errReviewIncomplete)
 		}
 		return hook.Decision{}, x.fail(ctx, "应用搭建中断，未发布本次修改。", e.Failure)
 	})
@@ -176,7 +176,12 @@ func (s Service) Blueprint(ctx context.Context, r *assistantdata.Role) error {
 		t := tool.Specification(spec.name, spec.fields)
 		t.Description = promptdata.Resolve(ctx, "tools/"+spec.description)
 		d := tool.Definition{Tool: t, Version: digest(encode(t)), Timeout: spec.timeout,
-			Annotations: tool.Annotations{Idempotent: true}, Advertise: func(context.Context) bool { return x.available(spec.name) },
+			Annotations: tool.Annotations{Idempotent: true, ReadOnly: spec.name == "file.read"}, Advertise: func(context.Context) bool {
+				if x.build.Reviewed() {
+					return spec.name == exit || (spec.name == audit && x.needsReaudit())
+				}
+				return x.available(spec.name)
+			},
 			Handler: func(ctx context.Context, a tool.Action) (tool.Result, error) {
 				args, err := tool.ParseArguments(spec.fields, a.Arguments)
 				if err == nil {
@@ -221,11 +226,15 @@ func (x *run) stage() string {
 	return "制作"
 }
 
+func (x *run) needsReaudit() bool {
+	_, key, err := x.source()
+	return err != nil || !matchesAudit(x.build, key)
+}
 func (x *run) available(name string) bool {
 	switch name {
-	case "file.read", finalize, exit:
+	case "file.read", "tool.exec", finalize, exit:
 		return true
-	case "file.write", "file.edit", audit:
+	case "file.write", "file.edit", "file.apply_patch", audit:
 		return x.build.Plan != nil
 	}
 	return false
@@ -248,6 +257,11 @@ func (x *run) persist(ctx context.Context, b appsdata.Build) error {
 }
 
 func (x *run) invoke(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Result, error) {
+	if x.build.Reviewed() && (c.Name == "file.write" || c.Name == "file.edit" || c.Name == "file.apply_patch" || c.Name == "tool.exec" || c.Name == finalize) {
+		if !x.needsReaudit() {
+			return problem(errors.New("当前版本已通过双审，请直接调用 app_builder.exit 提交。")), nil
+		}
+	}
 	if !x.available(c.Name) {
 		return problem(errors.New("当前阶段尚未解锁此工具")), nil
 	}
@@ -263,6 +277,8 @@ func (x *run) invoke(ctx context.Context, c tool.Call, a tool.Arguments) (tool.R
 		return tool.Result{Text: "计划已保存。阶段：制作", Retain: true}, x.save(ctx, b)
 	case audit:
 		return x.audit(ctx, c, a)
+	case "file.apply_patch", "tool.exec":
+		return x.batchFiles(ctx, c, a)
 	case "file.read", "file.write", "file.edit":
 		return x.file(ctx, c, a)
 	default:
@@ -343,6 +359,34 @@ func (x *run) finish(ctx context.Context, out appsdata.Exit) error {
 // images to the builder. A text-only model receives the visual role's notes.
 func (x *run) Resolve(ctx context.Context, items []agent.Item) ([]agent.Item, error) {
 	items = append([]agent.Item(nil), items...)
+	// Compact only the model view. Preserve the transcript and all tool IDs.
+	tools := map[string]string{}
+	for _, it := range items {
+		for _, c := range it.Calls() {
+			tools[c.ID] = c.Name
+		}
+	}
+	seen := map[string]bool{}
+	for i := len(items) - 1; i >= 0; i-- {
+		it := &items[i]
+		if it.Role != "tool" {
+			continue
+		}
+		id := it.CallID()
+		switch tools[id] {
+		case audit:
+			if id != x.build.AuditCallID && x.build.AuditCallID != "" {
+				it.SetText("历史检查已被后续检查取代。")
+			}
+		case "file.read":
+			if body := it.Text(); len(body) > 512 {
+				if seen[body] {
+					it.SetText("相同内容见后续读取结果。")
+				}
+				seen[body] = true
+			}
+		}
+	}
 	for i := range items {
 		if len(items[i].Images) == 0 {
 			continue

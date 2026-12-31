@@ -1,0 +1,127 @@
+/* Density follows the host. Layout still follows the available window width. */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --text-xs: 11px;
+  --text-xs--line-height: 16px;
+  --text-sm: 12px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 15px;
+  --text-lg--line-height: 22px;
+  --text-xl: 17px;
+  --text-xl--line-height: 24px;
+  --text-2xl: 20px;
+  --text-2xl--line-height: 28px;
+  --text-3xl: 24px;
+  --text-3xl--line-height: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
+  --shadow-sm: 0 2px 8px rgb(17 17 18 / 8%);
+  --shadow-md: 0 1px 3px rgb(17 17 18 / 8%), 0 2px 12px rgb(17 17 18 / 8%);
+  --shadow-lg: 0 4px 12px rgb(17 17 18 / 12%), 0 6px 24px rgb(17 17 18 / 8%);
+  --shadow-xl: 0 6px 16px rgb(17 17 18 / 16%), 0 8px 32px rgb(17 17 18 / 12%);
+  --spacing-control: 32px;
+  --spacing-row: 36px;
+  --spacing-icon: 18px;
+}
+
+/* Match phoneQuery, except that both Mac surfaces always use desktop metrics. */
+@media (max-width: 767px), (orientation: landscape) and (pointer: coarse) and (max-width: 960px) and (max-height: 500px) {
+  :root:not([data-native-shell="macos"]) {
+    --canvas: #f8f8f8;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-sm--line-height: 20px;
+    --text-base: 16px;
+    --text-base--line-height: 24px;
+    --text-lg: 17px;
+    --text-lg--line-height: 25px;
+    --text-xl: 20px;
+    --text-xl--line-height: 28px;
+    --text-2xl: 24px;
+    --text-2xl--line-height: 32px;
+    --text-3xl: 28px;
+    --text-3xl--line-height: 36px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-2xl: 20px;
+    --radius-3xl: 24px;
+    --radius-4xl: 32px;
+    --spacing-control: 44px;
+    --spacing-row: 48px;
+    --spacing-icon: 22px;
+  }
+}
+
+/* Keep the launch screen, web canvas and native window on the same background. */
+:root, [data-theme="light"] {
+  --background: var(--canvas, #fcfcfc);
+  --foreground: #1d1d1f;
+  --card: #fff;
+  --popover: #fff;
+  --muted: #f3f4f5;
+  --muted-foreground: #636366;
+  --secondary: #eaeaec;
+  --accent: #eff0f2;
+  --primary: #0064d4;
+  --primary-foreground: #fff;
+  --link: #0064d4;
+  --success: #20733b;
+  --warning: #984a00;
+  --destructive: #bc2038;
+  --border: rgb(0 0 0 / 10%);
+  --input: #c8c8cd;
+  --ring: #0064d4;
+}
+[data-theme="dark"] {
+  --background: #171717;
+  --foreground: #f5f5f7;
+  --card: #262626;
+  --popover: #2a2a2c;
+  --muted: #28292b;
+  --muted-foreground: #aeaeb2;
+  --secondary: #323234;
+  --accent: #353538;
+  --primary: #0964c6;
+  --primary-foreground: #fff;
+  --link: #53a9ff;
+  --success: #64d882;
+  --warning: #ffbe76;
+  --destructive: #ff787f;
+  --border: rgb(255 255 255 / 12%);
+  --input: #535357;
+  --ring: #53a9ff;
+}
+
+/* Resolve aliases on the element so a dark viewer can live inside a light page. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}

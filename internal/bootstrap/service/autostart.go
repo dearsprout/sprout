@@ -96,7 +96,7 @@ func (m serviceManager) definition(binary string, cfg config.Config) ([]byte, er
 	args = append(args, "run")
 	// Never copy the process environment (which may contain API credentials).
 	env := []string{"SPROUT_MANAGED=1"}
-	for _, k := range []string{"SPROUT_LISTEN", "SPROUT_WORKSPACE_DIR", "SPROUT_CACHE_DIR", "SPROUT_DATABASE_PATH", "SPROUT_RELEASE_URL"} {
+	for _, k := range []string{"SPROUT_LISTEN", "SPROUT_AUTH", "SPROUT_WORKSPACE_DIR", "SPROUT_CACHE_DIR", "SPROUT_DATABASE_PATH", "SPROUT_RELEASE_URL"} {
 		if v := os.Getenv(k); v != "" {
 			if k == "SPROUT_RELEASE_URL" {
 				if _, err := releaseinfo.Address(v); err != nil {
@@ -326,7 +326,7 @@ func (m serviceManager) Detach(ctx context.Context, binary string, args ...strin
 	defer cancel()
 	// The new job starts in the manager's environment. Preserve only the
 	// instance paths and listener, without copying secrets into its argv.
-	for _, key := range []string{"SPROUT_DATABASE_PATH", "SPROUT_CACHE_DIR", "SPROUT_WORKSPACE_DIR", "SPROUT_LISTEN"} {
+	for _, key := range []string{"SPROUT_DATABASE_PATH", "SPROUT_CACHE_DIR", "SPROUT_WORKSPACE_DIR", "SPROUT_LISTEN", "SPROUT_AUTH"} {
 		if v := os.Getenv(key); v != "" {
 			args = append(args, "--set", key+"="+v)
 		}

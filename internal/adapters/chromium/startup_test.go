@@ -91,8 +91,7 @@ func TestLaunchDiagnosticsAcrossConsumers(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := Config{ProfileDir: filepath.Join(home, "profiles")}
-	l := managed(t.Context(), home, cfg, nil, release("linux/amd64"), exe)
-	check := func(want string) {
+	check := func(l *Launcher, want string) {
 		t.Helper()
 		_, launch := l.Launch(t.Context())
 		_, audit := l.RenderAppAudit(t.Context(), apps.PreviewSource{}, nil)
@@ -105,14 +104,15 @@ func TestLaunchDiagnosticsAcrossConsumers(t *testing.T) {
 			}
 		}
 	}
-	check(`setup.install(item="browser")`)
-	l.ApplySettings("auto", "")
-	check("缺少系统依赖库 libnss3.so")
+	missing := managed(t.Context(), home, cfg, nil, release("linux/amd64"), "")
+	check(missing, `setup.install(item="browser")`)
+	l := managed(t.Context(), home, cfg, nil, release("linux/amd64"), exe)
+	check(l, "缺少系统依赖库 libnss3.so")
 	if item := l.BrowserItem(); item.State != "failed" || !strings.Contains(item.Reason, "libnss3.so") {
 		t.Fatal(item)
 	}
 	l.ApplySettings("disabled", "")
-	check("已停用")
+	check(l, "已停用")
 }
 
 func TestLinuxPrivateProbeUsesStablePathWithoutActivation(t *testing.T) {

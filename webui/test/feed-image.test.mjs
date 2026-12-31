@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { feedImageSource } from "../src/features/feed/feed-image.ts";
+import { feedImageSource, feedPictures } from "../src/lib/feed-image.ts";
 
 const origin = "http://192.0.2.1:8780";
 
@@ -16,4 +16,10 @@ test("other origins, credentials, fragments, the root and control characters sho
     "http://u:p@192.0.2.1:8780/x.png", "/x.png#top", "/", "", null, undefined, "/x\\y.png", "/x\n.png", "javascript:alert(1)", "data:image/png;base64,AA"]) {
     assert.equal(feedImageSource(value, origin), undefined, String(value));
   }
+});
+
+test("gallery preserves order, supports covers, rejects foreign images and caps at three", () => {
+  assert.deepEqual(feedPictures({}, origin), []);
+  assert.deepEqual(feedPictures({ imageUrl: "/cover" }, origin), ["/cover"]);
+  assert.deepEqual(feedPictures({ imageUrls: ["/a", "/a", "https://example.org/b", "/b", "/c", "/d"] }, origin), ["/a", "/b", "/c"]);
 });

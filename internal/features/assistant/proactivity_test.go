@@ -102,8 +102,9 @@ func proactivePipelineFixture() (proactivitydata.Packet, proactivitydata.Proposa
 		Opportunities: []proactivitydata.Opportunity{{Key: "draft-next-step", Kind: "offer", Text: "可以把现有草稿整理成检查清单。", Reason: "用户明确完成草稿", Evidence: evidence, ExpiresAt: at.Add(time.Hour)},
 			{Key: "less-useful", Kind: "heads_up", Text: "这里还有一个备选。", Reason: "候选待独立筛选", Evidence: evidence, ExpiresAt: at.Add(time.Hour)}},
 	}
+	deadline := at.Add(72 * time.Hour)
 	for _, key := range []string{"idea-keep", "idea-drop"} {
-		proposal.Ideas = append(proposal.Ideas, ideasdata.Proposal{Key: key, Detail: ideasdata.Detail{Summary: ideasdata.Summary{Category: "生活规划", Title: "周末对比草稿", Summary: "可编辑的方案对比。", Kind: chatdata.SessionApp}, Preview: ideasdata.Preview{Title: "打开对比表", Description: "已准备的Markdown对比表。"}, Items: []ideasdata.Item{{ID: "comparison", Title: "对比表", Summary: "比较两种安排。", Selectable: true}}}, Sections: map[string]string{"comparison": "| 方案 | 特点 |\n| --- | --- |\n| 公园 | 户外 |"}, EvidenceMessageIDs: []string{"user-source"}})
+		proposal.Ideas = append(proposal.Ideas, ideasdata.Proposal{Key: key, Detail: ideasdata.Detail{Summary: ideasdata.Summary{ExpiresAt: &deadline, Category: "生活规划", Title: "周末对比草稿", Summary: "可编辑的方案对比。", Kind: chatdata.SessionApp}, Preview: ideasdata.Preview{Title: "打开对比表", Description: "已准备的Markdown对比表。"}, Items: []ideasdata.Item{{ID: "comparison", Title: "对比表", Summary: "比较两种安排。", Selectable: true}}}, Sections: map[string]string{"comparison": "| 方案 | 特点 |\n| --- | --- |\n| 公园 | 户外 |"}, EvidenceMessageIDs: []string{"user-source"}})
 	}
 	selection := proactivitydata.Selection{Keys: []string{"draft-next-step"}, IdeaKeys: []string{"idea-keep"}, Reason: "只有这些成果现在值得保留"}
 	work := workdata.Work{Submission: workdata.Submission{ID: "proactive-work", SessionID: packet.SessionID, Kind: proactivitydata.WorkKind, Model: "fixture"}, Work: job.Work[workdata.Resume]{Generation: 4}}

@@ -29,6 +29,9 @@ func PublicTopics() map[string]string {
 		"history":    "history and archaeology",
 		"nature":     "nature and the environment",
 		"food":       "food and cooking",
+		"travel":     "travel and outdoor recreation",
+		"holidays":   "public holidays and seasonal celebrations",
+		"home":       "home gardening and everyday living",
 		"sports":     "sports and exercise",
 	}
 }

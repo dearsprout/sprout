@@ -45,7 +45,7 @@ function availability(group: PermissionGroup) {
 }
 
 function Counts({ group, id }: { group: PermissionGroup; id?: string }) {
-  return <span id={id} className="text-xs text-stone-600 dark:text-[#adadad]">
+  return <span id={id} className="text-xs text-muted-foreground">
     {group.category === "connectors" && group.reason === connectorPermissionsUnavailable
       ? "权限计数暂不可用" : `${group.itemCount} 项 · ${group.permissionCount} 项权限`}
   </span>;
@@ -76,9 +76,9 @@ const websiteDefaults: [WebsitePolicy, string, string][] = [
   ["ask_always", "始终询问", "打开每个网站都先确认"],
 ];
 
-const card = "overflow-hidden rounded-[21px] bg-white px-4 dark:bg-[#262626]";
-const row = "flex min-h-14 w-full items-center gap-3 border-b border-black/8 py-2 text-start last:border-0 disabled:opacity-60 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-700 dark:border-white/12 dark:focus-visible:outline-sky-400";
-const heading = "mb-2 px-1 text-[13px] text-stone-600 dark:text-[#adadad]";
+const card = "overflow-hidden settings-panel settings-list rounded-2xl bg-card px-4";
+const row = "flex min-h-14 w-full items-center gap-3 border-b border-border py-2 text-start last:border-0 disabled:opacity-60 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
+const heading = "settings-heading mb-2 px-1 text-sm text-muted-foreground";
 
 function Choice<T extends string>({ label, options, value, disabled, select }: {
   label: string;
@@ -95,8 +95,8 @@ function Choice<T extends string>({ label, options, value, disabled, select }: {
         <button key={option} type="button" role="radio" aria-checked={value === option} disabled={disabled}
           data-permission-default={option} onClick={() => { if (value !== option) select(option); }} className={row}>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-[17px]">{title}</span>
-            <span className="text-[13px] text-stone-600 dark:text-[#adadad]">{detail}</span>
+            <span className="text-lg">{title}</span>
+            <span className="text-sm text-muted-foreground">{detail}</span>
           </span>
           {value === option && <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />}
         </button>
@@ -105,8 +105,8 @@ function Choice<T extends string>({ label, options, value, disabled, select }: {
   </section>;
 }
 
-const selectClass = "min-h-11 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:opacity-60 dark:border-[#484848] dark:bg-[#262626] dark:text-[#f4f4f4] dark:focus-visible:ring-sky-400";
-const section = "rounded-[21px] bg-white p-4 dark:bg-[#262626]";
+const selectClass = "min-h-11 w-full rounded-lg border border-input bg-card px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 dark:text-[#f4f4f4]";
+const section = "settings-panel rounded-2xl bg-card p-4";
 
 function publicSearchScope(category: PermissionCategory, entry: PermissionInventory["entries"][number]): PublicSearchScope | undefined {
   if (entry.publicSearch !== true) return;
@@ -223,9 +223,9 @@ export function PermissionSettings({ category, openCategory, openConnector, conn
     {loadError && <div className="flex items-start gap-3"><Failure message={loadError} />
       <Button type="button" variant="secondary" onClick={() => void load()}>重试</Button></div>}
     {actionError && <Failure message={actionError} />}
-    {notice && <p role="status" className="text-sm text-stone-600 dark:text-[#adadad]">{notice}</p>}
+    {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {!ready ? !loadError && <Loading page /> : category && current ? current.entries.length === 0 && current.available ? (
-      <p data-permission-empty className="px-1 pt-1 text-start text-[17px] text-stone-600 dark:text-[#adadad]">{emptyTitles[current.category]}</p>
+      <p data-permission-empty className="px-1 pt-1 text-start text-lg text-muted-foreground">{emptyTitles[current.category]}</p>
     ) : (
       <section className={section}>
         <div className="flex items-center justify-between gap-2">
@@ -237,14 +237,14 @@ export function PermissionSettings({ category, openCategory, openConnector, conn
               <Failure message={connectorPermissionsReadFailure} />
               <Button type="button" variant="secondary" onClick={() => void load()}>重试</Button>
             </div>
-          ) : <p className="mt-3 text-sm text-stone-600 dark:text-[#adadad]">当前实例没有注册此类别的执行器。</p>
+          ) : <p className="mt-3 text-sm text-muted-foreground">当前实例没有注册此类别的执行器。</p>
         )
           : <>
             {current.category === "websites" && sessionID && <BrowserGrantsSection sessionID={sessionID} />}
-            {!current.editable && <p className="mt-3 text-sm text-stone-600 dark:text-[#adadad]">此类别仅供查看。</p>}
+            {!current.editable && <p className="mt-3 text-sm text-muted-foreground">此类别仅供查看。</p>}
             {current.category === "tasks" && current.editable && current.entries.some((entry) => publicSearchScope("tasks", entry)) &&
-              <p className="mt-3 text-sm text-stone-600 dark:text-[#adadad]">所属{term.app}禁止公开检索时，排期也不能检索。</p>}
-            {current.entries.length === 0 ? <p className="mt-3 text-sm text-stone-600 dark:text-[#adadad]">暂无记录。</p> : (
+              <p className="mt-3 text-sm text-muted-foreground">所属{term.app}禁止公开检索时，排期也不能检索。</p>}
+            {current.entries.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">暂无记录。</p> : (
               <ul className="mt-2 divide-y divide-black/8 dark:divide-white/12" aria-label={permissionLabels[current.category]}>
                 {current.entries.map((entry) => {
                   if (current.category === "exec") return <li key={entry.id} className="pt-3">
@@ -302,7 +302,7 @@ export function PermissionSettings({ category, openCategory, openConnector, conn
           else void write(() => api.changePermissionDefaults(snapshot.revision, { level }), "");
         }} />
       {snapshot.defaults.level !== "ask" &&
-        <p className="-mt-2 px-1 text-[13px] text-stone-600 dark:text-[#adadad]">连接器和网站的单独设置仅在“每次询问”和后台任务中生效。</p>}
+        <p className="-mt-2 px-1 text-sm text-muted-foreground">连接器和网站的单独设置仅在“每次询问”和后台任务中生效。</p>}
       <Choice label="连接器默认规则" options={connectorDefaults} value={snapshot.defaults.connectors}
         disabled={busy || Boolean(loadError)}
         select={(connectors) => void write(() => api.changePermissionDefaults(snapshot.revision, { connectors }), "")} />
@@ -316,15 +316,15 @@ export function PermissionSettings({ category, openCategory, openConnector, conn
             if (!(group.category in permissionLabels)) return null;
             const summaryID = fields + "-count-" + group.category;
             const unavailable = group.category === "connectors" && group.reason === connectorPermissionsUnavailable;
-            return <li key={group.category} className="border-b border-black/8 last:border-0 dark:border-white/12">
+            return <li key={group.category} className="border-b border-border last:border-0">
               <button type="button" aria-label={permissionLabels[group.category]} aria-describedby={summaryID}
                 data-permission-category={group.category} onClick={() => openCategory(group.category)}
                 className={cn(row, "border-0")}>
-                <span className="min-w-0 flex-1 text-[17px] wrap-anywhere">{permissionLabels[group.category]}</span>
-                <span id={summaryID} className="text-[17px] text-stone-600 dark:text-[#adadad]">
+                <span className="min-w-0 flex-1 text-lg wrap-anywhere">{permissionLabels[group.category]}</span>
+                <span id={summaryID} className="text-lg text-muted-foreground">
                   {unavailable ? "暂不可用" : group.itemCount}
                 </span>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-stone-500 dark:text-[#adadad] rtl:rotate-180" strokeWidth={1.65} />
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" strokeWidth={1.65} />
               </button>
             </li>;
           })}
@@ -332,7 +332,7 @@ export function PermissionSettings({ category, openCategory, openConnector, conn
       </nav>
       <div className={card}>
         <button type="button" disabled={busy || Boolean(loadError)} onClick={() => setReset(true)}
-          className={cn(row, "text-[17px] text-red-600 dark:text-red-400")}>
+          className={cn(row, "text-lg text-destructive")}>
           恢复默认权限
         </button>
       </div>
@@ -379,7 +379,7 @@ function BrowserGrantsSection({ sessionID }: { sessionID: string }) {
       setWorking("");
     }
   }
-  return <section aria-label="此任务" className="mt-3 rounded-2xl bg-white p-3 dark:bg-[#262626]">
+  return <section aria-label="此任务" className="mt-3 settings-panel rounded-2xl bg-card p-3">
     <h3 className="text-sm font-semibold">此任务</h3>
     <ul className="mt-1 divide-y divide-black/8 dark:divide-white/12">
       {grants?.grants.map((grant) => {
@@ -388,14 +388,14 @@ function BrowserGrantsSection({ sessionID }: { sessionID: string }) {
         return <li key={grant.id} className="flex min-w-0 items-center justify-between gap-3 py-2.5">
           <span className="min-w-0">
             <span className="block text-sm wrap-anywhere">{grant.scope === "task_web" ? "所有网站" : site}</span>
-            <span className="block text-xs text-stone-600 dark:text-[#adadad]">{grant.scope === "task_web" ? "本次任务内允许所有网站" : "本次任务内允许"}</span>
+            <span className="block text-xs text-muted-foreground">{grant.scope === "task_web" ? "本次任务内允许所有网站" : "本次任务内允许"}</span>
           </span>
-          <Button type="button" size="sm" variant="outline" className="text-red-700 dark:text-red-300" disabled={Boolean(working)}
+          <Button type="button" size="sm" variant="outline" className="text-destructive" disabled={Boolean(working)}
             onClick={() => void revoke(grant.id)}>撤回</Button>
         </li>;
       })}
     </ul>
-    {notice && <p className="mt-1 text-xs text-stone-600 dark:text-[#adadad]">{notice}</p>}
+    {notice && <p className="mt-1 text-xs text-muted-foreground">{notice}</p>}
   </section>;
 }
 
@@ -404,14 +404,14 @@ function WebsiteRuleMenu({ title, mode, disabled, change }: { title: string; mod
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild disabled={disabled}>
       <button type="button" aria-label={`网站权限 ${title}`}
-        className="flex shrink-0 items-center gap-1 text-[15px] text-stone-600 disabled:opacity-50 dark:text-[#adadad]">
+        className="flex shrink-0 items-center gap-1 text-base text-muted-foreground disabled:opacity-50">
         {websiteRules.find((rule) => rule.mode === mode)?.label ?? "默认"}
         <ChevronsUpDown aria-hidden="true" className="size-4" />
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={16}
-        className="sprout-menu z-40 min-w-56 rounded-[26px] border border-black/8 bg-white/95 p-2 text-[17px] shadow-lg backdrop-blur-lg dark:border-white/12 dark:bg-[#262626]/95">
+        className="sprout-menu z-40 min-w-56 rounded-3xl border border-border bg-card/95 p-2 text-lg shadow-lg backdrop-blur-lg">
         <DropdownMenu.RadioGroup value={mode} onValueChange={(value) => { if (value !== mode) change(value as SiteRule); }}>
           {websiteRules.map((rule) => <DropdownMenu.RadioItem key={rule.mode} value={rule.mode} className={item}>
             <DropdownMenu.ItemIndicator className="absolute start-3.5"><Check aria-hidden="true" className="size-4" /></DropdownMenu.ItemIndicator>
@@ -419,7 +419,7 @@ function WebsiteRuleMenu({ title, mode, disabled, change }: { title: string; mod
           </DropdownMenu.RadioItem>)}
         </DropdownMenu.RadioGroup>
         <DropdownMenu.Separator className="mx-3 my-1.5 h-px bg-black/10 dark:bg-white/15" />
-        <DropdownMenu.Item disabled={mode === "default"} onSelect={() => change("default")} className={cn(item, "text-red-600 dark:text-red-400")}>
+        <DropdownMenu.Item disabled={mode === "default"} onSelect={() => change("default")} className={cn(item, "text-destructive")}>
           <CircleX aria-hidden="true" className="absolute start-3 size-[18px]" strokeWidth={1.7} /> 撤回
         </DropdownMenu.Item>
       </DropdownMenu.Content>

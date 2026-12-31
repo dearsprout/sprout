@@ -20,7 +20,8 @@ import (
 const ownedIdeaFrom = ` FROM active_ideas i
 	JOIN active_session_settings p ON p.session_id=i.owner_session_id
 	JOIN active_sessions s ON s.session_id=i.owner_session_id
-	WHERE p.is_primary AND s.archived_at IS NULL AND i.is_active`
+	WHERE p.is_primary AND s.archived_at IS NULL AND i.is_active
+ AND (i.detail_json->>'expiresAt' IS NULL OR julianday(i.detail_json->>'expiresAt')>julianday('now'))`
 
 // IdeaIconNames reads only display metadata. Replaying a chat must not open
 // an idea or refresh any of its external sources.
@@ -106,6 +107,18 @@ func ApplyProactiveIdeasWithConnectors(ctx context.Context, tx *common.Tx, sessi
 			return err
 		}
 		detail := proposal.Detail
+		if detail.ExpiresAt != nil && !detail.ExpiresAt.After(at) {
+			continue
+		}
+		// Keep calendar provenance distinct from quoted memory, even for a scene without messages.
+		evidence := proposal.EvidenceContext
+		if proposal.SceneDate != "" && evidence == nil {
+			local, err := time.Parse(time.RFC3339, packet.LocalTime)
+			if err != nil || local.Format(time.DateOnly) != proposal.SceneDate || detail.ExpiresAt == nil {
+				return recorderr.ErrInvalid
+			}
+			evidence = &ideasdata.ContextEvidence{SceneDate: proposal.SceneDate, Version: proactivitydata.Digest(packet.LocalTime), Quote: packet.LocalTime}
+		}
 		detail.ID = PersonalizedIdeaID(owner, proposal.Key)
 		// Store the icon only in the detail. Catalog queries project it into the summary.
 		card := detail.Summary
@@ -134,7 +147,7 @@ func ApplyProactiveIdeasWithConnectors(ctx context.Context, tx *common.Tx, sessi
 		if _, err = tx.ExecContext(ctx, `INSERT INTO ideas
 			(idea_id,owner_session_id,idea_key,summary_json,detail_json,sections_json,source_refs_json,created_at,build_spec_json,source_context_json,public_sources_json,connector_sources_json,capability_research_json,authoring_review_json,local_research_json)
 			VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15) ON CONFLICT(owner_session_id,idea_key) DO NOTHING`,
-			detail.ID, owner, proposal.Key, string(summary), string(raw), string(sections), common.JsonBind(messageIDs), common.TimeBind(at.UTC()), common.JsonBind(proposal.Build), common.JsonBind(proposal.EvidenceContext), common.JsonBind(sources), common.JsonBind(connectorSources), common.JsonBind(packet.CapabilityResearch), common.JsonBind(proposal.Review), common.JsonBind(packet.LocalResearch)); err != nil {
+			detail.ID, owner, proposal.Key, string(summary), string(raw), string(sections), common.JsonBind(messageIDs), common.TimeBind(at.UTC()), common.JsonBind(proposal.Build), common.JsonBind(evidence), common.JsonBind(sources), common.JsonBind(connectorSources), common.JsonBind(packet.CapabilityResearch), common.JsonBind(proposal.Review), common.JsonBind(packet.LocalResearch)); err != nil {
 			return err
 		}
 	}

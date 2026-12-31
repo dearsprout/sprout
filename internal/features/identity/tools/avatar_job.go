@@ -42,6 +42,10 @@ type variantResult struct {
 	rendering
 }
 
+func usesKeyboard(job data.AvatarJob) bool {
+	return job.HasLimbs && job.Species != "formless"
+}
+
 func (a *Avatars) variant(ctx context.Context, job data.AvatarJob, slot int, base string) rendering {
 	spec := [data.ImageCount]struct{ kind, prompt string }{
 		data.DarkImage:        {"dark", "avatar/status-dark"},
@@ -52,7 +56,7 @@ func (a *Avatars) variant(ctx context.Context, job data.AvatarJob, slot int, bas
 		data.PortraitImage:    {"portrait", "avatar/status-portrait"},
 		data.WakingImage:      {"waking", "avatar/status-waking"},
 	}[slot]
-	if slot == data.WorkingImage && (job.Species == "formless" || job.Species == "object" && !job.HasLimbs) {
+	if slot == data.WorkingImage && !usesKeyboard(job) {
 		spec.prompt = "avatar/status-working-formless"
 	}
 	raw, err := a.read(base)

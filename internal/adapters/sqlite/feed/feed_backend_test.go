@@ -358,3 +358,36 @@ func TestFeedChatToolsSummarizeListsAndSearchOnly(t *testing.T) {
 	call("feed.list_posts", fmt.Sprintf(`{"view_id":"frozen","after":%d}`, reading.NextAfter), &after)
 	check(after.Posts, "older", "2026-12-01")
 }
+
+func TestOrderedFeedImagesRequireVisiblePost(t *testing.T) {
+	s, ctx := sqltest.Database(t)
+	ids := []string{strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64)}
+	for i, id := range ids {
+		_, err := s.Pool.ExecContext(ctx, `INSERT INTO feed_images(image_id,media_type,content) VALUES(?1,'image/png',?2)`, id, []byte{byte(i)})
+		sqltest.Require(t, err)
+	}
+	ed := feeddata.Editorial{Kicker: "周末", CoverID: ids[0], ExtraImageIDs: ids[1:], Sources: []feeddata.Source{{URL: "https://example.com/news", Title: "原文", VerifiedAt: time.Now()}}}
+	_, err := s.Pool.ExecContext(ctx, `INSERT INTO feed_posts(post_id,origin,title,category,body,published_at,editorial_json,source_url,why,revision) VALUES('pictures','generated','周末','生活','正文',?1,?2,?3,'选题理由',42)`, common.TimeBind(time.Now()), common.JsonBind(ed), ed.Sources[0].URL)
+	sqltest.Require(t, err)
+	post, err := s.FeedPost(ctx, "pictures")
+	sqltest.Require(t, err)
+	const cover = "/api/v1/feed/posts/pictures/image"
+	if post.ImageURL != cover || !reflect.DeepEqual(post.ImageURLs, []string{cover, cover + "?index=1", cover + "?index=2"}) {
+		t.Fatal(post.ImageURL, post.ImageURLs)
+	}
+	for i := range ids {
+		img, err := s.FeedImage(ctx, "pictures", i)
+		sqltest.Require(t, err)
+		if len(img.Data) != 1 || img.Data[0] != byte(i) {
+			t.Fatal("wrong order", i)
+		}
+	}
+	if _, err := s.FeedImage(ctx, "pictures", 3); err == nil {
+		t.Fatal("invalid index")
+	}
+	_, err = s.Pool.ExecContext(ctx, `DELETE FROM feed_posts WHERE post_id='pictures'`)
+	sqltest.Require(t, err)
+	if _, err := s.FeedImage(ctx, "pictures", 1); err == nil {
+		t.Fatal("orphan image exposed")
+	}
+}

@@ -32,10 +32,10 @@ export function HTTPSHelp({ ask }: { ask?: (text: string) => void }) {
   const ready = status?.enabled && status.url && status.certificateUrl ? status : undefined;
   const text = ready ? "网页在 HTTPS 地址下才能使用麦克风。先在这台设备上下载并信任证书，再用 HTTPS 地址打开。"
     : "网页在 HTTPS 地址下才能使用麦克风。助理可以帮你开启，用内置证书或你自己的域名都行。";
-  const secondary = cn(sheetCancel, "w-full bg-black/5 dark:bg-white/10");
+  const secondary = cn(sheetCancel, "w-full bg-accent");
   return <BottomSheet title="使用麦克风需要 HTTPS" description={text} close={close} data-testid="https-help">
-    <h2 aria-hidden="true" className="text-[22px] leading-7 font-bold">使用麦克风需要 HTTPS</h2>
-    <p aria-hidden="true" className="mt-2 text-[#676c6c] dark:text-[#adadad]">{text}</p>
+    <h2 aria-hidden="true" className="text-2xl leading-7 font-bold">使用麦克风需要 HTTPS</h2>
+    <p aria-hidden="true" className="mt-2 text-muted-foreground">{text}</p>
     <div className="mt-5 flex flex-col gap-2">
       {ready && <a className={sheetAction} href={ready.certificateUrl} download>下载证书</a>}
       {ready && <a className={secondary} href={ready.url}>用 HTTPS 打开</a>}

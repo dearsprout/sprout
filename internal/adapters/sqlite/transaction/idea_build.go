@@ -35,7 +35,7 @@ func StartIdeaBuild(ctx context.Context, tx *common.Tx, plan ideasdata.Plan, inp
 	item := ideasdata.Execution{ID: id, RequestID: input.RequestID, IdeaID: plan.Idea.ID, SessionID: input.SessionID, Mode: input.Mode, ItemIDs: input.ItemIDs, Status: ideasdata.Building, CreatedAt: at,
 		App: chatdata.Session{Title: plan.Idea.Title, Kind: chatdata.SessionApp, CreatedAt: at, UpdatedAt: at}, AssistantMessageID: record.NewID()}
 	var parent workdata.Work
-	ref := chatdata.Card{Kind: "idea", ID: item.IdeaID, Title: item.App.Title, Summary: plan.Idea.Summary}
+	ref := chatdata.Card{Kind: "idea", ID: item.IdeaID, Title: item.App.Title, Summary: plan.Idea.Summary, IdeaReference: &chatdata.IdeaReference{SelectedItemIDs: plan.SelectedItemIDs}}
 	turn := workdata.Submission{ID: record.NewID(), SessionID: item.SessionID, Kind: workdata.KindChat, Text: plan.Brief.Request}
 	if err := submit(ctx, tx, turn, &parent, &ref); err != nil {
 		return item, err

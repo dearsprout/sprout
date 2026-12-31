@@ -51,8 +51,8 @@ export function QuoteIcon({ reference, sessionID }: { reference: MessageCard; se
   </span>;
 }
 
-const surface = "min-w-0 rounded-[20px] bg-[#f3f3f4] text-start wrap-anywhere dark:bg-[#232325]";
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400";
+const surface = "min-w-0 rounded-2xl bg-[#f3f3f4] text-start wrap-anywhere dark:bg-[#232325]";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type QuoteProps = {
   assistant: string;
@@ -71,11 +71,11 @@ function UserQuote({ reference, last, assistant, mobile, sessionID, onOpen, onOp
     // An answer to one picture or video shows it, faded, within 180 x 180 px; the bubble covers its lower edge.
     const picture = reference.artifactId && sessionID;
     const body = reference.stickerId
-      ? <KeptPicture src={api.stickerURL(reference.stickerId)} className={cn("min-h-[32px] opacity-60 [&>canvas]:size-auto! [&>canvas]:max-h-[72px] [&>canvas]:max-w-[72px] [&>canvas]:rounded-[9px]", last && "mb-4")} />
+      ? <KeptPicture src={api.stickerURL(reference.stickerId)} className={cn("min-h-[32px] opacity-60 [&>canvas]:size-auto! [&>canvas]:max-h-[72px] [&>canvas]:max-w-[72px] [&>canvas]:rounded-lg", last && "mb-4")} />
       : picture
       ? <KeptPicture src={api.quotedPictureURL(sessionID, reference.artifactId!, reference.times?.[0])} className="min-h-[60px] min-w-[60px] opacity-60 [&>canvas]:size-auto! [&>canvas]:max-h-[180px] [&>canvas]:max-w-[180px]" />
       : <span id={description} className="line-clamp-2">{reference.summary}</span>;
-    const style = reference.stickerId ? "block shrink-0" : picture ? "block shrink-0 overflow-hidden rounded-[20px]" : cn(surface, "w-fit max-w-full px-4 pt-2.5", last ? "pb-[22px]" : "pb-2.5");
+    const style = reference.stickerId ? "block shrink-0" : picture ? "block shrink-0 overflow-hidden rounded-2xl" : cn(surface, "w-fit max-w-full px-4 pt-2.5", last ? "pb-[22px]" : "pb-2.5");
     return <li className={cn("flex w-full min-w-0 flex-col items-end gap-1.5", userBubbleWidth(mobile))}>
       <span className="me-4 flex max-w-[calc(100%-16px)] items-center gap-[5px]">
         <Glyph name="reply" size={14} /><span className="truncate">你回复了{name}</span>
@@ -92,7 +92,7 @@ function UserQuote({ reference, last, assistant, mobile, sessionID, onOpen, onOp
   const body = <>
     <QuoteIcon reference={reference} sessionID={sessionID} />
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="line-clamp-2 text-[15px] leading-5 font-semibold text-[#505357] dark:text-[#c9c9cc]">{reference.title}</span>
+      <span className="line-clamp-2 text-base leading-5 font-semibold text-muted-foreground">{reference.title}</span>
       {(unavailable || summary) && <span id={description} className="line-clamp-2">
         {unavailable && "原目标不可查看。"}{summary}
       </span>}
@@ -110,7 +110,7 @@ function UserQuote({ reference, last, assistant, mobile, sessionID, onOpen, onOp
 export function UserReferences({ references, apart = false, ...props }: QuoteProps & { references: MessageQuote[]; apart?: boolean }) {
   // Only the final quote extends 12px under the following bubble. Its extra
   // bottom padding keeps both the text and icon above the overlap.
-  return <ul aria-label="消息引用" className={cn("flex w-full min-w-0 flex-col items-end gap-2 text-[13px] leading-[18px] text-[#65696d] dark:text-[#b7b9bc]", apart ? "mb-1.5" : "-mb-3")}>
+  return <ul aria-label="消息引用" className={cn("flex w-full min-w-0 flex-col items-end gap-2 text-sm text-muted-foreground", apart ? "mb-1.5" : "-mb-3")}>
     {references.map((reference, index) => <UserQuote key={JSON.stringify([reference.kind, "sessionId" in reference && reference.sessionId, reference.id])}
       reference={reference} last={!apart && index === references.length - 1} {...props} />)}
   </ul>;

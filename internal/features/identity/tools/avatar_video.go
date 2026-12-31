@@ -52,12 +52,15 @@ func motionPrompt(ctx context.Context, job data.AvatarJob, i int) string {
 	}
 	action := "avatar/motion-human"
 	switch {
-	case !job.HasLimbs || job.Species == "formless":
+	case !usesKeyboard(job):
 		action = "avatar/motion-formless"
 	case job.Species == "natural_animal" || job.Species == "mythical":
 		action = "avatar/motion-animal"
 	}
 	state := [...]string{"avatar/motion-idle", "avatar/motion-waking", "avatar/motion-working", "avatar/motion-making", "avatar/motion-milestone"}[i]
+	if i == data.Working && !usesKeyboard(job) {
+		state = "avatar/motion-working-formless"
+	}
 	return strings.Join([]string{
 		prompts.Resolve(ctx, "avatar/motion"),
 		prompts.Resolve(ctx, input),

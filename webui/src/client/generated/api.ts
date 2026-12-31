@@ -406,7 +406,7 @@ export type Card =
   | { kind: "connector_connect"; id: string; title: string }
   | { kind: "feed_post"; id: string; title: string; summary?: string; iconName?: string }
   | { kind: "goal"; id: string; title: string; sessionId: string; summary?: string }
-  | { kind: "idea"; id: string; title: string; summary?: string; iconName?: string }
+  | { kind: "idea"; id: string; title: string; summary?: string; iconName?: string; selectedItemIds?: Array<string> }
   | { kind: "link"; id: string; title: string; url: string }
   | { kind: "mail_thread"; id: string; title: string }
   | { kind: "model_setup"; id: string; title: string }
@@ -845,6 +845,8 @@ export interface FeedPatchPost {
 }
 
 export interface FeedPost {
+  "imageUrls"?: Array<string>
+  "extraImageIds"?: Array<string>
   "coverId"?: string
   "kicker"?: string
   "sources"?: Array<FeedSource>
@@ -1339,6 +1341,10 @@ export interface GetFeedEventsQuery {
 
 export interface GetFeedPostsIdImagePath {
   "id": string
+}
+
+export interface GetFeedPostsIdImageQuery {
+  "index"?: string
 }
 
 export interface GetFeedPostsIdPath {
@@ -1956,6 +1962,7 @@ export interface IdeaDecisionInput {
 }
 
 export interface IdeaDetail {
+  "expiresAt"?: string
   "category": string
   "icon"?: string
   "id": string
@@ -2005,6 +2012,7 @@ export interface IdeaPreview {
 }
 
 export interface IdeaSummary {
+  "expiresAt"?: string
   "category": string
   "icon"?: string
   "id": string
@@ -2184,6 +2192,7 @@ export interface MailboxVerify {
 }
 
 export interface Message {
+  "deliveryPart"?: boolean
   "voice"?: VoiceMessage
   "id": string
   "seq": number
@@ -3768,7 +3777,7 @@ export interface Endpoints {
   "GET /api/v1/feed": { path: never; query: GetFeedQuery; request: never; response: FeedSnapshot; event: never }
   "GET /api/v1/feed/events": { path: never; query: GetFeedEventsQuery; request: never; response: never; event: FeedEvent }
   "GET /api/v1/feed/posts/{id}": { path: GetFeedPostsIdPath; query: never; request: never; response: FeedPost; event: never }
-  "GET /api/v1/feed/posts/{id}/image": { path: GetFeedPostsIdImagePath; query: never; request: never; response: Uint8Array; event: never }
+  "GET /api/v1/feed/posts/{id}/image": { path: GetFeedPostsIdImagePath; query: GetFeedPostsIdImageQuery; request: never; response: Uint8Array; event: never }
   "GET /api/v1/feed/preferences": { path: never; query: never; request: never; response: FeedPreferences; event: never }
   "GET /api/v1/feed/runs": { path: never; query: never; request: never; response: Array<FeedRun>; event: never }
   "GET /api/v1/feed/schedule": { path: never; query: never; request: never; response: GetFeedScheduleResponse; event: never }

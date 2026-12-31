@@ -144,6 +144,11 @@ type ReplyTo struct {
 	Candidate *ReplyCandidate `json:"-"`
 }
 
+// IdeaReference is set when the message started the idea, not only quoted it.
+type IdeaReference struct {
+	SelectedItemIDs []string `json:"selectedItemIds,omitempty"`
+}
+
 // Card carries one display object. Icons are resolved at read time.
 type Card struct {
 	Kind       string   `json:"kind"`
@@ -159,6 +164,7 @@ type Card struct {
 	URL        string   `json:"url,omitempty"`
 	ArtifactID string   `json:"artifactId,omitempty"`
 	*skindata.Card
+	*IdeaReference
 	*AlarmReference
 }
 
@@ -169,7 +175,9 @@ func (r Card) MarshalJSON() ([]byte, error) {
 	switch r.Kind {
 	case "app":
 		out.Icon = r.Icon
-	case "idea", "feed_post":
+	case "idea":
+		out.Summary, out.IconName, out.IdeaReference = r.Summary, r.IconName, r.IdeaReference
+	case "feed_post":
 		out.Summary, out.IconName = r.Summary, r.IconName
 	case "goal", "widget":
 		out.SessionID, out.Summary = r.SessionID, r.Summary

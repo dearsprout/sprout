@@ -39,7 +39,7 @@ func followUpField() rttool.Field {
 }
 
 func followUp(a rttool.Arguments) (**time.Time, error) {
-	if !a.Has("follow_up_at") {
+	if !a.Has("follow_up_at") || string(a["follow_up_at"]) == `""` {
 		return nil, nil
 	}
 	var at *time.Time

@@ -18,6 +18,9 @@ var (
 // ModelFileRequest binds a write to the caller and durable tool-call identity.
 // IDs are supplied by the runtime, never accepted as model arguments.
 type ModelFileRequest struct {
+	StartLine   int64  `json:"start_line,omitempty"`
+	EndLine     int64  `json:"end_line,omitempty"`
+	ReplaceAll  bool   `json:"replace_all,omitempty"`
 	SessionID   string `json:"session_id"`
 	OperationID string `json:"operation_id"`
 	Path        string `json:"path"`

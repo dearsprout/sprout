@@ -15,10 +15,10 @@ import { AvatarPortrait, chatThemes, resolveChatBubbleColors, storedChatTheme, t
 import { chooseBubbleSource, refreshSkins, useSkins } from "./skins";
 import type { UpdateIdentity } from "./use-identity";
 
-const card = "rounded-[24px] bg-white dark:bg-[#323232]";
-const row = "flex min-h-[54px] w-full items-center justify-between gap-3 px-[19px] text-[17px]";
+const card = "settings-panel rounded-3xl bg-popover";
+const row = "flex min-h-[54px] w-full items-center justify-between gap-3 px-[19px] text-lg";
 
-export function SettingsAppearance({ identity, update, openSkins, ready = true }: { identity: Identity; update: UpdateIdentity; openSkins: () => void; ready?: boolean }) {
+export function SettingsAppearance({ identity, update, openSkins, ready = true, desktop = false }: { identity: Identity; update: UpdateIdentity; openSkins: () => void; ready?: boolean; desktop?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<object | null>(null);
@@ -73,32 +73,71 @@ export function SettingsAppearance({ identity, update, openSkins, ready = true }
   }
 
   return <div className="flex min-w-0 flex-col gap-4 pb-[22px]" data-testid="settings-appearance">
-    <div aria-hidden="true" data-testid="appearance-preview" className="h-[299px] overflow-hidden pt-[26px]">
-      <div className="relative mx-auto flex w-[196px] max-w-full flex-col gap-[7px] rounded-t-[30px] border-[3px] bg-[#fcfcfc] p-[10px] dark:bg-[#050505]"
-        style={{ borderColor: colors.background, boxShadow: `0 0 22px color-mix(in srgb, ${colors.background} 35%, transparent)` }}>
-        <div className={cn("flex shrink-0 flex-col items-center justify-center", placement === "top" ? "h-16" : "h-[22px]")}>
-          {placement === "top" && <><AvatarPortrait avatar={identity.avatar} backdrop={backdrop}
-            style={{ width: metrics.diameter * 0.45, height: metrics.diameter * 0.45 }} className="relative z-10" />
-          <span className="max-w-full truncate rounded-full bg-white/80 px-1.5 py-[3px] text-[8px] leading-[10px] font-semibold dark:bg-[#323232]/80"
-            style={{ marginTop: -4.5 }}>{identity.name}</span></>}
+    {desktop ? (
+      <div aria-hidden="true" data-testid="appearance-preview" className="pt-2 pb-1">
+        <div className="relative mx-auto flex h-[228px] w-[368px] max-w-full overflow-hidden rounded-xl border-[2px] bg-background"
+          style={{ borderColor: colors.background, boxShadow: `0 6px 24px color-mix(in srgb, ${colors.background} 24%, transparent)` }}>
+          <div className="flex w-[44px] shrink-0 flex-col items-center border-e border-border bg-[#f7f7f8] pt-3 pb-3 dark:bg-[#1f1f21]">
+            <div className="flex items-center gap-[4px]">
+              <span className="size-[6px] rounded-full bg-[#ff5f57]" />
+              <span className="size-[6px] rounded-full bg-[#febc2e]" />
+              <span className="size-[6px] rounded-full bg-[#28c840]" />
+            </div>
+            <div className="mt-5 flex flex-col items-center gap-2.5">
+              <span className="size-4 rounded-full bg-black/12 dark:bg-white/16" />
+              <span className="size-3.5 rounded-full bg-black/7 dark:bg-white/10" />
+              <span className="size-3.5 rounded-full bg-black/7 dark:bg-white/10" />
+              <span className="size-3.5 rounded-full bg-black/7 dark:bg-white/10" />
+            </div>
+          </div>
+          <div className="relative flex min-w-0 flex-1 flex-col justify-between px-4 pt-2.5 pb-3">
+            <div className="flex flex-col gap-[7px]">
+              <div className={cn("flex shrink-0 flex-col items-center justify-center", placement === "top" ? "h-[54px]" : "h-2")}>
+                {placement === "top" && <><AvatarPortrait avatar={identity.avatar} backdrop={backdrop}
+                  style={{ width: metrics.diameter * 0.42, height: metrics.diameter * 0.42 }} className="relative z-10" />
+                <span className="max-w-full truncate rounded-full bg-white/85 px-1.5 py-[2px] text-[8px] leading-[10px] font-semibold dark:bg-[#323232]/85"
+                  style={{ marginTop: -4 }}>{identity.name}</span></>}
+              </div>
+              <PreviewBubble width={148} height={24} trailing fill={bubbleSurface(colors, "10px")} />
+              <PreviewBubble width={192} height={22} />
+              <PreviewBubble width={126} height={20} trailing fill={bubbleSurface(colors, "10px")} />
+              <PreviewBubble width={206} height={36} />
+            </div>
+            <div className="mx-auto h-5 w-[86%] rounded-full border border-border bg-card" />
+            {placement === "corner" && <span className="absolute end-3 bottom-3 grid size-[32px] place-items-center rounded-full bg-white/90 shadow-[0_1px_6px_#11111226] dark:bg-[#323232]/90">
+              <AvatarPortrait avatar={identity.avatar} backdrop={backdrop} className="size-[27px]" />
+            </span>}
+          </div>
         </div>
-        <PreviewBubble width={116} height={34} trailing fill={bubbleSurface(colors, "10px")} />
-        <PreviewBubble width={150} height={21} />
-        <PreviewBubble width={102} height={20} trailing fill={bubbleSurface(colors, "10px")} />
-        <PreviewBubble width={166} height={75} />
-        {placement === "corner" && <span className="absolute end-[10px] bottom-[10px] grid size-[34px] place-items-center rounded-full bg-white/85 shadow-[0_1px_6px_#11111226] dark:bg-[#323232]/85">
-          <AvatarPortrait avatar={identity.avatar} backdrop={backdrop} className="size-[29px]" />
-        </span>}
       </div>
-    </div>
+    ) : (
+      <div aria-hidden="true" data-testid="appearance-preview" className="h-[299px] overflow-hidden pt-[26px]">
+        <div className="relative mx-auto flex w-[196px] max-w-full flex-col gap-[7px] rounded-t-4xl border-[3px] bg-[#fcfcfc] p-[10px] dark:bg-[#050505]"
+          style={{ borderColor: colors.background, boxShadow: `0 0 22px color-mix(in srgb, ${colors.background} 35%, transparent)` }}>
+          <div className={cn("flex shrink-0 flex-col items-center justify-center", placement === "top" ? "h-16" : "h-[22px]")}>
+            {placement === "top" && <><AvatarPortrait avatar={identity.avatar} backdrop={backdrop}
+              style={{ width: metrics.diameter * 0.45, height: metrics.diameter * 0.45 }} className="relative z-10" />
+            <span className="max-w-full truncate rounded-full bg-white/80 px-1.5 py-[3px] text-[8px] leading-[10px] font-semibold dark:bg-[#323232]/80"
+              style={{ marginTop: -4.5 }}>{identity.name}</span></>}
+          </div>
+          <PreviewBubble width={116} height={34} trailing fill={bubbleSurface(colors, "10px")} />
+          <PreviewBubble width={150} height={21} />
+          <PreviewBubble width={102} height={20} trailing fill={bubbleSurface(colors, "10px")} />
+          <PreviewBubble width={166} height={75} />
+          {placement === "corner" && <span className="absolute end-[10px] bottom-[10px] grid size-[34px] place-items-center rounded-full bg-white/85 shadow-[0_1px_6px_#11111226] dark:bg-[#323232]/85">
+            <AvatarPortrait avatar={identity.avatar} backdrop={backdrop} className="size-[29px]" />
+          </span>}
+        </div>
+      </div>
+    )}
     <button type="button" data-settings-row="skins" onClick={openSkins}
       className={cn(card, row, "text-start hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-sky-600 dark:hover:bg-[#3a3a3a]")}>
       <span className="flex-1">皮肤</span>
-      <span className="truncate text-[#676c6c] dark:text-[#adadad]">{skins.directory?.skins?.find(({ id }) => id === skins.directory?.selection.skinId)?.name}</span>
-      <ChevronRight aria-hidden="true" className="-ms-1.5 size-4 shrink-0 text-stone-500 dark:text-[#adadad]" strokeWidth={1.65} />
+      <span className="truncate text-muted-foreground">{skins.directory?.skins?.find(({ id }) => id === skins.directory?.selection.skinId)?.name}</span>
+      <ChevronRight aria-hidden="true" className="-ms-1.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.65} />
     </button>
     <fieldset disabled={saving || skins.saving || !ready} aria-busy={saving || skins.saving} className="min-w-0">
-      <legend className="mb-2 pl-3 text-[13px] font-semibold text-[#676c6c] dark:text-[#adadad]">聊天主题</legend>
+      <legend className="mb-2 pl-3 text-sm font-semibold text-muted-foreground">聊天主题</legend>
       <div className={cn(card, "flex h-[70px] items-center gap-3 overflow-x-auto overscroll-x-contain px-[14px] [scrollbar-width:none]")}>
         {skinSwatch && <ThemeChoice name="跟随皮肤" selected={source === "skin"} color={skinSwatch.backgroundColor} onChoose={() => void chooseBubbleSource("skin")}>
           <span className="grid size-9 place-items-center rounded-full" style={skinSwatch}><Paintbrush aria-hidden="true" size={16} strokeWidth={1.8} /></span>
@@ -128,7 +167,7 @@ export function SettingsAppearance({ identity, update, openSkins, ready = true }
             <input type="radio" name="sprout-browser-theme" value={mode.id} checked={appearance === mode.id}
               onChange={() => setBrowserTheme(mode.id)} className="peer sr-only" />
             <span>{mode.title}</span>
-            {appearance === mode.id && <Check aria-hidden="true" size={20} className="text-[#0264d4] dark:text-[#1493ff]" />}
+            {appearance === mode.id && <Check aria-hidden="true" size={20} className="text-link" />}
             <span aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-xl peer-focus-visible:outline-2 peer-focus-visible:outline-sky-600" />
           </label>
         </div>)}
@@ -138,16 +177,16 @@ export function SettingsAppearance({ identity, update, openSkins, ready = true }
 }
 
 function PreviewBubble({ width, height, trailing, fill }: { width: number; height: number; trailing?: boolean; fill?: CSSProperties }) {
-  return <div className={cn("shrink-0 rounded-[10px]", trailing ? "self-end" : "self-start bg-[#eaeaec] dark:bg-[#1f1f1f]")}
+  return <div className={cn("shrink-0 rounded-lg", trailing ? "self-end" : "self-start bg-[#eaeaec] dark:bg-[#1f1f1f]")}
     style={{ width, height, maxWidth: "100%", ...fill }} />;
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
-  return <fieldset className="min-w-0"><legend className="mb-2 pl-3 text-[13px] font-semibold text-[#676c6c] dark:text-[#adadad]">{title}</legend>
+  return <fieldset className="min-w-0"><legend className="mb-2 pl-3 text-sm font-semibold text-muted-foreground">{title}</legend>
     <div className={card}>{children}</div></fieldset>;
 }
 
-function Divider() { return <div aria-hidden="true" className="ml-4 h-px bg-black/10 dark:bg-white/10" />; }
+function Divider() { return <div aria-hidden="true" className="ml-4 h-px bg-border" />; }
 
 function OptionMenu<T extends string>({ label, value, options, choose }: {
   label: string; value: T; options: readonly { id: T; title: string }[]; choose: (value: T) => void;

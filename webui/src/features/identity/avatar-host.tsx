@@ -24,8 +24,8 @@ export const avatarStagePriority = { rail: 200, nameplate: 300, corner: 300, pan
 
 /** Each place's frame around the picture: a soft shadow on the rail, a white ring in the chat header. */
 const frames: Record<StageVariant, string> = {
-  rail: "shadow-[0_2px_8px_#11111214]",
-  nameplate: "bg-white shadow-[0_2px_8px_#11111214] ring-2 ring-white dark:bg-[#2a2a2c] dark:ring-[#2a2a2c]",
+  rail: "shadow-sm",
+  nameplate: "bg-popover shadow-sm ring-2 ring-white dark:ring-[#2a2a2c]",
   corner: "",
   panel: "",
 };

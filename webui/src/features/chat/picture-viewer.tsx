@@ -260,7 +260,7 @@ export function PictureViewer({ item: opened, items, sessionID, card, canReply, 
         <DropdownMenu.Trigger asChild><button type="button" aria-label={video ? "视频操作" : "图片操作"} className={round} onPointerDown={(event) => event.preventDefault()} onClick={() => { void content().catch(() => undefined); setMenu(true); }}><Glyph name="more" size={24} /></button></DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content data-theme="dark" align="end" sideOffset={-44} collisionPadding={12} aria-label={video ? "视频操作" : "图片操作"}
-            className={cn(pressMenuPanel, "z-[90] w-[250px] origin-(--radix-dropdown-menu-content-transform-origin) rounded-[30px] p-2.5 text-[17px] motion-safe:animate-[sprout-menu-in_240ms_cubic-bezier(0.2,1.1,0.3,1)_both]")}>
+            className={cn(pressMenuPanel, "z-[90] w-[250px] origin-(--radix-dropdown-menu-content-transform-origin) rounded-4xl p-2.5 text-lg motion-safe:animate-[sprout-menu-in_240ms_cubic-bezier(0.2,1.1,0.3,1)_both]")}>
             <DropdownMenu.Item className={pressMenuRow} onSelect={share}><Glyph name="share" size={22} />分享</DropdownMenu.Item>
             {!video && <DropdownMenu.Item className={pressMenuRow} onSelect={copy}><Glyph name="copy" size={22} />复制</DropdownMenu.Item>}
             {canDownload() && <DropdownMenu.Item className={pressMenuRow} onSelect={save}><Glyph name="download" size={22} />保存</DropdownMenu.Item>}
@@ -273,8 +273,8 @@ export function PictureViewer({ item: opened, items, sessionID, card, canReply, 
     </> : <>
       <button type="button" aria-label="返回" className={round} onClick={back}><ChevronLeft aria-hidden="true" className="size-6" /></button>
       <div className="min-w-0">
-        <p className="text-[17px] leading-[22px] font-semibold">{mode === "comment" ? "评论" : "提示"}</p>
-        {mode === "comment" && <p className="text-[13px] leading-[17px] text-white/60">{video ? "选一帧添加评论" : "轻触以添加点位评论"}</p>}
+        <p className="text-lg font-semibold">{mode === "comment" ? "评论" : "提示"}</p>
+        {mode === "comment" && <p className="text-sm leading-[17px] text-white/60">{video ? "选一帧添加评论" : "轻触以添加点位评论"}</p>}
       </div>
     </>}
   </div>;
@@ -301,9 +301,9 @@ export function PictureViewer({ item: opened, items, sessionID, card, canReply, 
         if (!current) send(close);
         else if (written) { finishComment(); field.current?.blur(); }
       }}>
-      <div className={cn(glass, "flex min-w-0 flex-1 flex-col rounded-[22px]", pinned && "rounded-[24px]")}>
+      <div className={cn(glass, "flex min-w-0 flex-1 flex-col rounded-2xl", pinned && "rounded-3xl")}>
         {pinned && <div className="flex items-center justify-between ps-[18px] pe-1.5 pt-1">
-          <p className="text-[15px] leading-5 font-medium">{saved.length} 条评论</p>
+          <p className="text-base leading-5 font-medium">{saved.length} 条评论</p>
           <button type="button" aria-label="移除全部评论" className="grid size-10 place-items-center text-white/70" onClick={() => setAsking("discard")}><Glyph name="close" size={18} /></button>
         </div>}
         {tray.items.length > 0 && <div className="px-2 pt-1"><ComposerAttachmentTray items={tray.items} retry={tray.retry} remove={tray.remove} /></div>}
@@ -312,7 +312,7 @@ export function PictureViewer({ item: opened, items, sessionID, card, canReply, 
             onClick={() => picker.current?.click()}><Plus aria-hidden="true" className="size-[22px]" strokeWidth={2} /></button>
           <textarea ref={field} rows={1} value={value} maxLength={4000} enterKeyHint={current ? "done" : "send"} placeholder="想怎么改？"
             aria-label={current ? `第 ${comments.indexOf(current) + 1} 条评论` : "修改要求"}
-            className="min-w-0 flex-1 resize-none self-center bg-transparent text-[17px] leading-[22px] outline-none placeholder:text-white/45"
+            className="min-w-0 flex-1 resize-none self-center bg-transparent text-lg outline-none placeholder:text-white/45"
             onFocus={() => { if (mode === "view") setMode("prompt"); else if (commenting && !current) commentOnFrame(); }}
             onChange={(event) => write(event.target.value)}
             onKeyDown={(event) => {
@@ -341,7 +341,7 @@ export function PictureViewer({ item: opened, items, sessionID, card, canReply, 
     aria-current={comment.id === editing || undefined} onClick={() => edit(comment.id)}
     style={{ left: `${comment.x * 100}%`, top: `${comment.y * 100}%` }}
     className="absolute grid size-11 -translate-1/2 place-items-center">
-    <span className={cn("grid size-6 place-items-center rounded-full border-2 border-white text-[13px] leading-none font-semibold text-white shadow-[0_1px_4px_#00000066] motion-safe:animate-[sprout-menu-in_180ms_ease-out_both]",
+    <span className={cn("grid size-6 place-items-center rounded-full border-2 border-white text-sm leading-none font-semibold text-white shadow-[0_1px_4px_#00000066] motion-safe:animate-[sprout-menu-in_180ms_ease-out_both]",
       comment.id === editing ? "bg-[#3b8df5]" : "bg-black")}>{index + 1}</span>
   </button>);
 
@@ -362,7 +362,7 @@ export function PictureViewer({ item: opened, items, sessionID, card, canReply, 
       }}
       escape={mode === "view" ? undefined : back}
       overlay={!video ? pins : broken === item.id
-        ? <p role="alert" className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-[15px] leading-5 text-white">此浏览器无法播放这个视频，可以{canDownload() ? "保存" : "分享到其他应用"}后查看。</p>
+        ? <p role="alert" className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-base leading-5 text-white">此浏览器无法播放这个视频，可以{canDownload() ? "保存" : "分享到其他应用"}后查看。</p>
         : mode !== "comment" && <VideoControls key={item.id} video={player} muted={muted} setMuted={setMuted} whole={mode === "view"} />} chrome={(close) => <>{bar(close)}{canReply && composer(close)}</>}
       onClosed={() => {
         onClosed();

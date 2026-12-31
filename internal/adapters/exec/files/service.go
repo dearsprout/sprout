@@ -23,7 +23,7 @@ import (
 
 type Service struct {
 	changed       record.Signal
-	mu            sync.Mutex
+	mu            sync.RWMutex
 	paths         workspacefs.Paths
 	root          *os.Root
 	private       *os.Root

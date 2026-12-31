@@ -162,8 +162,8 @@ func TestAppIconChangeProjectsCurrentCardsAndEvents(t *testing.T) {
 	for _, path := range []string{endpoint + "/messages", endpoint + "/messages?around=" + x.AssistantMessageID} {
 		var msgs []chatdata.Message
 		sqltest.Require(t, json.Unmarshal(sqltest.PCRequest(t, app, "GET", path, "", 200), &msgs))
-		cardMessageID = msgs[len(msgs)-1].ID
-		check(msgs[len(msgs)-1].Cards[0].Icon)
+		cardMessageID = msgs[len(msgs)-2].ID
+		check(msgs[len(msgs)-2].Cards[0].Icon)
 	}
 	for _, session := range []string{chat.ID, id} {
 		events, err := s.Events(ctx, session, 0, 200)

@@ -157,6 +157,7 @@ type Step struct {
 	Action
 	WorkID, Report string
 	Summarize      bool
+	IsCommand      bool
 }
 
 type Projection struct {

@@ -63,7 +63,7 @@ const workspaceHandoff: { tab?: MobileTab; appReturn?: MobileTab; chatReturn?: s
 const Ideas = lazy(() => import("@/features/ideas/ideas").then(({ Ideas }) => ({ default: Ideas })));
 const Feed = lazy(() => import("@/features/feed/feed").then(({ Feed }) => ({ default: Feed })));
 
-export function MobileWorkspace({ answeredCall, callJoined, session, mainChat, sessions, sessionsReady, inventoryRevision, goalView, canCompose, composerDrafts, editScheduledTask, openChat, showsCall, canCall, voiceAvailable, sideOptions, primaryFeedback, conversation, recovery, modelOverride, models, applyServiceModels, error, reconnect, selectSession, refreshSessions, selectModel, create, remember, identity, updateIdentity, assistantStatus, startGoal, startIdea, executeIdea, chatStart, consumeChatStart, startSideChat, management, returnToMainChat, sideChat, incomingDraft, consumeDraft, discussPost, discussGoal, openApp, dynamicApp, archive, sidebarSearch, locateTarget, onLocateSettled, drawerHandoff, prefillMainChat, openAppChat }: {
+export function MobileWorkspace({ outgoingCall, answeredCall, callJoined, session, mainChat, sessions, sessionsReady, inventoryRevision, goalView, canCompose, composerDrafts, editScheduledTask, openChat, showsCall, canCall, voiceAvailable, sideOptions, primaryFeedback, conversation, recovery, modelOverride, models, applyServiceModels, error, reconnect, selectSession, refreshSessions, selectModel, create, remember, identity, updateIdentity, assistantStatus, startGoal, startIdea, executeIdea, chatStart, consumeChatStart, startSideChat, management, returnToMainChat, sideChat, incomingDraft, consumeDraft, discussPost, discussGoal, openApp, dynamicApp, archive, sidebarSearch, locateTarget, onLocateSettled, drawerHandoff, prefillMainChat, openAppChat }: {
   session?: Session;
   mainChat?: Session;
   sessions: Session[];
@@ -75,6 +75,7 @@ export function MobileWorkspace({ answeredCall, callJoined, session, mainChat, s
   editScheduledTask: (task: Task) => boolean;
   openChat: (id: string) => boolean;
   /** A call the user accepted; it opens on its chat, whatever covered it. */
+  outgoingCall?: string;
   answeredCall?: AnsweredCall;
   callJoined: () => void;
   showsCall: boolean;
@@ -184,15 +185,15 @@ export function MobileWorkspace({ answeredCall, callJoined, session, mainChat, s
   // The chat's voice call lives in the header (iOS): ending it when the chat changes or is archived.
   const callSetup = useCallSetup(applyServiceModels);
   const voice = useHeaderVoiceCall(showsCall && session && !session.archived ? session.id : undefined,
-    { available: voiceAvailable, prepare: callSetup.prepare, answered: answeredCall, joined: callJoined });
+    { available: voiceAvailable, prepare: callSetup.prepare, answered: answeredCall, outgoing: outgoingCall, allowed: canCall, joined: callJoined });
   useEffect(() => {
-    if (!answeredCall) return;
+    if (!answeredCall && outgoingCall === undefined) return;
     setProfile(undefined);
     setSettings(undefined);
     navigate("chat");
     // Runs once for each accepted call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answeredCall]);
+  }, [answeredCall, outgoingCall]);
   const viewport = useViewportSize();
   const voiceHero = tab === "chat" && voice.open && voice.expanded ? heroHeight(viewport.width, viewport.height) : undefined;
 
@@ -402,7 +403,7 @@ export function MobileWorkspace({ answeredCall, callJoined, session, mainChat, s
   return (
     <div ref={shell} data-testid="sprout-mobile-shell" data-drawer-open={drawer || undefined}
       style={{ "--page-header-inset": `${portraitMetrics.headerHeight + 12 + (portraitSize !== "hidden" && (showActivity || recovery.phase) ? 40 : 0)}px` } as import("react").CSSProperties}
-      className="group/shell relative flex h-dvh min-h-0 w-full min-w-0 overflow-hidden overscroll-x-none bg-[#f8f8f8] dark:bg-[#171717] font-[family-name:-apple-system,BlinkMacSystemFont,system-ui,sans-serif] text-[#101010] dark:text-[#f4f4f4] data-[drawer-dragging]:select-none">
+      className="group/shell relative flex h-dvh min-h-0 w-full min-w-0 overflow-hidden overscroll-x-none bg-background font-sans text-foreground data-[drawer-dragging]:select-none">
       {/* Stays mounted so the sidebar slides in with the page; hidden and inert while closed. */}
       <MobileDrawer panel={drawerPanel} open={drawer} title={identity.name} slots={tabLayout.slots} activeSlot={displayedApp && !appSlot ? undefined : activeSlot}
         selectSlot={(slot) => selectSlot(slot, true)} placeSlot={tabLayout.place} restoreTab={restoreTab}
@@ -420,14 +421,14 @@ export function MobileWorkspace({ answeredCall, callJoined, session, mainChat, s
         style={{ "--sprout-dock": showsTabs ? tabBarDock : "env(safe-area-inset-bottom)",
           translate: prompt?.open && tab === "feed" ? `0 calc(var(--top-inset) + ${prompt.reveal}px)` : undefined } as CSSProperties}
         inert={drawerVisible}
-        className={cn("relative flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden bg-[#f8f8f8] dark:bg-[#171717]", drawerMotion,
+        className={cn("relative flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden bg-background", drawerMotion,
           "group-data-[drawer-dragging]/shell:transition-none group-data-[drawer-frozen]/shell:transition-none group-data-[drawer-dragging]/shell:rounded-s-[48px] group-data-[drawer-dragging]/shell:shadow-[-6px_0_30px_#00000022]",
           drawerVisible && "translate-x-[79%] rounded-s-[48px] shadow-[-6px_0_30px_#00000022]",
           prompt && tab === "feed" && "motion-safe:duration-[480ms] motion-safe:ease-[cubic-bezier(0.18,0.9,0.22,1)]",
-          prompt?.open && tab === "feed" && "rounded-[30px]")}>
+          prompt?.open && tab === "feed" && "rounded-4xl")}>
         {/* The page fades toward the canvas as it is pushed aside. */}
         <div aria-hidden="true" data-drawer-veil=""
-          className={cn("pointer-events-none absolute inset-0 z-40 bg-[#f8f8f8] [--veil:0.55] dark:bg-[#171717] dark:[--veil:0.45] motion-safe:transition-opacity motion-safe:duration-280 motion-safe:ease-[cubic-bezier(0.25,1,0.5,1)] group-data-[drawer-dragging]/shell:transition-none group-data-[drawer-frozen]/shell:transition-none",
+          className={cn("pointer-events-none absolute inset-0 z-40 bg-background [--veil:0.55] dark:[--veil:0.45] motion-safe:transition-opacity motion-safe:duration-280 motion-safe:ease-[cubic-bezier(0.25,1,0.5,1)] group-data-[drawer-dragging]/shell:transition-none group-data-[drawer-frozen]/shell:transition-none",
             drawerVisible ? "opacity-[var(--veil)]" : "opacity-0")} />
         {prompt && tab === "feed" && <button type="button" aria-label={`关闭${term.feed}版块说明`} tabIndex={prompt.open ? 0 : -1} onClick={closePrompt}
           className={cn("absolute inset-0 z-50 bg-black motion-safe:transition-opacity motion-safe:duration-[480ms]", prompt.open ? "opacity-50" : "pointer-events-none opacity-0")} />}
@@ -438,7 +439,7 @@ export function MobileWorkspace({ answeredCall, callJoined, session, mainChat, s
           </Button>
         </header>}
         {!completedGoals && !displayedApp && <div className="contents" inert={tab === "library" && Boolean(library.preview || library.systemFiles)}><MobileHeader tab={tab} identity={identity} status={assistantStatus?.status} workKind={assistantStatus?.workKind} activity={showActivity ? <AssistantActivity snapshot={assistantStatus}
-          messages={tab === "chat" ? conversation.messages : undefined} className="block max-w-full truncate text-center font-medium text-stone-600 dark:text-[#adadad] [&>button]:block [&>button]:truncate" /> : undefined}
+          messages={tab === "chat" ? conversation.messages : undefined} className="block max-w-full truncate text-center font-medium text-muted-foreground [&>button]:block [&>button]:truncate" /> : undefined}
           menu={openDrawer} profile={() => setProfile(lastProfileTab())} profileTrigger={profileTrigger}
           recovery={profile ? { ...recovery, phase: undefined } : recovery}
           showsCall={showsCall} voice={{ call: voice, allowed: canCall }} sideOptions={sideOptions}
@@ -465,7 +466,7 @@ export function MobileWorkspace({ answeredCall, callJoined, session, mainChat, s
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className={tab === "chat" && !displayedApp ? "contents" : "hidden"}>
             <Chat mobile keyboard={keyboard} voiceCallActive={voice.open}
-              headerInset={voiceHero ? `calc(${voiceHero}px - var(--top-inset) + 10px)` : undefined} session={session} conversation={conversation} canCompose={canCompose} recovery={recovery} modelOverride={modelOverride} hasTextModel={hasTextModel} identity={identity}
+              headerInset={voiceHero ? `calc(${voiceHero}px - var(--top-inset) + 10px)` : undefined} session={session} conversation={conversation} canCompose={canCompose} recovery={recovery} modelOverride={modelOverride} hasTextModel={hasTextModel} onModelsUpdated={applyServiceModels} identity={identity}
               onGoalConversation={discussGoal && ((goal, intent) => { navigate("chat"); discussGoal(goal, intent); })}
               executeIdea={executeIdea} composerDrafts={composerDrafts} inventoryRevision={inventoryRevision}
               draftSeed={incomingDraft ?? draftSeed} onDraftSeedConsumed={() => { consumeDraft(); setDraftSeed(undefined); }}
@@ -585,7 +586,7 @@ function MobileAppHeader({ sessionID, kind, title, avatar, status, workKind, ope
     destructive: action === "delete", run: () => run(action, { id: sessionID, title }),
   }));
   const showsAvatar = usePortraitPlacement() === "top";
-  const control = "pointer-events-auto size-11 rounded-full bg-white/60 p-0 dark:bg-[#262626]/60";
+  const control = "pointer-events-auto size-11 rounded-full bg-card/60 p-0";
   return <>
     <header data-testid="sprout-mobile-dynamic-header" data-transition="app-header" className="pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 px-5 pt-[var(--top-inset)]">
       {back ? <Button type="button" aria-label={back.label} title={back.label} variant="glass" className={control} onClick={back.action}>
@@ -716,7 +717,7 @@ function MobilePage({ tab, mainChat, sessionID, inventoryRevision, modelOverride
       {/* iOS SectionScroll: 25-point bold titles, 16-point gutters, content capped at 660 points. */}
       <div className="mx-auto w-full max-w-[692px] px-4">
         {tab === "feed" ? <>
-          <h1 className="mb-[13px] text-[25px] leading-[30px] font-bold">{term.feed}</h1>
+          <h1 className="mb-[13px] text-3xl leading-[30px] font-bold">{term.feed}</h1>
           <Suspense fallback={<FeedSkeleton />}><Feed modelOverride={modelOverride} hasTextModel={hasTextModel} sessionID={mainChat?.id} discuss={discussPost}
             editPrompt={editPrompt} tools={feedTools} promptRevision={promptRevision} /></Suspense>
         </> : tab === "goals" ? (

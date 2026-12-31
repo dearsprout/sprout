@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, FormEvent, MouseEvent as ReactMouseEvent, RefObject } from "react";
 import { Failure } from "@/components/ui/feedback";
-import { APIError, isConnectionFailure, newRequestID } from "@/client/api";
-import type { Artifact, GoalCategory, GoalIntent, Identity, Message, MessageCard, MessageQuote, OwnedGoal, Session } from "@/client/api";
+import { api, APIError, isConnectionFailure, newRequestID } from "@/client/api";
+import type { Artifact, GoalCategory, GoalIntent, Identity, Message, MessageCard, MessageQuote, OwnedGoal, ServiceModelSettings, Session } from "@/client/api";
 import { cancellableChat, errorMessage } from "@/client/format";
 import { activityAPI } from "@/features/activity/activity-api";
 import type { useConnectionRecovery } from "@/features/connection/use-connection-recovery";
@@ -18,7 +18,6 @@ import type { ChatSelection } from "./chat-details";
 import { Composer } from "./composer";
 import { sameAttachments } from "./composer-attachments";
 import { choiceText } from "./message-layout";
-import { isRevealing } from "./live-reply";
 import { isPicture, quoteName, readyFile } from "./message-media";
 import { deleteExplained } from "./message-menu";
 import type { PictureReply } from "./picture-viewer";
@@ -51,6 +50,7 @@ interface ChatProps {
   inventoryRevision: number;
   modelOverride?: string;
   hasTextModel: boolean;
+  onModelsUpdated?: (snapshot: ServiceModelSettings) => void;
   identity: Identity;
   startSideChat?: StartSideChat;
   /** A side chat, or the draft of one. */
@@ -94,6 +94,7 @@ export function Chat({
   inventoryRevision,
   modelOverride,
   hasTextModel,
+  onModelsUpdated,
   identity,
   startSideChat,
   sideChat = false,
@@ -146,11 +147,6 @@ export function Chat({
   const { draft, draftValue, draftReferences, goalReference, goalReferenceBlocked, blockedGoalReference, hasContent, tray, input, dictation,
     updateDraft, updateDraftReferences } = composer;
   const sessionWork = useMemo(() => work.filter((item) => item.sessionId === session?.id), [work, session?.id]);
-  const queue = useMessageQueue({ session, messages, work, sessionWork, historical, hasTextModel, modelOverride, recovery, startSideChat, onActivity,
-    activeConversation, mounted, scrollPanel: { get current() { return scroll.scrollPanel.current; } },
-    scrollToLatest: () => scroll.scrollToLatest(), restoreDraft: composer.restoreDraft, setError });
-  const { pendingWork, visibleOutgoing } = queue;
-
   const onboarding = useOnboarding({
     primaryID: session?.isPrimary && session.kind === "chat" && !session.archived && !sideChat ? session.id : undefined,
     subscribed: conversation.connected,
@@ -158,6 +154,11 @@ export function Chat({
     paused: Boolean(recovery.phase),
     reportFailure: recovery.reportFailure,
   });
+  const queue = useMessageQueue({ session, messages, work, sessionWork, historical, hasTextModel, modelOverride, recovery, startSideChat, onActivity,
+    activeConversation, mounted, scrollPanel: { get current() { return scroll.scrollPanel.current; } },
+    scrollToLatest: () => scroll.scrollToLatest(), restoreDraft: composer.restoreDraft, setError,
+    onboardingWorkID: onboarding.state?.workId });
+  const { pendingWork, visibleOutgoing } = queue;
 
   // The server-triggered welcome streams no reply text, so its turn is recognised through the onboarding state.
   const rootChats = sessionWork
@@ -174,10 +175,6 @@ export function Chat({
   const target = useRevealTarget();
   const scroll = useTranscriptScroll({
     session, conversation, rows, pinnedKeys: target.pinnedKeys, mobile, activeConversation, mounted,
-    following: () => {
-      const last = rows.at(-1)?.entry;
-      return Boolean(!historical && last && (!("message" in last) || isRevealing(last.key)));
-    },
     keepPlace: Boolean(target.reveal || locateTarget),
     // At the latest message, the last row stays on the bottom edge when the keyboard, the composer's height
     // (multiline, references) or the transcript changes; a reader scrolled back is left where they are.
@@ -186,6 +183,18 @@ export function Chat({
   });
   const { referenceNotice, locatingReference, searchHighlight, locateMessageReference } = useMessageLocator({
     session, conversation, recovery, target, scroll, activeConversation, mounted, locateTarget, onLocateSettled });
+
+  // Cold start: if models become configured (via onboarding card or another client) after initial load, refresh inventory so options & composer unlock immediately.
+  const onboardingActive = Boolean(onboarding.state && onboarding.notice?.kind !== "model_unavailable" && onboarding.state.phase !== "not_started");
+  const hasQuickReplies = messages.some((item) => item.role === "assistant" && item.quickReplies?.options?.length && !item.quickReplies.selectedId);
+  useEffect(() => {
+    if (hasTextModel || recovery.phase || !onModelsUpdated || (!onboardingActive && !hasQuickReplies)) return;
+    const controller = new AbortController();
+    void api.serviceModelSettings(controller.signal).then((snapshot) => {
+      if (!controller.signal.aborted) onModelsUpdated(snapshot);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [hasTextModel, recovery.phase, onModelsUpdated, onboardingActive, hasQuickReplies]);
 
   const canOpenConnectors = (session?.kind === "chat" || session?.kind === "side_chat") && !session.archived && !recovery.phase;
   const canSend = !historical && !recovery.phase && canCompose && hasContent && tray.ready && hasTextModel
@@ -313,11 +322,11 @@ export function Chat({
     setStopping(id);
     setError("");
     try {
-      // A turn's activity thread has the turn's work ID. A plain reply without tools has no thread to stop.
+      // Stop by work ID even before the first tool creates an activity.
       await activityAPI.stop(id);
     } catch (failure) {
       if (!mounted.current) return;
-      if (failure instanceof APIError && failure.status === 404) setError("这一轮回复不能单独停止，等它完成后再继续。");
+      if (failure instanceof APIError && failure.status === 404) setError("这轮回复已结束或找不到，请刷新会话。");
       else if (isConnectionFailure(failure)) recovery.reportFailure();
       else setError(errorMessage(failure));
     } finally {
@@ -376,7 +385,7 @@ export function Chat({
         retryBlocked={(submission) => Boolean(submission.goalReference && goalReferenceBlocked(submission.goalReference))}
         highlighted={target.highlightedReplySource} searchHighlight={searchHighlight}
         browserDetailID={selection.reference?.kind === "browser_run" ? selection.reference.id : undefined}
-        openApproval={(id) => { if (session) select({ approval: { id, sessionID: session.id } }); }} keepComposerFocus={keepComposerFocus} />
+        openApproval={(id) => { if (session) select({ approval: { id, sessionID: session.id } }); }} keepComposerFocus={keepComposerFocus} onModelsUpdated={onModelsUpdated} />
       <FloatingAudio panel={scroll.scrollPanel} identity={identity} mobile={mobile} open={(id) => void locateMessageReference(id)} />
       <Composer composer={composer} dock={scroll.composerDock} session={session} sideChat={sideChat} mobile={mobile} historical={historical} assistant={identity.name}
         userColors={userColors} showJumpToLatest={scroll.showJumpToLatest} returnToLatest={returnToLatest} canSend={canSend} showStop={showStop}
@@ -386,7 +395,7 @@ export function Chat({
         <div className="self-stretch"><Failure message={error || "服务未配置可用模型。"} /></div>
       )}
       {(locatingReference || referenceNotice) && (
-        <p role="status" className="rounded-xl bg-white px-3 py-2 text-sm text-stone-700 shadow dark:bg-[#262626] dark:text-stone-300">
+        <p role="status" className="rounded-xl bg-card px-3 py-2 text-sm text-muted-foreground shadow">
           {locatingReference ? "正在读取原消息…" : referenceNotice}
         </p>
       )}

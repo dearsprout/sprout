@@ -39,40 +39,40 @@ func (s *Service) ReadContentForModel(ctx context.Context, session, p string, of
 	if err != nil {
 		return workspacefs.ModelRead{}, err
 	}
-	s.mu.Lock()
+	s.mu.RLock()
 	if err = ctx.Err(); err != nil {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return workspacefs.ModelRead{}, err
 	}
 	info, err := s.statLocked(p)
 	if err != nil {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return workspacefs.ModelRead{}, err
 	}
 	if info.Kind == "directory" {
 		text, err := s.modelDirectoryLocked(ctx, p)
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return workspacefs.ModelRead{Text: text}, err
 	}
 	data, version, err := s.modelDocumentLocked(p)
 	if err != nil {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return workspacefs.ModelRead{}, err
 	}
 	_, format, _ := image.DecodeConfig(bytes.NewReader(data))
 	if format != "png" && format != "jpeg" && format != "gif" && format != "webp" {
 		if documentcontract.Candidate(p, data) {
-			s.mu.Unlock()
+			s.mu.RUnlock()
 			return s.readModelDocument(ctx, session, p, data, version, offset, limit)
 		}
-		defer s.mu.Unlock()
+		defer s.mu.RUnlock()
 		if imagePath(p) || !workspacefs.ModelPlainText(p, data) {
 			return workspacefs.ModelRead{}, workspacefs.ErrUnsupported
 		}
 		text, err := s.modelTextLocked(session, p, data, version, offset, limit)
 		return workspacefs.ModelRead{Text: text}, err
 	}
-	defer s.mu.Unlock()
+	defer s.mu.RUnlock()
 	if offset != 1 {
 		return workspacefs.ModelRead{}, workspacefs.ErrInvalid
 	}

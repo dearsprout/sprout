@@ -184,7 +184,7 @@ export function ResourceLibraryOptions({ view, close, systemFiles = true }: {
 }) {
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => { menu.current?.querySelector("button")?.focus(); }, []);
-  const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-sm hover:bg-stone-100 dark:hover:bg-[#2c2c2e] focus-visible:bg-stone-100 dark:focus-visible:bg-[#2c2c2e] focus-visible:outline-none";
+  const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
   return (
     <div ref={menu} role="menu" aria-label={`${term.library}选项`} onKeyDown={menuKeys}>
       {view.category === "files" && (
@@ -197,7 +197,7 @@ export function ResourceLibraryOptions({ view, close, systemFiles = true }: {
               </button>
             ))}
           </div>
-          <div role="separator" className="mx-3 my-1 h-px bg-stone-200 dark:bg-[#3a3a3a]" />
+          <div role="separator" className="mx-3 my-1 h-px bg-secondary" />
           <div role="group" aria-label="文件排序">
             {(Object.keys(sortOptions) as Sort[]).map((option) => (
               <button key={option} type="button" role="menuitemradio" aria-checked={view.sort === option} className={row}
@@ -206,7 +206,7 @@ export function ResourceLibraryOptions({ view, close, systemFiles = true }: {
               </button>
             ))}
           </div>
-          {systemFiles && <div role="separator" className="mx-3 my-1 h-px bg-stone-200 dark:bg-[#3a3a3a]" />}
+          {systemFiles && <div role="separator" className="mx-3 my-1 h-px bg-secondary" />}
         </>
       )}
       {systemFiles && <button type="button" role="menuitem" className={row} onClick={() => { view.closePreview(false); view.openSystemFiles(); close(); }}>
@@ -243,8 +243,8 @@ export function ResourceLibrary({ sessionID, query, view, desktop, apps, hideTab
     <Tabs.Root value={view.category} className="flex min-w-0 flex-col gap-4"
       onValueChange={(value) => view.setCategory(value === "media" ? "media" : "files")}>
       <div className={cn("flex items-center gap-1", hideTabs && "hidden")}>
-        <Tabs.List aria-label={`${term.library}分类`} className={cn(glassSurface, "relative grid min-h-12 min-w-0 flex-1 grid-cols-2 bg-white p-1.5 dark:bg-[#323232]")}>
-          <span aria-hidden="true" className={cn("pointer-events-none absolute inset-y-1.5 start-1.5 w-[calc(50%-6px)] rounded-full bg-[#ececec] dark:bg-[#3b3b3b] motion-safe:transition-transform motion-safe:duration-[330ms]",
+        <Tabs.List aria-label={`${term.library}分类`} className={cn(glassSurface, "relative grid min-h-12 min-w-0 flex-1 grid-cols-2 bg-popover p-1.5")}>
+          <span aria-hidden="true" className={cn("pointer-events-none absolute inset-y-1.5 start-1.5 w-[calc(50%-6px)] rounded-full bg-secondary motion-safe:transition-transform motion-safe:duration-[330ms]",
             view.category === "media" && "translate-x-full")} />
           <Tabs.Trigger value="files" className={tabTrigger}>文件</Tabs.Trigger>
           <Tabs.Trigger value="media" className={tabTrigger}>媒体</Tabs.Trigger>
@@ -253,12 +253,12 @@ export function ResourceLibrary({ sessionID, query, view, desktop, apps, hideTab
           <Popover.Root open={menu} onOpenChange={setMenu}>
             <Popover.Trigger asChild>
               <Button type="button" variant="glass" size="icon" aria-label="更多选项" title="更多选项" onPointerDown={tapHaptic}
-                className="p-0 text-[#111112] dark:text-[#f4f4f4]">
+                className="p-0 text-foreground">
                 <Glyph name="more" size={26} />
               </Button>
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="end" sideOffset={8} aria-label={`${term.library}选项`} className="sprout-menu z-40 w-56 rounded-[22px] border border-black/10 dark:border-white/14 bg-white/95 dark:bg-[#262626]/95 p-1.5 shadow-xl backdrop-blur-lg">
+              <Popover.Content align="end" sideOffset={8} aria-label={`${term.library}选项`} className="sprout-menu z-40 w-56 rounded-2xl border border-black/10 dark:border-white/14 bg-card/95 p-1.5 shadow-xl backdrop-blur-lg">
                 <ResourceLibraryOptions view={view} close={() => setMenu(false)} />
               </Popover.Content>
             </Popover.Portal>
@@ -266,7 +266,7 @@ export function ResourceLibrary({ sessionID, query, view, desktop, apps, hideTab
         )}
       </div>
       {catalog.error && <div className="flex flex-col items-start gap-1.5" data-testid="library-read-error">
-        <p role="status" className="text-[13px] text-[#676c6c] dark:text-[#adadad]" title={catalog.error}>
+        <p role="status" className="text-sm text-muted-foreground" title={catalog.error}>
           {hasSnapshot && artifacts.length ? "资源目录未能更新，当前显示上次读取的内容。" : "无法读取资源目录。"}
         </p>
         <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={catalog.reading} onClick={catalog.retry}>重试</Button>
@@ -275,7 +275,7 @@ export function ResourceLibrary({ sessionID, query, view, desktop, apps, hideTab
         {view.category === "files" && (sessionID ? <ResourceFiles key={sessionID} sessionID={sessionID} query={query} apps={apps}
           files={documents} loading={loading} hideEmpty={Boolean(catalog.error)} layout={view.layout} sort={view.sort} pins={view.pins} desktop={desktop}
           togglePin={view.togglePin} alias={view.alias} rename={view.rename} openPreview={view.openPreview} openArtifact={openArtifact} /> :
-          <p className="text-sm text-stone-600 dark:text-[#adadad]">先选择会话，以查看它的工作区文件。</p>)}
+          <p className="text-sm text-muted-foreground">先选择会话，以查看它的工作区文件。</p>)}
       </Tabs.Content>
       <Tabs.Content value="media" className="min-w-0 outline-none">
         {view.category === "media" && <div className="flex min-w-0 flex-col gap-4">
@@ -291,18 +291,18 @@ export function ResourceLibrary({ sessionID, query, view, desktop, apps, hideTab
 
 /** iOS `LibraryEmptyState`: symbol, “这里还是空的” and what will appear here. */
 function LibraryEmptyState({ icon: Icon, detail }: { icon: LucideIcon; detail: string }) {
-  return <div className="flex min-h-[max(190px,calc(100dvh-360px))] flex-col items-center justify-center text-center text-[#101010]/65 dark:text-[#f4f4f4]/65">
-    <Icon aria-hidden="true" className="mb-3.5 size-8 text-[#676c6c] dark:text-[#adadad]" strokeWidth={1.6} />
-    <p className="text-[17px] font-semibold">这里还是空的</p>
-    <p className="pt-1.5 text-[15px]">{detail}</p>
+  return <div className="flex min-h-[max(190px,calc(100dvh-360px))] flex-col items-center justify-center text-center text-foreground/65">
+    <Icon aria-hidden="true" className="mb-3.5 size-8 text-muted-foreground" strokeWidth={1.6} />
+    <p className="text-lg font-semibold">这里还是空的</p>
+    <p className="pt-1.5 text-base">{detail}</p>
   </div>;
 }
 
 /** Desktop: the same centred icon-and-line empty state as 应用. */
 function DesktopEmpty({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
   return <div className="flex min-h-[max(240px,calc(100dvh-132px))] flex-col items-center justify-center gap-1.5 pt-[11px] text-center">
-    <Icon aria-hidden="true" className="size-[26px] text-[#686a6d] dark:text-[#adadad]" strokeWidth={1.6} />
-    <p className="text-[15px] leading-[18px] font-medium text-[#111112] dark:text-[#f4f4f4]">{title}</p>
+    <Icon aria-hidden="true" className="size-[26px] text-muted-foreground" strokeWidth={1.6} />
+    <p className="text-base leading-[18px] font-medium text-foreground">{title}</p>
   </div>;
 }
 
@@ -403,28 +403,28 @@ function ResourceFiles({ sessionID, query = "", files, apps, loading, hideEmpty,
             const testID = entry.app ? `library-app-${entry.app.id}` : undefined;
             if (tableRows) return <li key={entry.key} data-testid={testID} className="group relative min-w-0">
               <button type="button" onClick={(event) => open(event.currentTarget)} title={entry.file?.path ?? entry.title}
-                className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-[10px] ps-0.5 pe-12 text-start text-[14px] leading-5 text-[#111112] outline-none hover:bg-[#f3f4f5] focus-visible:ring-2 focus-visible:ring-sky-700 dark:text-[#f4f4f4] dark:hover:bg-white/[0.06]">
-                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-[#ededee] dark:bg-white/10">
+                className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-lg ps-0.5 pe-12 text-start text-base leading-5 text-foreground outline-none hover:bg-[#f3f4f5] focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.06]">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#ededee] dark:bg-white/10">
                   {entry.app ? <AppIcon appID={entry.app.id} className="size-6" fallback={<DesktopIcon name="folder" size={17} />} />
                     : <DesktopIcon name="document" size={17} />}
                 </span>
                 <span className="min-w-0 truncate">{entry.title}</span>
-                {entry.pinned && <Pin role="img" aria-label="已置顶" className="size-3 shrink-0 text-[#686a6d] dark:text-[#adadad]" />}
-                <span className="ms-auto shrink-0 text-[#686a6d] dark:text-[#adadad]">{entry.kind}</span>
+                {entry.pinned && <Pin role="img" aria-label="已置顶" className="size-3 shrink-0 text-muted-foreground" />}
+                <span className="ms-auto shrink-0 text-muted-foreground">{entry.kind}</span>
               </button>
               <div className="absolute end-1.5 top-1/2 -translate-y-1/2">
                 {withItems(entry, (items) => <EntryMenu label={menuLabel(entry)} grid={false} desktop items={items} />)}
               </div>
             </li>;
-            const pin = entry.pinned && <Pin role="img" aria-label="已置顶" className="size-3 shrink-0 text-[#676c6c] dark:text-[#adadad]" />;
+            const pin = entry.pinned && <Pin role="img" aria-label="已置顶" className="size-3 shrink-0 text-muted-foreground" />;
             // iOS `libraryTile` / `libraryRow`: the long press opens the same menu over the whole tile or row. The
             // grid has no menu button; its title and kind sit in a footer under a hairline.
             return <Fragment key={entry.key}>{withItems(entry, (items) => <EntryContextMenu label={menuLabel(entry)} items={items} grid={grid}>
               <li data-testid={testID} className={cn("group relative min-w-0 select-none [-webkit-touch-callout:none]", !grid && "flex items-center")}>
                 <button type="button" onClick={(event) => open(event.currentTarget)} title={entry.file?.path ?? entry.title}
                   className={cn("min-w-0 text-start focus-visible:outline-2 focus-visible:outline-offset-2", grid && desktop
-                    ? "flex w-full flex-col overflow-hidden rounded-[16px] border border-black/9 bg-white hover:bg-black/[0.015] dark:border-white/10 dark:bg-white/[0.03]"
-                    : grid ? "flex h-[150px] w-full flex-col overflow-hidden rounded-[20px] bg-[#eaeaec] dark:bg-[#1f1f1f]"
+                    ? "flex w-full flex-col overflow-hidden rounded-xl border border-black/9 bg-white hover:bg-black/[0.015] dark:border-white/10 dark:bg-white/[0.03]"
+                    : grid ? "flex h-[150px] w-full flex-col overflow-hidden rounded-2xl bg-[#eaeaec] dark:bg-[#1f1f1f]"
                     : "flex min-h-[67px] flex-1 items-center gap-3.5")}>
                   {grid ? <>
                     {/* On the desktop the picture keeps its shape while the columns follow the width. */}
@@ -435,17 +435,17 @@ function ResourceFiles({ sessionID, query = "", files, apps, loading, hideEmpty,
                     <span aria-hidden="true" className="h-px shrink-0 bg-[#e6e6e6] dark:bg-[#2a2a2a]" />
                     <span className="flex min-w-0 flex-col gap-0.5 px-3 pt-[9px] pb-[11px]">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <MiddleTruncate text={entry.title} className="text-[15px] leading-5 font-medium" />{pin}
+                        <MiddleTruncate text={entry.title} className="text-base leading-5 font-medium" />{pin}
                       </span>
-                      <span className="truncate text-[12px] leading-4 text-[#676c6c] dark:text-[#adadad]">{entry.kind}</span>
+                      <span className="truncate text-xs leading-4 text-muted-foreground">{entry.kind}</span>
                     </span>
                   </> : <>
                     <EntryIcon entry={entry} />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="flex min-w-0 max-w-full items-center gap-1.5">
-                        <MiddleTruncate text={entry.title} className="text-[17px] font-medium" />{pin}
+                        <MiddleTruncate text={entry.title} className="text-lg font-medium" />{pin}
                       </span>
-                      <span className="text-[15px] text-[#676c6c] dark:text-[#adadad]">{entry.kind}</span>
+                      <span className="text-base text-muted-foreground">{entry.kind}</span>
                     </span>
                     {entry.app && <AppRowPicture appID={entry.app.id} />}
                   </>}
@@ -458,7 +458,7 @@ function ResourceFiles({ sessionID, query = "", files, apps, loading, hideEmpty,
             </EntryContextMenu>)}</Fragment>;
           })}
         </ul>
-      ) : !error && !hideEmpty && (needle ? <p className="flex items-center gap-2 text-sm text-stone-600 dark:text-[#adadad]">
+      ) : !error && !hideEmpty && (needle ? <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Search aria-hidden="true" className="size-4" />未找到文件。</p>
         : !loading && (desktop
           ? <DesktopEmpty icon={Folder} title="还没有文档" />
@@ -482,7 +482,7 @@ function AppTilePicture({ appID, fallback }: { appID: string; fallback: ReactNod
 /** iOS `appThumbnail`: its place stays reserved, so a late picture does not move the title. */
 function AppRowPicture({ appID }: { appID: string }) {
   const cover = useAppCover(appID);
-  return <span aria-hidden="true" className="relative ms-auto h-[46px] w-[69px] shrink-0 overflow-hidden rounded-[8px]">
+  return <span aria-hidden="true" className="relative ms-auto h-[46px] w-[69px] shrink-0 overflow-hidden rounded-lg">
     {cover && <>
       <KeptPicture src={cover} className="absolute inset-0" />
       <span className="absolute inset-0 rounded-[inherit] inset-ring-[0.5px] inset-ring-black/8 dark:inset-ring-white/10" />
@@ -492,10 +492,10 @@ function AppRowPicture({ appID }: { appID: string }) {
 
 /** iOS `libraryIcon`: the app's icon (a filled folder until it loads); a faint document with its type printed at the bottom for files. */
 function EntryIcon({ entry }: { entry: Entry }) {
-  return <span aria-hidden="true" className="relative grid h-9 w-[39px] shrink-0 place-items-center text-[#676c6c] dark:text-[#adadad]">
+  return <span aria-hidden="true" className="relative grid h-9 w-[39px] shrink-0 place-items-center text-muted-foreground">
     {entry.app ? <AppIcon appID={entry.app.id} className="size-8" fallback={<Folder className="size-7" fill="currentColor" strokeWidth={1.2} />} />
       : <>
-        <File className="size-7 text-[#101010]/20 dark:text-[#f4f4f4]/20" fill="currentColor" strokeWidth={1.2} />
+        <File className="size-7 text-foreground/20" fill="currentColor" strokeWidth={1.2} />
         <span className="absolute inset-x-0 bottom-1.5 truncate px-2 text-center text-[6.5px] leading-none font-semibold">{entry.kind}</span>
       </>}
   </span>;
@@ -521,8 +521,8 @@ function EntryMenu({ label, items, grid, desktop = false }: { label: string; ite
   return <DropdownMenu.Root>
     <DropdownMenu.Trigger asChild>
       <button ref={trigger} type="button" aria-label={label} title="资源操作"
-        className={cn("grid size-11 place-items-center rounded-full", desktop ? "text-[#101010] dark:text-[#f4f4f4]" : "text-[#101010]/60 dark:text-[#f4f4f4]/60", grid && "size-10",
-          desktop && "size-8 opacity-0 outline-none group-hover:opacity-100 hover:bg-black/5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sky-700 data-[state=open]:opacity-100")}>
+        className={cn("grid size-11 place-items-center rounded-full", desktop ? "text-foreground" : "text-foreground/60", grid && "size-10",
+          desktop && "size-8 opacity-0 outline-none group-hover:opacity-100 hover:bg-black/5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100")}>
         {desktop ? <DesktopIcon name="ellipsis" size={18} /> : <EllipsisVertical aria-hidden="true" className="size-4" strokeWidth={2.4} />}
       </button>
     </DropdownMenu.Trigger>
@@ -620,7 +620,7 @@ function RemoteMedia({ sessionID, media, desktop, openArtifact, reload }: {
           <MediaContextMenu actions={actions(item)}>
             <button type="button" aria-label={item.name} title={item.name}
               onClick={(event) => image || desktop ? setLifted({ item, source: event.currentTarget }) : openArtifact(item, event.currentTarget)}
-              className="relative block aspect-square w-full overflow-hidden rounded-[15px] bg-[#eaeaec] select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-[#1f1f1f]">
+              className="relative block aspect-square w-full overflow-hidden rounded-xl bg-[#eaeaec] select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-[#1f1f1f]">
               {image
                 ? <img src={api.artifactURL(sessionID, item.id, true)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
                 : <VideoThumbnail thumbnailURL={item.hasThumbnail ? api.artifactURL(sessionID, item.id, true) : undefined} />}

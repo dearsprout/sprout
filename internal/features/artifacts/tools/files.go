@@ -20,7 +20,7 @@ func (r *Tools) RegisterModelFiles() {
 	if r.WorkspaceFiles == nil {
 		return
 	}
-	read := assistantdata.MakeEntry("file.read", "tools/file-read", tooldata.Use(tooldata.Serial, tooldata.Shared, tooldata.Interactive, tooldata.Standard, tooldata.Show(tooldata.Read, "读取", "正在读取文件", tooldata.NoActivity)), []rttool.Field{
+	read := assistantdata.MakeEntry("file.read", "tools/file-read", tooldata.Use(tooldata.Parallel, tooldata.Shared, tooldata.Interactive, tooldata.Standard, tooldata.Show(tooldata.Read, "读取", "正在读取文件", tooldata.NoActivity)), []rttool.Field{
 		rttool.Required("path"), {Name: "offset", Kind: "integer"}, {Name: "limit", Kind: "integer"},
 		{Name: "times", Kind: "number_array"}, {Name: "range", Kind: "number_array"},
 	}, func(ctx context.Context, w assistantdata.Invocation, a rttool.Arguments) (any, error) {
@@ -73,7 +73,19 @@ func (r *Tools) RegisterModelFiles() {
 	// Leave room for JSON escaping, including embedded SVG and JSON strings.
 	write.ArgumentLimit = 1 << 20
 	r.Entries.Set("file.write", write)
-	r.Add("file.edit", "tools/file-edit", tooldata.Use(tooldata.Change, tooldata.Shared, tooldata.Interactive, tooldata.Standard, tooldata.Show(tooldata.Edit, "修改", "正在修改文件", tooldata.NoActivity)), []rttool.Field{rttool.Required("path"), rttool.RequiredLiteral("old_text"), rttool.RequiredLiteral("new_text")}, func(ctx context.Context, w assistantdata.Invocation, a rttool.Arguments) (any, error) {
+	for _, spec := range []struct{ name, id, key string }{{"tool.exec", "tools/tool-exec", "code"}, {"file.apply_patch", "tools/file-apply-patch", "patch"}} {
+		r.Add(spec.name, spec.id, tooldata.Use(tooldata.Change, tooldata.Shared, tooldata.Interactive, tooldata.Standard, tooldata.Show(tooldata.Edit, "批量操作", "正在处理文件", tooldata.NoActivity)), []rttool.Field{rttool.RequiredLiteral(spec.key)}, func(ctx context.Context, w assistantdata.Invocation, a rttool.Arguments) (any, error) {
+			b := workspacefs.Batch{Service: r.WorkspaceFiles, Request: ModelFileRequest(w, a), Allow: func(p, op string) bool {
+				return strings.HasPrefix(p, "workspace/") && (op != "delete" || w.InteractiveChat())
+			}}
+			result, err := b.Run(ctx)
+			if err != nil {
+				return nil, rttool.InputError(err.Error())
+			}
+			return assistantdata.TextResult(result), nil
+		})
+	}
+	r.Add("file.edit", "tools/file-edit", tooldata.Use(tooldata.Change, tooldata.Shared, tooldata.Interactive, tooldata.Standard, tooldata.Show(tooldata.Edit, "修改", "正在修改文件", tooldata.NoActivity)), []rttool.Field{rttool.Required("path"), {Name: "old_text", Kind: "string", Literal: true, Required: true, Alias: "old_string"}, {Name: "new_text", Kind: "string", Literal: true, Required: true, Alias: "new_string"}, {Name: "start_line", Kind: "integer", Positive: true}, {Name: "end_line", Kind: "integer", Positive: true}, {Name: "replace_all", Kind: "boolean"}}, func(ctx context.Context, w assistantdata.Invocation, a rttool.Arguments) (any, error) {
 		result, err := r.modifyFile(ctx, w, a)
 		return assistantdata.TextResult(result), modelFileError(err)
 	})
@@ -92,6 +104,13 @@ func (r *Tools) modifyFile(ctx context.Context, w assistantdata.Invocation, a rt
 }
 
 func ModelFileRequest(w assistantdata.Invocation, a rttool.Arguments) workspacefs.ModelFileRequest {
+	if w.Call.Name == "tool.exec" || w.Call.Name == "file.apply_patch" {
+		key := "patch"
+		if w.Call.Name == "tool.exec" {
+			key = "code"
+		}
+		return workspacefs.ModelFileRequest{SessionID: w.SessionID, OperationID: w.EffectID(), Mode: w.Call.Name, Path: "workspace", Content: a.Text(key)}
+	}
 	mode := a.Text("mode")
 	if mode == "" {
 		mode = "overwrite"
@@ -99,12 +118,15 @@ func ModelFileRequest(w assistantdata.Invocation, a rttool.Arguments) workspacef
 	if w.Call.Name == "file.edit" {
 		mode = "edit"
 	}
-	return workspacefs.ModelFileRequest{SessionID: w.SessionID, OperationID: w.EffectID(), Path: a.Text("path"), Mode: mode, Content: a.Text("content"), OldText: a.Text("old_text"), NewText: a.Text("new_text")}
+	return workspacefs.ModelFileRequest{SessionID: w.SessionID, OperationID: w.EffectID(), Path: a.Text("path"), StartLine: a.Integer("start_line"), EndLine: a.Integer("end_line"), ReplaceAll: a.Boolean("replace_all"), Mode: mode, Content: a.Text("content"), OldText: a.Text("old_text"), NewText: a.Text("new_text")}
 }
 
 func modelFileError(err error) error {
 	if err == nil {
 		return nil
+	}
+	if strings.HasPrefix(err.Error(), "ambiguous_match:") {
+		return rttool.InputError(err.Error())
 	}
 	var pe *workspacefs.PathError
 	if errors.As(err, &pe) {

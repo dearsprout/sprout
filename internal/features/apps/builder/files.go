@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -133,9 +134,28 @@ func (x *run) file(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Res
 		var text string
 		const root = "extensions/skills/sprout-app-building/"
 		switch {
-		case strings.HasPrefix(p, root):
+		case p == strings.TrimSuffix(root, "/") || strings.HasPrefix(p, root):
+			rel := strings.TrimPrefix(p, root)
+			if p == strings.TrimSuffix(root, "/") {
+				rel = "."
+			}
+			if stat, e := fs.Stat(x.Assets, rel); e == nil && stat.IsDir() {
+				entries, e := fs.ReadDir(x.Assets, rel)
+				if e != nil {
+					return problem(e), nil
+				}
+				var names []string
+				for _, entry := range entries {
+					name := entry.Name()
+					if entry.IsDir() {
+						name += "/"
+					}
+					names = append(names, name)
+				}
+				return tool.Result{Text: strings.Join(names, "\n")}, nil
+			}
 			var data []byte
-			data, err = fs.ReadFile(x.Assets, strings.TrimPrefix(p, root))
+			data, err = fs.ReadFile(x.Assets, rel)
 			if err == nil {
 				text, err = files.ModelLines(data, offset, limit)
 			}
@@ -165,8 +185,11 @@ func (x *run) file(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Res
 	if err := x.save(ctx, b); err != nil {
 		return tool.Result{}, err
 	}
-	request := files.ModelFileRequest{Path: p, SessionID: x.Work.SessionID, OperationID: (assistantdata.Invocation{Work: x.Work, Call: c}).EffectID(), Mode: mode, Content: a.Text("content"), OldText: a.Text("old_text"), NewText: a.Text("new_text")}
+	request := files.ModelFileRequest{Path: p, SessionID: x.Work.SessionID, OperationID: (assistantdata.Invocation{Work: x.Work, Call: c}).EffectID(), StartLine: a.Integer("start_line"), EndLine: a.Integer("end_line"), ReplaceAll: a.Boolean("replace_all"), Mode: mode, Content: a.Text("content"), OldText: a.Text("old_text"), NewText: a.Text("new_text")}
 	text, err := x.Files.ModifyForModel(ctx, request)
+	if errors.Is(err, files.ErrTextNotFound) {
+		return problem(errors.New("old_text 未匹配。用 file.read 核对当前行，保留缩进和换行，缩小至唯一匹配片段后再编辑。")), nil
+	}
 	if err != nil {
 		return problem(err), nil
 	}
@@ -179,4 +202,44 @@ func (x *run) file(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Res
 	}
 	b.Diagnostics = []byte(`{"phase":"验证"}`)
 	return tool.Result{Text: text}, x.save(ctx, b)
+}
+
+func (x *run) batchFiles(ctx context.Context, c tool.Call, a tool.Arguments) (tool.Result, error) {
+	key := "patch"
+	if c.Name == "tool.exec" {
+		key = "code"
+	}
+	q := files.ModelFileRequest{SessionID: x.Work.SessionID, OperationID: (assistantdata.Invocation{Work: x.Work, Call: c}).EffectID(), Path: "workspace", Mode: c.Name, Content: a.Text(key)}
+	batch := files.Batch{Service: x.Files, Request: q, Allow: x.allowBatch}
+	result, err := batch.Run(ctx)
+	if err != nil {
+		return problem(err), nil
+	}
+	// Replayed receipts must distinguish reads from writes too. Publication
+	// independently checks the current source digest and timestamps.
+	var receipt struct {
+		Operations []string `json:"operations"`
+	}
+	if json.Unmarshal([]byte(result), &receipt) == nil && !slices.ContainsFunc(receipt.Operations, func(op string) bool { return !strings.HasPrefix(op, "read ") }) {
+		return tool.Result{Text: result}, nil
+	}
+	b := x.build
+	b.InvalidateAudit()
+	if b.LastEditID != q.OperationID {
+		b.LastEditID = q.OperationID
+		b.EditsSinceAudit++
+	}
+	b.Diagnostics = []byte(`{"phase":"验证"}`)
+	return tool.Result{Text: result}, x.save(ctx, b)
+}
+
+func (x *run) allowBatch(p, op string) bool {
+	name, ok := strings.CutPrefix(p, x.dir())
+	if !ok || !slices.Contains(x.names(), name) {
+		return false
+	}
+	if op == "read" {
+		return true
+	}
+	return x.build.Plan != nil && op != "delete" && op != "add" && (name != "state.json" || x.build.Brief.AppID == "")
 }

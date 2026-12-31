@@ -330,8 +330,20 @@ export function ImageHero({ src, thumbnail, label = "图片", source, sourceCorn
     void animate(resting(), { background: now.filled ? "#000000" : ground() });
   }
 
+  function page(step: -1 | 1) {
+    const now = state.current;
+    if (!now.ready || now.moving || now.closing || locked || !(step < 0 ? neighbours?.previous : neighbours?.next)) return;
+    const start = current();
+    turn(step, start, slide(start, 0));
+  }
+
   useEffect(() => {
-    const keys = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); (escape ?? close)(); } };
+    const keys = (event: KeyboardEvent) => {
+      if (!stage && onPage && !event.defaultPrevented && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        page(event.key === "ArrowLeft" ? -1 : 1);
+      }
+      if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); (escape ?? close)(); } };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   });
@@ -514,14 +526,18 @@ export function ImageHero({ src, thumbnail, label = "图片", source, sourceCorn
       </div>
       {([["previous", previous], ["next", next]] as const).map(([side, ref]) => neighbours?.[side] && <img key={side} ref={ref} src={neighbours[side]} alt="" draggable={false}
         className="pointer-events-none invisible absolute object-cover" />)}
+      {!stage && chrome && onPage && ([-1, 1] as const).map(step => (step < 0 ? neighbours?.previous : neighbours?.next) &&
+        <Button key={step} variant="glass" size="icon" aria-label={step < 0 ? "上一张" : "下一张"}
+          className={cn("absolute top-1/2 -translate-y-1/2 rounded-full", step < 0 ? "left-4" : "right-4")}
+          onPointerDown={event => event.stopPropagation()} onClick={() => page(step)}>{step < 0 ? "‹" : "›"}</Button>)}
       {bars ? <div inert={!chrome} className={cn("contents *:motion-safe:transition-opacity *:motion-safe:duration-200", !chrome && "*:opacity-0")}>{bars(close)}</div> : <Button ref={closeButton} type="button" variant="glass" aria-label="关闭" tabIndex={chrome ? 0 : -1}
-        className={cn("absolute start-5 top-[var(--bar-inset)] size-11 rounded-full bg-white/60 p-0 dark:bg-[#262626]/60 motion-safe:transition-opacity motion-safe:duration-200",
+        className={cn("absolute start-5 top-[var(--bar-inset)] size-11 rounded-full bg-card/60 p-0 motion-safe:transition-opacity motion-safe:duration-200",
           chrome ? "opacity-100" : "pointer-events-none opacity-0")}
         onClick={close}>
         <Glyph name="close" size={26} />
       </Button>}
       {actions && <div onPointerDown={(event) => event.stopPropagation()}
-        className={cn(glassSurface, "absolute end-5 top-[var(--bar-inset)] flex h-11 items-center bg-white/60 text-[#101010] motion-safe:transition-opacity motion-safe:duration-200 dark:bg-[#262626]/60 dark:text-[#f4f4f4]",
+        className={cn(glassSurface, "absolute end-5 top-[var(--bar-inset)] flex h-11 items-center bg-card/60 text-foreground motion-safe:transition-opacity motion-safe:duration-200",
           chrome ? "opacity-100" : "pointer-events-none opacity-0")}>
         <button type="button" aria-label="下载图片" tabIndex={chrome ? 0 : -1} className="grid h-11 w-[45px] place-items-center" onClick={actions.download}>
           <ArrowDownToLine aria-hidden="true" className="size-[22px]" strokeWidth={2} />
@@ -534,7 +550,7 @@ export function ImageHero({ src, thumbnail, label = "图片", source, sourceCorn
             <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={12} aria-label="图片操作" className={cn(pressMenuPanel, "z-[90]")}>
               {actions.copy && <DropdownMenu.Item className={pressMenuRow} onSelect={actions.copy}><Glyph name="copy" size={18} />复制</DropdownMenu.Item>}
               <DropdownMenu.Item className={pressMenuRow} onSelect={actions.share}><Glyph name="share" size={18} />分享</DropdownMenu.Item>
-              <DropdownMenu.Separator className="mx-2 my-1 h-px bg-stone-200 dark:bg-[#3a3a3a]" />
+              <DropdownMenu.Separator className="mx-2 my-1 h-px bg-secondary" />
               <DropdownMenu.Item className={cn(pressMenuRow, pressMenuDestructive)} onSelect={() => { close(); actions.remove(); }}><Glyph name="trash" size={18} />删除</DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>

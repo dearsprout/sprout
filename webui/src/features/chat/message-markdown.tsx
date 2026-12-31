@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, memo, Suspense, useState } from "react";
 import remarkGfm from "remark-gfm";
 import { safeLink } from "@/components/ui/inline-markdown";
 import { cn } from "@/lib/utils";
@@ -77,12 +77,12 @@ const components = {
     const url = href ? safeLink(href) : undefined;
     if (!url) return <span>{children}</span>;
     const web = url.protocol !== "mailto:";
-    return <a href={url.href} className="text-[#0264d4] underline-offset-2 hover:underline dark:text-[#1493ff]"
+    return <a href={url.href} className="text-link underline-offset-2 hover:underline"
       {...(web ? { target: "_blank", rel: "noreferrer noopener" } : {})}>{children}</a>;
   },
   // Wide tables scroll sideways inside the bubble instead of widening it.
   table: ({ children }: { children?: React.ReactNode }) => (
-    <div className="max-w-full overflow-x-auto rounded-[10px] border border-black/10 dark:border-white/14">
+    <div className="max-w-full overflow-x-auto rounded-lg border border-black/10 dark:border-white/14">
       <table className="w-max min-w-full border-collapse text-[0.94em]">{children}</table>
     </div>
   ),
@@ -96,7 +96,7 @@ const components = {
 };
 
 /** An assistant reply rendered as block Markdown: headings, lists, quotes, code and rules. */
-export function MessageMarkdown({ text, className, testID, fresh, ...rest }: {
+export const MessageMarkdown = memo(function MessageMarkdown({ text, className, testID, fresh, ...rest }: {
   text: string; className?: string; testID?: string; "data-message-body"?: string;
   /** A streaming reply's stretches still fading in, as character ranges of `text`. */
   fresh?: readonly FreshSegment[];
@@ -110,7 +110,7 @@ export function MessageMarkdown({ text, className, testID, fresh, ...rest }: {
     "chat-markdown min-w-0 whitespace-normal wrap-anywhere",
     "[&>*+*]:mt-2.5 [&_h1]:text-[1.15em] [&_h1]:font-semibold [&_h2]:text-[1.1em] [&_h2]:font-semibold [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold",
     "[&_ul]:list-disc [&_ol]:list-decimal [&_ul]:ps-5 [&_ol]:ps-6 [&_li+li]:mt-1 [&_li>ul]:mt-1 [&_li>ol]:mt-1",
-    "[&_blockquote]:border-s-[3px] [&_blockquote]:border-black/15 [&_blockquote]:ps-3 [&_blockquote]:text-[#00040996] dark:[&_blockquote]:border-white/20 dark:[&_blockquote]:text-[#adadad]",
+    "[&_blockquote]:border-s-[3px] [&_blockquote]:border-black/15 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground dark:[&_blockquote]:border-white/20",
     "[&_code]:rounded [&_code]:bg-black/6 [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.92em] dark:[&_code]:bg-white/10",
     "[&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-black/6 [&_pre]:p-3 [&_pre]:whitespace-pre dark:[&_pre]:bg-white/8 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
     "[&_hr]:border-black/12 dark:[&_hr]:border-white/16 [&_strong]:font-semibold",
@@ -125,4 +125,4 @@ export function MessageMarkdown({ text, className, testID, fresh, ...rest }: {
       <Markdown components={components} remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins}>{prepared.text}</Markdown>
     </Suspense>
   </div>;
-}
+});

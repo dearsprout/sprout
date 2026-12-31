@@ -154,9 +154,9 @@ func TestIdeaCreatesReadableApp(t *testing.T) {
 	}
 	check("GET", origin+"/files?path="+url.QueryEscape(artifacts[0].Path), "", http.StatusNotFound, nil)
 	check("GET", origin+"/messages", "", http.StatusOK, &messages)
-	if len(messages) != 2 || messages[0].ID != execution.UserMessageID || messages[0].Text != "立即开始！" ||
+	if len(messages) != 3 || messages[0].ID != execution.UserMessageID || messages[0].Text != "立即开始！" ||
 		messages[0].Role != "user" || len(messages[0].Cards) != 1 || messages[0].Cards[0].ID != detail.ID ||
-		messages[1].ID != execution.AssistantMessageID || messages[1].Role != "assistant" ||
+		messages[2].ID != execution.AssistantMessageID || messages[2].Text == "" || len(messages[2].Cards) != 0 || !messages[2].DeliveryPart || !messages[1].DeliveryPart || messages[1].Text != "" || messages[1].ID == messages[2].ID || messages[1].Role != "assistant" ||
 		len(messages[1].Cards) != 1 || messages[1].Cards[0].ID != execution.App.ID {
 		t.Fatalf("history did not preserve the linked activation: %+v", messages)
 	}
@@ -180,7 +180,7 @@ func verifyIdeaReplay(t *testing.T, ctx context.Context, instance *httptest.Serv
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("SSE status %d", response.StatusCode)
 	}
-	var user, assistant bool
+	var user, assistant, answer bool
 	scan := bufio.NewScanner(response.Body)
 	for scan.Scan() {
 		line, ok := bytes.CutPrefix(scan.Bytes(), []byte("data: "))
@@ -194,15 +194,16 @@ func verifyIdeaReplay(t *testing.T, ctx context.Context, instance *httptest.Serv
 				Cards []chatdata.Card
 			}
 			sqltest.Require(t, json.Unmarshal(event.Data, &data))
+			answer = answer || sqltest.EventMessage(t, event).ID == execution.AssistantMessageID
 			if len(data.Cards) == 1 {
 				user = user || sqltest.EventMessage(t, event).ID == execution.UserMessageID && data.Cards[0].ID == execution.IdeaID
-				assistant = assistant || sqltest.EventMessage(t, event).ID == execution.AssistantMessageID && data.Cards[0].ID == execution.App.ID
+				assistant = assistant || sqltest.EventMessage(t, event).ID != execution.AssistantMessageID && data.Cards[0].ID == execution.App.ID
 			}
 		}
 		if event.Type == "idea.updated" && bytes.Contains(event.Data, []byte(`"state":"completed"`)) {
 			var saved ideasdata.Execution
 			sqltest.Require(t, json.Unmarshal(event.Data, &saved))
-			if !user || !assistant || saved.ID != execution.ID || saved.App.ID != execution.App.ID {
+			if !user || !assistant || !answer || saved.ID != execution.ID || saved.App.ID != execution.App.ID {
 				t.Fatalf("execution event does not follow the linked messages: %+v", saved)
 			}
 			return

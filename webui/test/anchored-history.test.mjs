@@ -1,8 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anchorHistory, displayedHistory, mergeSnapshotWithLive, redactMessages, replayStart, updateAnchored } from "../src/features/chat/anchored-history.ts";
+import { parseEventMessage, anchorHistory, displayedHistory, mergeSnapshotWithLive, redactMessages, replayStart, updateAnchored } from "../src/features/chat/anchored-history.ts";
 
 const message = (seq, extra = {}) => ({ id: `m${seq}`, seq, role: seq % 2 ? "user" : "assistant", text: `#${seq}`, createdAt: "2026-12-01T08:00:00Z", ...extra });
+test("live delivery actions survive event parsing without enabling old messages", () => {
+  assert.equal(parseEventMessage(message(2, { text: "", deliveryPart: true, cards: [{ kind: "app" }] })).deliveryPart, true);
+  assert.equal(parseEventMessage(message(4)).deliveryPart, undefined);
+});
+
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => message(from + index));
 const ids = (messages) => messages.map((item) => item.seq);
 

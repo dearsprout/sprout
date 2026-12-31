@@ -16,7 +16,7 @@ export function PictureChoices({ items, sessionID, radius, fill, picked, pick, o
       <button type="button" data-attachment={item.id} data-keep-composer-focused aria-pressed={picked === item.id}
         aria-label={`${picks ? "选择" : "查看"}第 ${item.choice!.number} 张${item.choice!.title ? `：${item.choice!.title}` : ""}`}
         onMouseDown={keepComposerFocus} onClick={() => picks ? pick(item) : open(item.id)}
-        className={cn("relative block aspect-square w-full overflow-hidden rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 motion-safe:transition-opacity motion-safe:duration-200 dark:focus-visible:outline-sky-400",
+        className={cn("relative block aspect-square w-full overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:transition-opacity motion-safe:duration-200 dark:focus-visible:outline-sky-400",
           picked && picked !== item.id && "opacity-45")}>
         <KeptPicture src={api.artifactURL(sessionID, item.id, true)} className="size-full" />
         {picks && <span aria-hidden="true" className="absolute end-2.5 top-2.5 size-[22px] rounded-full border-2 border-white bg-black/8 shadow-[0_1px_4px_#00000040]" />}

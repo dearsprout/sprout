@@ -8,11 +8,11 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[#111112] text-white dark:bg-[#f4f4f4] dark:text-[#171717]",
-        secondary: "bg-stone-100 text-stone-800 dark:bg-[#2c2c2e] dark:text-[#f4f4f4]",
+        default: "bg-foreground text-background",
+        secondary: "bg-muted text-foreground",
         destructive: "bg-rose-100 text-rose-900 dark:bg-rose-950/70 dark:text-rose-200",
-        outline: "border-stone-300 bg-white text-stone-800 dark:border-[#484848] dark:bg-[#262626] dark:text-[#f4f4f4]",
-        ghost: "text-stone-700 hover:bg-stone-100 dark:text-[#adadad] dark:hover:bg-[#303030]",
+        outline: "border-input bg-card text-foreground",
+        ghost: "text-muted-foreground hover:bg-muted",
         link: "text-emerald-900 underline-offset-4 hover:underline dark:text-emerald-300",
       },
     },

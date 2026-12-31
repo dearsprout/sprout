@@ -33,7 +33,7 @@ export function SideChatRowMenu({ session, action, pinMoves, children }: {
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button type="button" aria-label={label} title="更多"
-          className="absolute end-1.5 grid size-7 place-items-center rounded-full text-[#686a6d] opacity-0 outline-none group-hover:opacity-100 hover:bg-black/5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sky-700 data-[state=open]:bg-black/5 data-[state=open]:opacity-100 dark:text-[#adadad] dark:hover:bg-white/10 dark:data-[state=open]:bg-white/10">
+          className="absolute end-1.5 grid size-7 place-items-center rounded-full text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:bg-accent focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:opacity-100">
           <DesktopIcon name="ellipsis" size={18} />
         </button>
       </DropdownMenu.Trigger>

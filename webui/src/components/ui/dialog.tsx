@@ -162,7 +162,7 @@ function DialogContent({
         ref={(node: HTMLDivElement | null) => { contentNode.current = node; assignRef(ref, node) }}
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-white p-5 text-sm text-stone-900 shadow-xl ring-1 ring-stone-950/10 outline-none dark:bg-[#262626] dark:text-[#f4f4f4] dark:ring-white/12",
+          "fixed top-1/2 left-1/2 z-50 grid w-11/12 max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-card p-5 text-sm text-foreground shadow-xl ring-1 ring-stone-950/10 outline-none dark:ring-white/12",
           motion && dialogContentMotion,
           className,
           place.current && "absolute inset-x-6 inset-y-[72px] m-auto h-fit max-h-[calc(100%-144px)] w-auto translate-x-0 translate-y-0"
@@ -229,7 +229,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-xl border-t border-stone-200 bg-stone-50 p-4 sm:flex-row sm:justify-end dark:border-[#484848] dark:bg-[#2c2c2e]",
+        "-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border bg-muted p-4 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -268,7 +268,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-stone-600 dark:text-[#adadad]",
+        "text-sm text-muted-foreground",
         className
       )}
       {...props}

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
-import type { AssistantStatus, Identity, Session, Task } from "@/client/api";
+import type { AssistantStatus, Identity, ServiceModelSettings, Session, Task } from "@/client/api";
 import { Chat } from "@/features/chat/chat";
 import type { ChatStart } from "@/features/chat/chat";
 import type { ChatDraftSeed } from "@/features/chat/submission";
@@ -18,7 +18,7 @@ import { useViewport } from "./use-viewport";
 import type { Utility } from "./utility-dialog";
 
 /** The chat pane and, beside it, the assistant panel. */
-export function Workspace({ session, canCompose, discussGoal, executeIdea, composerDrafts, editScheduledTask, openChat, inventoryRevision, conversation, recovery, panel, panelOpen, selectPanel, closePanel, modelOverride, models, identity, updateIdentity, assistantStatus, chatStart, consumeChatStart, startSideChat, sideChat, incomingDraft, consumeDraft, openApp, connect, openFiles, remember, setUtility, header, locateTarget, onLocateSettled, voice, onCallHeroSettled, onSent }: {
+export function Workspace({ session, canCompose, discussGoal, executeIdea, composerDrafts, editScheduledTask, openChat, inventoryRevision, conversation, recovery, panel, panelOpen, selectPanel, closePanel, modelOverride, models, applyServiceModels, identity, updateIdentity, assistantStatus, chatStart, consumeChatStart, startSideChat, sideChat, incomingDraft, consumeDraft, openApp, connect, openFiles, remember, setUtility, header, locateTarget, onLocateSettled, voice, onCallHeroSettled, onSent }: {
   session?: Session;
   canCompose: boolean;
   discussGoal?: ComponentProps<typeof Chat>["onGoalConversation"];
@@ -35,6 +35,7 @@ export function Workspace({ session, canCompose, discussGoal, executeIdea, compo
   closePanel: () => void;
   modelOverride?: string;
   models: string[];
+  applyServiceModels?: (snapshot: ServiceModelSettings) => void;
   identity: Identity;
   updateIdentity: UpdateIdentity;
   assistantStatus?: AssistantStatus;
@@ -82,7 +83,7 @@ export function Workspace({ session, canCompose, discussGoal, executeIdea, compo
         </div>}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-linear-to-b from-[#fcfcfc] dark:from-[#171717] via-[#fcfcfc] dark:via-[#171717] to-[#fcfcfc]/0 dark:to-[#171717]/0" />
         {header}
-        <Chat session={session} conversation={conversation} canCompose={canCompose} recovery={recovery} modelOverride={modelOverride} hasTextModel={models.length > 0} identity={identity} onGoalConversation={discussGoal} executeIdea={executeIdea}
+        <Chat session={session} conversation={conversation} canCompose={canCompose} recovery={recovery} modelOverride={modelOverride} hasTextModel={models.length > 0} onModelsUpdated={applyServiceModels} identity={identity} onGoalConversation={discussGoal} executeIdea={executeIdea}
           composerDrafts={composerDrafts} inventoryRevision={inventoryRevision}
           draftSeed={incomingDraft ?? draftSeed} onDraftSeedConsumed={() => { consumeDraft(); setDraftSeed(undefined); }}
           chatStart={chatStart} onChatStartConsumed={consumeChatStart}

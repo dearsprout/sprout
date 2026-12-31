@@ -207,7 +207,7 @@ func (r *Registry) schedulesTools() *schedulestools.Tools {
 	return &schedulestools.Tools{Registration: r.Registration, PublicReader: r.publicReader, Store: r.store, Tasks: r.tasks}
 }
 func (r *Registry) identityTools() *identitytools.Tools {
-	return &identitytools.Tools{Registration: r.Registration, Store: r.store}
+	return &identitytools.Tools{Registration: r.Registration, Store: r.store, Workspace: r.workspaceFiles}
 }
 func (r *Registry) goalsTools() *goalstools.Tools {
 	return &goalstools.Tools{Registration: r.Registration, Goals: r.goals, Store: r.store}
@@ -258,7 +258,7 @@ func (r *Registry) RecoverInterruptedEffect(ctx context.Context, w workdata.Work
 	if call.Name == "process.exec" || processcontract.IsControl(call.Name) {
 		return r.processTools().RecoverProcessReply(ctx, w, call)
 	}
-	if call.Name == "file.write" || call.Name == "file.edit" {
+	if call.Name == "file.write" || call.Name == "file.edit" || call.Name == "tool.exec" || call.Name == "file.apply_patch" {
 		return r.artifactsTools().RecoverModelFile(w, call)
 	}
 	switch call.Name {

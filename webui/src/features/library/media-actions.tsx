@@ -53,11 +53,11 @@ export function DeleteMediaDialog({ id, busy, error, close, confirm }: { id: str
     <Popover.Anchor virtualRef={{ current: tile }} />
     <Popover.Portal>
       <Popover.Content role="alertdialog" aria-label="删除文件？" side={bounds.left < window.innerWidth / 3 ? "right" : "left"} sideOffset={8} collisionPadding={12}
-        className="z-[85] flex w-[222px] origin-(--radix-popover-content-transform-origin) flex-col gap-[9px] rounded-[24px] bg-[#fcfcfc] p-4 text-[#101010] shadow-[0_12px_40px_#00000038] outline-none motion-safe:data-[state=open]:animate-[sprout-menu-in_240ms_cubic-bezier(0.2,1.1,0.3,1)_both] dark:bg-[#292929] dark:text-[#f4f4f4]">
-        <p className="text-[17px] leading-[22px] font-semibold">删除文件？</p>
-        <p className="text-[15px] leading-5 text-[#676c6c] dark:text-[#adadad]">{message}</p>
+        className="z-[85] flex w-[222px] origin-(--radix-popover-content-transform-origin) flex-col gap-[9px] rounded-3xl bg-popover p-4 text-foreground shadow-[0_12px_40px_#00000038] outline-none motion-safe:data-[state=open]:animate-[sprout-menu-in_240ms_cubic-bezier(0.2,1.1,0.3,1)_both]">
+        <p className="text-lg font-semibold">删除文件？</p>
+        <p className="text-base leading-5 text-muted-foreground">{message}</p>
         <button type="button" disabled={busy} aria-busy={busy} onClick={confirm}
-          className="mt-2 min-h-11 rounded-full bg-black/6 text-[17px] font-semibold text-[#d70015] disabled:opacity-50 dark:bg-white/10 dark:text-[#ff5a66]">删除</button>
+          className="mt-2 min-h-11 rounded-full bg-black/6 text-lg font-semibold text-destructive disabled:opacity-50 dark:bg-white/10">删除</button>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>;

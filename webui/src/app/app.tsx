@@ -94,7 +94,6 @@ const loadPublishedApp = () => import("@/features/apps/published-app");
 const loadDynamicApp = () => import("@/features/apps/dynamic-app");
 const PublishedApp = lazy(() => loadPublishedApp().then(({ PublishedApp }) => ({ default: PublishedApp })));
 const DynamicApp = lazy(() => loadDynamicApp().then(({ DynamicApp }) => ({ default: DynamicApp })));
-const DynamicAppSchedules = lazy(() => import("@/features/apps/dynamic-app-schedules").then(({ DynamicAppSchedules }) => ({ default: DynamicAppSchedules })));
 
 export function App() {
   useSkinTheme(); // A skin can rename the parts of the app, so all of it draws again when the skin changes.
@@ -175,10 +174,11 @@ export function App() {
   const canStart = !paused && sessionsReady && Boolean(mainChat) && hasTextModel;
   // Desktop: the call lives in the chat header, as the phone's (iOS voice mode); another chat ends it.
   const [answeredCall, setAnsweredCall] = useState<AnsweredCall>();
-  const callJoined = () => setAnsweredCall(undefined);
+  const [outgoingCall, setOutgoingCall] = useState<string>();
+  const callJoined = () => { setAnsweredCall(undefined); setOutgoingCall(undefined); };
   const callSetup = useCallSetup(applyServiceModels);
   const voice = useHeaderVoiceCall(!mobile && showsCall && current && !current.archived ? current.id : undefined,
-    { available: voiceAvailable, prepare: callSetup.prepare, answered: answeredCall, joined: callJoined });
+    { available: voiceAvailable, prepare: callSetup.prepare, answered: answeredCall, outgoing: mobile ? undefined : outgoingCall, allowed: canCall, joined: callJoined });
   // The Mac's quick chat has no call; its main window rings.
   const incoming = useIncomingCall(voiceAvailable && sessionsReady && nativeSurface !== "quick");
   const incomingCard = incoming.call && <IncomingCallCard call={incoming.call} name={identity.name || "Sprout"}
@@ -596,7 +596,7 @@ export function App() {
     close={() => setCreation((pending) => pending === visibleCreation ? undefined : pending)}
     created={(session) => rememberCreated(session, visibleCreation)} />;
   const appLoading = <div className="pointer-events-none fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-40 flex justify-center">
-    <div className="sprout-late rounded-full bg-white px-4 py-2 shadow-md dark:bg-[#262626]"><Loading inline label={`正在读取${term.app}`} /></div>
+    <div className="sprout-late rounded-full bg-card px-4 py-2 shadow-md"><Loading inline label={`正在读取${term.app}`} /></div>
   </div>;
   const activeApp = appView && (mobile ? current : desktopApp)?.id === appView.id && closedAppView !== appView.id ? appView : undefined;
   // Phones show dynamic and static apps in the workspace with the same top bar and edge gesture (R5-UI-11).
@@ -652,6 +652,15 @@ export function App() {
         setPalette(false);
         returnToMainChat();
         showChatPage();
+        break;
+      case "voiceCall":
+        if (nativeSurface !== "main") break;
+        setPalette(false);
+        setSettings(undefined);
+        setShortcutsOpen(false);
+        showChatPage();
+        if (!canCall && mainChat && !paused) returnToMainChat();
+        setOutgoingCall(canCall ? current?.id : mainChat?.id ?? "");
         break;
       case "search":
         setPalette(true);
@@ -709,7 +718,7 @@ export function App() {
 
   const workspaceProps = {
     session: current, canCompose, discussGoal: canDiscussGoal ? discussGoal : undefined, executeIdea, composerDrafts, editScheduledTask, openChat: openSourceChat, inventoryRevision,
-    conversation, recovery, panel, selectPanel, closePanel: () => setPanelOverride(false), modelOverride, models,
+    conversation, recovery, panel, selectPanel, closePanel: () => setPanelOverride(false), modelOverride, models, applyServiceModels,
     identity, updateIdentity: update, assistantStatus, chatStart, consumeChatStart,
     startSideChat: sideChatDraft ? startSideChat : undefined, sideChat, incomingDraft, consumeDraft: () => setIncomingDraft(undefined),
     openApp: (id: string) => void openReferencedApp(id),
@@ -742,7 +751,7 @@ export function App() {
   if (mobile) {
     return (
       <AssistantLook.Provider value={assistantLook}><AppAccent.Provider value={chatAccent}><AppActionsProvider sessions={sessions} complete={completeAppAction}>
-        <MobileWorkspace key={workspaceKey} answeredCall={answeredCall} callJoined={callJoined} session={current} mainChat={mainChat} sessions={sessions} sessionsReady={sessionsReady} inventoryRevision={inventoryRevision}
+        <MobileWorkspace key={workspaceKey} answeredCall={answeredCall} outgoingCall={outgoingCall} callJoined={callJoined} session={current} mainChat={mainChat} sessions={sessions} sessionsReady={sessionsReady} inventoryRevision={inventoryRevision}
           goalView={goalView}
           composerDrafts={composerDrafts} discussGoal={canDiscussGoal ? discussGoal : undefined} editScheduledTask={editScheduledTask} openChat={openSourceChat}
           canCompose={canCompose} showsCall={showsCall} canCall={canCall} voiceAvailable={voiceAvailable} sideOptions={sideOptions} primaryFeedback={primaryFeedback} modelOverride={modelOverride} models={models} applyServiceModels={applyServiceModels}
@@ -822,7 +831,7 @@ export function App() {
   const pageBody = activePage === "feed" ? (
     <DesktopPage id="feed" title={term.feed} split={split} toggleSplit={toggleSplit}
       actions={<button type="button" aria-label={`编辑${term.feed}版块说明`} title={`编辑${term.feed}版块说明`}
-        className="grid size-9 place-items-center rounded-full bg-black/[0.05] text-[#111112] hover:bg-black/[0.075] dark:bg-white/10 dark:text-[#f2f2f4] dark:hover:bg-white/15"
+        className="grid size-9 place-items-center rounded-full bg-black/[0.05] text-foreground hover:bg-black/[0.075] dark:bg-white/10 dark:hover:bg-white/15"
         onClick={() => feedTools.current.editPrompt?.()}><DesktopIcon name="sliders" size={20} /></button>}>
       <Suspense fallback={<FeedSkeleton />}><Feed modelOverride={modelOverride} hasTextModel={hasTextModel} sessionID={mainChat?.id} discuss={discussPost} tools={feedTools} promptInHeader desktop /></Suspense>
     </DesktopPage>
@@ -844,9 +853,7 @@ export function App() {
   ) : null;
   /** The side-by-side chat: a column beside the page or app. Otherwise the chat has the whole width, also under an app. */
   const chatColumn = split && chatCovered;
-  const appPage = desktopApp && <AppPage key={desktopApp.id} app={desktopApp} split={split} toggleSplit={toggleSplit} back={leaveApp}
-    openChat={() => openAppChat(desktopApp.id)}
-    refreshes={activeApp && activeApp.kind !== "publication" ? (close) => <Suspense fallback={null}><DynamicAppSchedules appID={desktopApp.id} close={close} /></Suspense> : undefined}>
+  const appPage = desktopApp && <AppPage key={desktopApp.id} app={desktopApp} split={split} toggleSplit={toggleSplit} back={leaveApp}>
     {closedAppView === desktopApp.id ? undefined : !activeApp ? <AppPending /> : <Suspense fallback={<AppPending />}>
       {activeApp.kind === "publication" ? <PublishedApp key={activeApp.snapshot.version} publication={activeApp.snapshot} />
         : <DynamicApp initial={activeApp.snapshot} />}
@@ -856,7 +863,7 @@ export function App() {
   return (
     <AvatarStageProvider avatar={identity.avatar} status={assistantStatus}>
     <AssistantLook.Provider value={assistantLook}><AppAccent.Provider value={chatAccent}><AppActionsProvider sessions={sessions} complete={completeAppAction}>
-    <div className="relative flex h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-[#fcfcfc] dark:bg-[#171717] font-[family-name:Arial,system-ui,sans-serif] text-[16px] leading-6 text-[#111112] dark:text-[#f4f4f4]">
+    <div className="relative flex h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-background font-sans text-base text-foreground">
       <Rail page={activePage} avatar={railAvatar}
         chat={() => runCommand("chat")} search={() => runCommand("search")} library={() => openLibrary("apps")}
         feed={() => openPage("feed")} ideas={() => openPage("ideas")} goals={() => openPage("goals")}
@@ -873,7 +880,7 @@ export function App() {
       <div className="relative flex min-w-0 flex-1" onClickCapture={drawerOpen && !drawerPinned ? () => setChats(false) : undefined}>
         {(activePage === "chat" || split) && <div data-testid={chatColumn ? "split-chat" : undefined} inert={chatCovered && !split}
           className={cn("relative flex min-w-0", chatColumn
-            ? "w-[clamp(360px,45%,480px)] shrink-0 border-e border-black/10 motion-safe:animate-[sprout-split-in_200ms_cubic-bezier(.15,1,.4,1)] dark:border-white/10" : "flex-1")}>
+            ? "w-[clamp(360px,45%,480px)] shrink-0 border-e border-border motion-safe:animate-[sprout-split-in_200ms_cubic-bezier(.15,1,.4,1)]" : "flex-1")}>
           <Workspace key={workspaceKey} {...workspaceProps} panelOpen={panelOpen && !chatCovered} header={chatCovered && !split ? null : chatHeader} />
           {placement === "corner" && !chatCovered && !panelOpen && !voice.open && <CornerAvatar name={identity.name || "Sprout"} open={openAssistant} />}
         </div>}
@@ -930,7 +937,7 @@ function CornerAvatar({ name, open }: { name: string; open: () => void }) {
   }, []);
   return <><span ref={probe} hidden />
     {fits && <button type="button" aria-label={`${name}：助理面板`} title={name} aria-haspopup="dialog" onClick={open} data-testid="desktop-corner-avatar"
-      className={cn(glassSurface, glassPress, "absolute end-5 bottom-4 z-10 grid size-16 place-items-center rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400")}>
+      className={cn(glassSurface, glassPress, "absolute end-5 bottom-4 z-10 grid size-16 place-items-center rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring")}>
       <AvatarStage id="corner" variant="corner" className="size-14" />
     </button>}
   </>;
@@ -941,7 +948,7 @@ function RailAvatar({ name, open }: { name: string; open: () => void }) {
   const active = useAvatarStageActive("rail");
   return (
     <Button type="button" variant="quiet" aria-label={`${name}：打开状态面板`} title={name} tabIndex={active ? undefined : -1} aria-hidden={active ? undefined : true}
-      className={cn("size-12 rounded-full p-0", !active && "pointer-events-none")} onClick={open}>
+      className={cn("size-10 rounded-full p-0 hover:bg-transparent", !active && "pointer-events-none")} onClick={open}>
       <AvatarStage id="rail" variant="rail" className="size-full" />
     </Button>
   );

@@ -24,16 +24,16 @@ export function DictationBar({ dictation, discard, sendIcon, sendColors }: {
   return (
     <div data-testid="composer-dictation-bar" data-dictation={phase}
       className="flex h-[43.5px] items-center pe-px motion-safe:animate-[sprout-fade-in_200ms_ease-out]">
-      <button type="button" className={cn(target, "w-[34px] text-[#101010] dark:text-[#f4f4f4]")} onClick={discard}
+      <button type="button" className={cn(target, "w-[34px] text-foreground")} onClick={discard}
         aria-label="取消录音" data-testid="composer-dictation-discard">
         <Glyph name="trash" size={24} />
       </button>
       <DictationTimer startedAt={dictation.startedAt} running={recording} />
       <DictationWaveform meter={dictation.meter} active={recording} />
-      {phase === "starting" ? <span role="status" aria-label="正在开始录音" className={cn(target, "text-[#141414] dark:text-[#f2f2f2]")}><DictationSpinner /></span> : <>
+      {phase === "starting" ? <span role="status" aria-label="正在开始录音" className={cn(target, "text-foreground")}><DictationSpinner /></span> : <>
         <button type="button" className={cn(target, pop)} disabled={!recording} onClick={dictation.stop}
           aria-label={recording ? "停止录音" : "正在识别"} data-testid="composer-dictation-stop">
-          <span className="grid size-8 place-items-center rounded-full bg-[#e4e4e7] text-[#141414] dark:bg-[#3a3a3d] dark:text-[#f2f2f2]">
+          <span className="grid size-8 place-items-center rounded-full bg-[#e4e4e7] text-foreground dark:bg-[#3a3a3d]">
             {recording ? <span aria-hidden="true" className="size-3 rounded-[3px] bg-current" /> : <DictationSpinner />}
           </span>
         </button>
@@ -63,7 +63,7 @@ function DictationTimer({ startedAt, running }: { startedAt?: number; running: b
   }, [running]);
   const seconds = startedAt === undefined ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
   return <span data-testid="composer-dictation-timer"
-    className={cn("ps-1 text-[17px] text-[#6c6c70] tabular-nums motion-safe:transition-opacity motion-safe:duration-200 dark:text-[#adadad]", startedAt === undefined && "opacity-60")}>
+    className={cn("ps-1 text-lg text-muted-foreground tabular-nums motion-safe:transition-opacity motion-safe:duration-200", startedAt === undefined && "opacity-60")}>
     {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
   </span>;
 }
@@ -102,5 +102,5 @@ function DictationWaveform({ meter, active }: { meter?: SpeechMeter; active: boo
     return () => cancelAnimationFrame(frame);
   }, [meter, active]);
   return <canvas ref={canvas} aria-hidden="true" data-testid="composer-dictation-waveform"
-    className="ms-3 me-1.5 h-6 w-0 min-w-0 flex-1 text-[#101010] dark:text-[#f4f4f4]" />;
+    className="ms-3 me-1.5 h-6 w-0 min-w-0 flex-1 text-foreground" />;
 }

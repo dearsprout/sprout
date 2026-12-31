@@ -31,7 +31,47 @@ func localNetworks() []*net.IPNet {
 	return ranges
 }
 
-func newLocalCA(id string, now time.Time) (*localCA, error) {
+func caNetworks(extraIPs ...net.IP) []*net.IPNet {
+	ranges := localNetworks()
+	for _, raw := range extraIPs {
+		if raw == nil || raw.IsUnspecified() || raw.IsMulticast() || raw.IsLinkLocalUnicast() {
+			continue
+		}
+		ip := raw
+		bits := 128
+		if ip4 := raw.To4(); ip4 != nil {
+			ip = ip4
+			bits = 32
+		}
+		if slices.ContainsFunc(ranges, func(r *net.IPNet) bool { return r.Contains(ip) }) {
+			continue
+		}
+		ranges = append(ranges, &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
+	}
+	return ranges
+}
+
+func validPermittedIPRanges(got []*net.IPNet) bool {
+	base := localNetworks()
+	if len(got) < len(base) {
+		return false
+	}
+	if !slices.EqualFunc(got[:len(base)], base, func(a, b *net.IPNet) bool { return a.String() == b.String() }) {
+		return false
+	}
+	for _, extra := range got[len(base):] {
+		ones, bits := extra.Mask.Size()
+		if ones != bits || (bits != 32 && bits != 128) {
+			return false
+		}
+		if extra.IP == nil || extra.IP.IsUnspecified() || extra.IP.IsMulticast() || extra.IP.IsLinkLocalUnicast() {
+			return false
+		}
+	}
+	return true
+}
+
+func newLocalCA(id string, now time.Time, extraIPs ...net.IP) (*localCA, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -44,7 +84,7 @@ func newLocalCA(id string, now time.Time) (*localCA, error) {
 		KeyUsage:                    x509.KeyUsageCertSign,
 		PermittedDNSDomainsCritical: true,
 		PermittedDNSDomains:         []string{"localhost", "local"},
-		PermittedIPRanges:           localNetworks(),
+		PermittedIPRanges:           caNetworks(extraIPs...),
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
@@ -88,7 +128,7 @@ func parseLocalCA(raw []byte, now time.Time) (*localCA, error) {
 	}
 	if !cert.IsCA || !cert.MaxPathLenZero || cert.KeyUsage != x509.KeyUsageCertSign || !cert.PermittedDNSDomainsCritical ||
 		!slices.Equal(cert.PermittedDNSDomains, []string{"localhost", "local"}) ||
-		!slices.EqualFunc(cert.PermittedIPRanges, localNetworks(), func(a, b *net.IPNet) bool { return a.String() == b.String() }) {
+		!validPermittedIPRanges(cert.PermittedIPRanges) {
 		return nil, errors.New("本机 CA 用途或名称限制不符合要求")
 	}
 	if now.Before(cert.NotBefore) || !now.Before(cert.NotAfter) {
@@ -104,16 +144,33 @@ type leafIssuer struct {
 }
 
 func (s *leafIssuer) certificate(ip net.IP, now time.Time) (*tls.Certificate, error) {
+	return s.certificateFor([]net.IP{ip}, now)
+}
+
+func (s *leafIssuer) certificateFor(ips []net.IP, now time.Time) (*tls.Certificate, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ca := s.ca
-	if !slices.ContainsFunc(ca.cert.PermittedIPRanges, func(r *net.IPNet) bool { return r.Contains(ip) }) {
-		return nil, errors.New("监听 IP 超出本机 CA 的允许范围")
+	var target []net.IP
+	for _, raw := range ips {
+		if raw == nil || raw.IsUnspecified() {
+			continue
+		}
+		if !slices.ContainsFunc(ca.cert.PermittedIPRanges, func(r *net.IPNet) bool { return r.Contains(raw) }) {
+			return nil, errors.New("监听 IP 超出本机 CA 的允许范围，请运行 sprout https reset 重建证书")
+		}
+		if !slices.ContainsFunc(target, func(existing net.IP) bool { return existing.Equal(raw) }) {
+			target = append(target, raw)
+		}
+	}
+	if loopback := net.IPv4(127, 0, 0, 1); !slices.ContainsFunc(target, func(existing net.IP) bool { return existing.Equal(loopback) }) {
+		target = append(target, loopback)
 	}
 	if !now.Before(ca.cert.NotAfter) || now.Before(ca.cert.NotBefore) {
 		return nil, errors.New("本机 CA 不在有效期内")
 	}
-	if s.leaf != nil && s.leaf.Leaf.IPAddresses[0].Equal(ip) && !now.Before(s.leaf.Leaf.NotBefore) &&
+	if s.leaf != nil && slices.EqualFunc(s.leaf.Leaf.IPAddresses, target, func(a, b net.IP) bool { return a.Equal(b) }) &&
+		!now.Before(s.leaf.Leaf.NotBefore) &&
 		(s.leaf.Leaf.NotAfter.Sub(now) >= 30*24*time.Hour || s.leaf.Leaf.NotAfter.Equal(ca.cert.NotAfter)) {
 		return s.leaf, nil
 	}
@@ -125,10 +182,7 @@ func (s *leafIssuer) certificate(ip net.IP, now time.Time) (*tls.Certificate, er
 		Subject:   pkix.Name{CommonName: "Sprout"},
 		NotBefore: now.Add(-5 * time.Minute), NotAfter: now.Add(365 * 24 * time.Hour),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		BasicConstraintsValid: true, DNSNames: []string{"localhost"}, IPAddresses: []net.IP{ip},
-	}
-	if loopback := net.IPv4(127, 0, 0, 1); !ip.Equal(loopback) {
-		template.IPAddresses = append(template.IPAddresses, loopback)
+		BasicConstraintsValid: true, DNSNames: []string{"localhost"}, IPAddresses: target,
 	}
 	if template.NotAfter.After(ca.cert.NotAfter) {
 		template.NotAfter = ca.cert.NotAfter

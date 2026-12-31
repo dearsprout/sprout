@@ -176,7 +176,15 @@ func TestFeedSnapshotIncludesWholeBusyDay(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO feed_post_reads(post_id) VALUES('post-1')"); err != nil {
+			return err
+		}
 		coverage, _, _, err := feedstore.SnapshotFeedInputs(ctx, tx, feeddata.TriggerScheduled)
+		for _, c := range coverage {
+			if c.Seen != (c.Title == "title 1") {
+				t.Errorf("wrong seen state: %s", c.Title)
+			}
+		}
 		if len(coverage) != 34 || slices.ContainsFunc(coverage, func(c feeddata.Coverage) bool { return c.Title == "title 35" }) {
 			t.Errorf("unexpected coverage for a busy day: %d posts", len(coverage))
 		}

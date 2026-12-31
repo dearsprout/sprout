@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -67,12 +68,14 @@ func TestProxyUsesDomainWithoutClientDNSAndRedactsFailures(t *testing.T) {
 func TestDirectChecksAllDNSAnswersAndDoesNotFallback(t *testing.T) {
 	for _, answers := range [][]netip.Addr{
 		{netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr("127.0.0.1")},
-		{netip.MustParseAddr("198.18.0.1"), netip.MustParseAddr("2001:2::1")},
+		{netip.MustParseAddr("198.18.0.1"), netip.MustParseAddr("8.8.8.8")},
+		{netip.MustParseAddr("198.18.0.1"), netip.MustParseAddr("192.168.1.1")},
 		{netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr("::ffff:192.168.1.1")},
 	} {
 		r, _ := New(Config{})
 		var calls int
 		r.lookup = func(context.Context, string, string) ([]netip.Addr, error) { calls++; return answers, nil }
+		r.public = func(context.Context, string, string) ([]netip.Addr, error) { calls++; return nil, nil }
 		if _, err := r.DialContext(t.Context(), "tcp", "www.example.com:443"); !errors.Is(err, ErrAddressBlocked) || calls != 1 {
 			t.Fatal(err, calls)
 		}
@@ -81,6 +84,44 @@ func TestDirectChecksAllDNSAnswersAndDoesNotFallback(t *testing.T) {
 	r.lookup = func(context.Context, string, string) ([]netip.Addr, error) { return nil, errors.New("failure") }
 	if err := r.ValidateHost(t.Context(), "www.example.com"); !errors.Is(err, ErrDNS) {
 		t.Fatal(err)
+	}
+}
+func TestVirtualDNSAnswersUsePublicLookupAndStayChecked(t *testing.T) {
+	virtual := []netip.Addr{netip.MustParseAddr("::ffff:198.18.0.52"), netip.MustParseAddr("2001:2::34")}
+	real := []netip.Addr{netip.MustParseAddr("8.8.8.8")}
+	for _, c := range []struct {
+		dns, answer string
+		err, want   error
+	}{
+		{answer: "8.8.8.8"},
+		{answer: "192.168.1.1", want: ErrAddressBlocked},
+		{answer: "127.0.0.1", want: ErrAddressBlocked},
+		{answer: "198.18.0.1", want: ErrAddressBlocked},
+		{answer: "8.8.8.8", err: errors.New("failure"), want: ErrDNS},
+		{dns: "cloudflare", want: ErrAddressBlocked},
+		{dns: "223.5.5.5", want: ErrAddressBlocked},
+	} {
+		r, err := New(Config{DNS: c.dns})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.lookup = func(context.Context, string, string) ([]netip.Addr, error) { return virtual, nil }
+		if c.dns != "" {
+			if r.public != nil {
+				t.Fatal("explicit DNS gained a fallback")
+			}
+		} else {
+			r.public = func(_ context.Context, _, host string) ([]netip.Addr, error) {
+				if host != "www.example.com." {
+					t.Fatal(host)
+				}
+				return []netip.Addr{netip.MustParseAddr(c.answer)}, c.err
+			}
+		}
+		ips, err := r.addresses(t.Context(), "www.example.com")
+		if !errors.Is(err, c.want) || err == nil && !slices.Equal(ips, real) {
+			t.Fatal(c, ips, err)
+		}
 	}
 }
 func TestRouteConfigurationAndSOCKSDomainResolution(t *testing.T) {

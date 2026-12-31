@@ -2,7 +2,7 @@ import { Component } from "react";
 import type { ComponentProps, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 import { Failure, Loading } from "@/components/ui/feedback";
 import { api } from "@/client/api";
-import type { CardOf, Identity, Session, Work } from "@/client/api";
+import type { CardOf, Identity, ServiceModelSettings, Session, Work } from "@/client/api";
 import { Button } from "@/components/ui/button";
 import { PendingApprovals } from "@/features/approvals/approvals";
 import { useBrowserDark } from "@/lib/browser-theme";
@@ -34,7 +34,7 @@ export type RowActions = Required<Pick<RowProps, "onReact" | "onReply" | "onDele
 /** The scrolling message list with its status rows, failed sends, approvals and first-run controls. */
 export function Transcript({ session, conversation, scroll, rows: preparedRows, cards, cardReserved, actions, can, identity, userColors, mobile,
   offline, onboarding, lastChat, running, outgoing, failures, retryFailed, retryBlocked, highlighted, searchHighlight,
-  browserDetailID, openApproval, keepComposerFocus }: {
+  browserDetailID, openApproval, keepComposerFocus, onModelsUpdated }: {
   session?: Session;
   conversation: ReturnType<typeof useConversation>;
   scroll: ReturnType<typeof useTranscriptScroll>;
@@ -59,6 +59,7 @@ export function Transcript({ session, conversation, scroll, rows: preparedRows, 
   browserDetailID?: string;
   openApproval: (id: string) => void;
   keepComposerFocus: (event: ReactMouseEvent) => void;
+  onModelsUpdated?: (snapshot: ServiceModelSettings) => void;
 }) {
   const { messages, historical, hasMoreOlder, pagedOlder, loadingOlder, olderError, loadOlder, reactToMessage, deleteMessage } = conversation;
   const { scrollPanel, listContainer, virtualWindow, bindRowRef, onScroll, interruptMotion, release } = scroll;
@@ -118,7 +119,7 @@ export function Transcript({ session, conversation, scroll, rows: preparedRows, 
                 onMouseDown={keepComposerFocus} onClick={() => void loadOlder(true, Boolean(session?.archived))}>重试</Button>
             </div>
             : !conversation.loading && !hasMoreOlder && (pagedOlder || messages.length >= historyPageLimit)
-              ? <p role="status" data-testid="chat-history-exhausted" className="text-[12px] leading-4 text-[#00040996] dark:text-[#adadad]">没有更多历史消息</p>
+              ? <p role="status" data-testid="chat-history-exhausted" className="text-xs leading-4 text-muted-foreground">没有更多历史消息</p>
               : null}
         </div>
         <HeldHeight list={listContainer} rows={preparedRows} window={virtualWindow} />
@@ -144,7 +145,7 @@ export function Transcript({ session, conversation, scroll, rows: preparedRows, 
                     <time
                       dateTime={entry.createdAt}
                       className={cn(
-                        "self-center text-center text-[12px] leading-[16px] font-medium text-[#00040996] dark:text-[#adadad]",
+                        "self-center text-center text-xs leading-[16px] font-medium text-muted-foreground",
                         mobile ? "py-3" : index === 0 ? "pb-3" : "pt-4 pb-3",
                       )}
                     >
@@ -167,7 +168,7 @@ export function Transcript({ session, conversation, scroll, rows: preparedRows, 
                       onReact={session && !session.archived && reactToMessage && entry.message.role === "assistant" && !entry.message.deleted && localMessage
                         ? actions.onReact : undefined}
                       onReply={session && can.compose && (entry.message.text.trim() || readyFile(entry.message) || entry.message.cards?.some(({ kind }) => kind !== "widget")) && !entry.key.startsWith(outgoingKey) ? actions.onReply : undefined}
-                      onDelete={session && !session.archived && deleteMessage && entry.message.role === "user" && !entry.message.deleted && localMessage
+                      onDelete={session && !session.archived && deleteMessage && (entry.message.role === "user" || entry.message.deliveryPart) && !entry.message.deleted && localMessage
                         ? actions.onDelete : undefined}
                       replyHighlighted={highlighted === entry.message.id}
                       searchHighlighted={searchHighlight && highlighted === entry.message.id}
@@ -195,9 +196,9 @@ export function Transcript({ session, conversation, scroll, rows: preparedRows, 
                         aria-busy="true"
                         style={{ backgroundColor: assistantBubbleColor(mobile, browserDark), borderRadius: row.blocks[0].corners.outer }}
                         className={cn(
-                          "relative w-fit min-h-11 min-w-0 px-[15px] py-[11px] text-[16px] leading-[22px] whitespace-pre-wrap wrap-anywhere",
+                          "relative w-fit min-h-11 min-w-0 px-[15px] py-[11px] text-base whitespace-pre-wrap wrap-anywhere",
                           mobile
-                            ? "max-w-[calc(100%-21px)] text-[17px]"
+                            ? "max-w-[calc(100%-21px)] text-lg"
                             : "max-w-[min(80%,612px)]",
                         )}
                       >
@@ -220,12 +221,12 @@ export function Transcript({ session, conversation, scroll, rows: preparedRows, 
         {failures.filter((failure) => !failure.connection).map(({ submission, error: reason }) => (
           <div key={submission.id} className="flex max-w-[85%] flex-col items-end gap-1 self-end">
             {submission.media && <span role="img" aria-label={`${submission.media.length} 个附件`} className="flex flex-wrap justify-end gap-1">
-              {submission.media.map((item) => <img key={item.id} src={item.preview} alt="" className="size-[84px] rounded-[12px] bg-[#a4a4a8] object-cover dark:bg-[#4a4a4e]" />)}
+              {submission.media.map((item) => <img key={item.id} src={item.preview} alt="" className="size-[84px] rounded-xl bg-[#a4a4a8] object-cover dark:bg-[#4a4a4e]" />)}
             </span>}
-            {submission.sticker && <img src={api.stickerURL(submission.sticker.id)} alt={submission.sticker.title} className="max-h-[84px] max-w-[84px] rounded-[10px]" />}
+            {submission.sticker && <img src={api.stickerURL(submission.sticker.id)} alt={submission.sticker.title} className="max-h-[84px] max-w-[84px] rounded-lg" />}
             {submission.text && <p
               style={bubbleSurface(userColors)}
-              className="max-w-full wrap-anywhere rounded-[22px] px-4 py-2 whitespace-pre-wrap"
+              className="max-w-full wrap-anywhere rounded-2xl px-4 py-2 whitespace-pre-wrap"
             >
               {submission.text}
             </p>}
@@ -237,7 +238,7 @@ export function Transcript({ session, conversation, scroll, rows: preparedRows, 
           </div>
         ))}
         {session && <PendingApprovals sessionID={session.id} mobile={mobile} assistantName={identity.name || "Sprout"} open={openApproval} />}
-        {!running && !historical && <OnboardingControls onboarding={onboarding} assistant={identity.name || "Sprout"} mobile={mobile} keepFocus={keepComposerFocus} />}
+        {!running && !historical && <OnboardingControls onboarding={onboarding} assistant={identity.name || "Sprout"} mobile={mobile} keepFocus={keepComposerFocus} onModelsUpdated={onModelsUpdated} />}
         {/* Phones: messages scroll behind the floating composer and tab bar; the last one stops 20 px above them. */}
         {mobile && <div aria-hidden="true" className="-mt-3 h-[calc(var(--sprout-composer-dock,150px)+20px)] shrink-0" />}
       </div>

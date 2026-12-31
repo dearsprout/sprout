@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	fileexec "github.com/dearsprout/sprout/internal/adapters/exec/files"
 	"github.com/dearsprout/sprout/internal/adapters/exec/video"
 	inference "github.com/dearsprout/sprout/internal/adapters/model"
 	"github.com/dearsprout/sprout/internal/adapters/sqlite"
@@ -69,9 +70,9 @@ func (f *avatarFixture) runMotion() {
 func (f *avatarFixture) finishSelection(card bool) {
 	f.t.Helper()
 	sqltest.Require(f.t, f.store.Finish(f.ctx, f.w, "已经换好。", ""))
-	m, err := f.store.Messages(f.ctx, f.w.SessionID, 1)
+	m, err := f.store.Messages(f.ctx, f.w.SessionID, 2)
 	sqltest.Require(f.t, err)
-	if len(m) != 1 || (len(m[0].Cards) > 0) != card {
+	if len(m) != 2 || (len(m[0].Cards) > 0) != card || m[1].Text != "已经换好。" {
 		f.t.Fatal(m)
 	}
 }
@@ -145,7 +146,10 @@ func TestAvatarMotionCapabilities(t *testing.T) {
 			if tc.protocol == "bailian-token-plan-image" {
 				images = imageFunc(func(context.Context, media.ImageRequest) ([]byte, error) { return avatarRaster(t, 2), nil })
 			}
-			f.motion(images, v)
+			ws, err := fileexec.Open(f.home, t.TempDir(), nil)
+			sqltest.Require(t, err)
+			defer ws.Close()
+			f.motion(images, v, tools.WithWorkspaceFiles(ws))
 			raw := f.selectMotion(id)
 			if !strings.Contains(raw, `"share":"`+tc.share+`"`) || tc.mode == media.VideoText && !strings.Contains(raw, "不支持用图片") {
 				t.Fatal(raw)
@@ -158,8 +162,25 @@ func TestAvatarMotionCapabilities(t *testing.T) {
 			if int(count.Load()) != tc.count || f.publicationCount() != min(1, tc.count) {
 				t.Fatal(count.Load(), f.publicationCount())
 			}
-			var got struct{ Motion struct{ Ready []string } }
+			var got struct {
+				Motion      struct{ Ready []string }
+				Description string
+				Images      map[string]string `json:"image_paths"`
+				Videos      map[string]string `json:"video_paths"`
+			}
 			sqltest.Require(t, json.Unmarshal([]byte(f.invoke("get", "avatar.get", "{}")), &got))
+			if got.Description == "" || got.Images["main"] == "" || len(got.Videos) < tc.count {
+				t.Fatal(got)
+			}
+			for _, paths := range []map[string]string{got.Images, got.Videos} {
+				for _, p := range paths {
+					if !strings.HasPrefix(p, "workspace/avatars/") {
+						t.Fatal(p)
+					}
+					_, err := ws.Stat(p)
+					sqltest.Require(t, err)
+				}
+			}
 			if len(got.Motion.Ready) != tc.count {
 				t.Fatal(got, f.state().Job)
 			}
@@ -299,8 +320,8 @@ func TestAvatarMotionPublishesIdleBeforeOtherClipsAndReusesFiles(t *testing.T) {
 	for {
 		m, err := f.store.Messages(f.ctx, f.w.SessionID, 10)
 		sqltest.Require(t, err)
-		if len(m) == 3 {
-			if m[2].Text != "我动起来啦。" || len(m[2].Cards) != 1 || m[2].Cards[0].ID != id || m[2].Cards[0].Kind != "avatar_share" {
+		if len(m) == 4 {
+			if m[3].Text != "我动起来啦。" || len(m[2].Cards) != 1 || m[2].Cards[0].ID != id || m[2].Cards[0].Kind != "avatar_share" {
 				t.Fatal(m[2])
 			}
 			break
@@ -379,7 +400,7 @@ func TestAvatarMotionFailuresAndRetryBudget(t *testing.T) {
 			}
 			m, err := f.store.Messages(f.ctx, w.SessionID, 10)
 			sqltest.Require(t, err)
-			if len(m) != 3 || len(m[2].Cards) != 1 || m[2].Cards[0].Kind != "avatar_share" {
+			if len(m) != 4 || len(m[2].Cards) != 1 || m[2].Cards[0].Kind != "avatar_share" {
 				t.Fatal(m)
 			}
 		})

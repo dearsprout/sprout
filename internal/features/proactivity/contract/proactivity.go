@@ -61,7 +61,7 @@ type Packet struct {
 	TimeZone         string     `json:"timeZone,omitempty"`
 	LastDeliveredAt  *time.Time `json:"lastDeliveredAt,omitempty"`
 	Apps             []App      `json:"apps,omitempty"`
-	// Only the scheduler consumes these flags. A clock tick is not new input for ideas.
+	// Only the scheduler consumes these flags. A calendar opportunity is not a new user fact.
 	CheckDue             bool                                   `json:"checkDue,omitempty"`
 	NewFacts             bool                                   `json:"newFacts,omitempty"`
 	MessageThrough       int64                                  `json:"messageThrough,omitempty"`

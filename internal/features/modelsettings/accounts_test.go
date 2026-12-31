@@ -101,3 +101,20 @@ func TestUsageByLocalDay(t *testing.T) {
 		t.Fatal(result)
 	}
 }
+
+func TestSetupProtectedAccountSources(t *testing.T) {
+	cfg := Configuration{Snapshot: Snapshot{Revision: 1, Roles: []RoleStatus{{ID: data.Main, ProviderID: "shared", ModelID: "base", Editable: true}}, Accounts: []Account{{ID: "shared", ProviderIDs: []string{"shared", "other", "review", "override"}}}}, Connections: map[string]Connection{}, pending: map[string][]string{"shared": {"pending"}}}
+	for _, id := range []string{"shared", "other", "review", "override", "pending"} {
+		cfg.Connections[id] = Connection{APIKey: "fixture", UsedBySecurity: id == "shared" || id == "review", ReadOnly: id == "override"}
+		cfg.Providers = append(cfg.Providers, Provider{ID: id, Available: true, Roles: []data.Role{data.Main}})
+	}
+	v := cfg.setupBase()
+	if !slices.Equal(v.Roles[data.Main].Options, []string{"p1", "p2"}) || v.providers["p1"] != "shared" || v.providers["p2"] != "other" {
+		t.Fatal(v.Roles[data.Main])
+	}
+	cfg.ReadOnly = "private startup detail"
+	v = cfg.setupBase()
+	if len(v.Roles[data.Main].Options) != 0 || !strings.Contains(v.Roles[data.Main].EmptyReason, "只读") || strings.Contains(v.Roles[data.Main].EmptyReason, cfg.ReadOnly) {
+		t.Fatal(v.Roles[data.Main])
+	}
+}

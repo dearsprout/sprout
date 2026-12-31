@@ -16,6 +16,7 @@ import (
 	"github.com/dearsprout/sprout/internal/adapters/sqlite/transaction"
 	sqltest "github.com/dearsprout/sprout/internal/bootstrap/testdata/sqlitetest"
 	chat "github.com/dearsprout/sprout/internal/features/chat/contract"
+	workdata "github.com/dearsprout/sprout/internal/features/work/contract"
 	"github.com/dearsprout/sprout/internal/shared/record"
 	server "github.com/dearsprout/sprout/internal/transport/http"
 )
@@ -177,5 +178,85 @@ func TestFirstMessageReplyAndInFlightRestrictions(t *testing.T) {
 	sqltest.Require(t, json.Unmarshal(sqltest.PCRequest(t, handler, "GET", path+"/messages", "", 200), &msgs))
 	if len(msgs) != 2 || msgs[1].ReplyTo == nil || msgs[1].ReplyTo.MessageID != id {
 		t.Fatalf("fork history %+v", msgs)
+	}
+}
+
+func TestSessionEventCursorHeader(t *testing.T) {
+	s, ctx := sqltest.Database(t)
+	room, err := s.CreateSession(ctx, chat.SessionInput{Title: "cursor"})
+	sqltest.Require(t, err)
+	handler := server.New(s, server.Config{Models: []string{"fixture"}})
+	path := "/api/v1/sessions/" + room.ID
+
+	readCursor := func(suffix string) (string, []chat.Message) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1"+path+suffix, nil)
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d: %s", suffix, rec.Code, rec.Body.String())
+		}
+		var msgs []chat.Message
+		sqltest.Require(t, json.Unmarshal(rec.Body.Bytes(), &msgs))
+		return rec.Header().Get("X-Sprout-Event-Cursor"), msgs
+	}
+
+	// Empty session starts at 0.
+	if got, _ := readCursor("/messages"); got != "0" {
+		t.Fatalf("empty session cursor = %q, want 0", got)
+	}
+
+	// Active queued chat turn rewinds before its first visible event (the user message).
+	turn1, err := s.Submit(ctx, workdata.Submission{SessionID: room.ID, Kind: workdata.KindChat, Text: "first"})
+	sqltest.Require(t, err)
+	got, msgs := readCursor("/messages")
+	if len(msgs) != 1 {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	if want := strconv.FormatInt(msgs[0].Seq-1, 10); got != want {
+		t.Fatalf("active turn cursor = %q, want %q", got, want)
+	}
+
+	// Anchored around reads omit the live cursor header.
+	if got, _ := readCursor("/messages?around=" + msgs[0].ID); got != "" {
+		t.Fatalf("around cursor = %q, want empty", got)
+	}
+
+	// Complete turn1 and add trailing non-message events plus an active background feed work.
+	sqltest.Require(t, s.Write(ctx, func(tx *common.Tx) error {
+		if err := transaction.AppendEvent(ctx, tx, room.ID, turn1.ID, "message.created", "reply", "assistant", nil); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status='completed',terminalized_at=utc_now(),updated_at=utc_now() WHERE work_id=?1`, turn1.ID); err != nil {
+			return err
+		}
+		if err := transaction.AppendEvent(ctx, tx, room.ID, turn1.ID, "work.completed", "", "", nil); err != nil {
+			return err
+		}
+		return transaction.AppendEvent(ctx, tx, room.ID, "", "app.updated", "", "", json.RawMessage(`{"appId":"app-1"}`))
+	}))
+	_, err = s.Submit(ctx, workdata.Submission{SessionID: room.ID, Kind: workdata.KindFeed, Text: "bg"})
+	sqltest.Require(t, err)
+
+	events, err := s.Events(ctx, room.ID, 0, 100)
+	sqltest.Require(t, err)
+	head := events[len(events)-1].Seq
+	if got, _ := readCursor("/messages"); got != strconv.FormatInt(head, 10) {
+		t.Fatalf("idle chat with active background cursor = %q, want head %d", got, head)
+	}
+
+	// Latest chat turn failed: rewind to just before its user message so clients show the failure notice.
+	turn2, err := s.Submit(ctx, workdata.Submission{SessionID: room.ID, Kind: workdata.KindChat, Text: "will fail"})
+	sqltest.Require(t, err)
+	sqltest.Require(t, s.Write(ctx, func(tx *common.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status='failed',terminalized_at=utc_now(),updated_at=utc_now() WHERE work_id=?1`, turn2.ID); err != nil {
+			return err
+		}
+		return transaction.AppendEvent(ctx, tx, room.ID, turn2.ID, "work.failed", "boom", "", nil)
+	}))
+	got, msgs = readCursor("/messages")
+	failedUserSeq := msgs[len(msgs)-1].Seq
+	if want := strconv.FormatInt(failedUserSeq-1, 10); got != want {
+		t.Fatalf("failed turn cursor = %q, want %q", got, want)
 	}
 }

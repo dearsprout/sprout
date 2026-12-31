@@ -31,8 +31,8 @@ curl -fsSL <发布地址>/install.sh | sh -s -- --yes
 # 本机使用 + 不开机自动启动
 curl -fsSL <发布地址>/install.sh | sh -s -- --no-autostart
 
-# 局域网访问（仅首次安装可用 --listen；填写本机私网 IP，不支持 0.0.0.0）
-curl -fsSL <发布地址>/install.sh | sh -s -- --yes --listen <本机私网IP>:8780
+# 局域网或跨网访问（推荐 0.0.0.0:8780 监听全部 IPv4 网口；也可填任意本机单播 IPv4，如 192.168.x.x、30.x.x.x、100.64.x.x；默认开启密钥登录）
+curl -fsSL <发布地址>/install.sh | sh -s -- --yes --listen 0.0.0.0:8780
 ```
 
 可选参数：`--dir <绝对路径>`（默认 `~/.local/bin`）、`--version <版本号>`、`--no-start`、`--release-url <发布地址>`（仅脚本提示「未设置发布地址」时补充）。
@@ -72,7 +72,7 @@ sprout https enable
 sprout https status
 ```
 
-- 适用时机：局域网其他设备访问需监听本机私网 IP（如 `192.168.x.x:8780`，不能用 `127.0.0.1` 或 `0.0.0.0`，也不要只设临时 `SPROUT_LISTEN`，自启动托管不读取终端环境变量）；网页通话和听写需要浏览器麦克风权限，须开启内置 HTTPS。
+- 适用时机：其他设备访问可监听 `0.0.0.0:8780`（推荐，换网免改配置，IPv4 优先）或通过 `sprout interfaces` 选定具体 IPv4 网口（支持 `192.168.x`、`30.x`、`100.64.x` 等单播地址，优先选 IPv4 而非虚拟 IPv6）。非本机监听默认开启密钥登录：请用户在自己的交互式终端运行 `sprout access-token`（AI 不得代跑或读取令牌），再运行 `sprout start`；如需在 iOS/macOS 客户端用令牌登录或开启网页通话/听写，请同时运行 `sprout https enable`。若用户明确要求可信局域网免登，可在 `<state>/config.yaml` 设置 `settings.auth: off`。不要只设临时 `SPROUT_LISTEN`，自启动托管不读取终端环境变量。
 - 成功判断：`https status` 显示 `HTTPS 已开启`，并给出 `访问地址`、`证书下载`、`CA SHA-256`、`CA 有效期至`。把证书下载地址和指纹发给用户，由用户在每台设备上打开 `http://<私网IP>:8780/certificate/sprout-ca.cer`，核对指纹一致后信任「Sprout 本机证书」，再用 `https://` 地址打开页面。AI 不得替用户向系统钥匙串写入证书。
 - 失败处理：若提示本机 CA 文件损坏或权限异常，先检查 `<state>/tls/`；确需更换 CA 时，征得用户同意后运行 `sprout https reset`（各设备须重新信任）。
 

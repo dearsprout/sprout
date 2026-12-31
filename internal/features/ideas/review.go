@@ -16,12 +16,13 @@ import (
 
 // ReviewContract binds each visible promise to its immutable source material.
 type ReviewContract struct {
-	Key      string           `json:"key"`
-	Digest   string           `json:"digest"`
-	Kind     string           `json:"kind"`
-	Detail   ideasdata.Detail `json:"detail"`
-	Boundary string           `json:"boundary"`
-	Items    []ReviewTarget   `json:"items"`
+	SceneDate string           `json:"sceneDate,omitempty"`
+	Key       string           `json:"key"`
+	Digest    string           `json:"digest"`
+	Kind      string           `json:"kind"`
+	Detail    ideasdata.Detail `json:"detail"`
+	Boundary  string           `json:"boundary"`
+	Items     []ReviewTarget   `json:"items"`
 }
 
 type ReviewTarget struct {
@@ -139,7 +140,7 @@ func CompileReview(ctx context.Context, p ideasdata.Proposal) (ReviewContract, e
 	if err := validateProposalContent(p.Detail, p.Sections, p.Build); err != nil {
 		return ReviewContract{}, err
 	}
-	c := ReviewContract{Key: p.Key, Digest: ProposalDigest(p), Kind: "markdown", Detail: p.Detail}
+	c := ReviewContract{Key: p.Key, SceneDate: p.SceneDate, Digest: ProposalDigest(p), Kind: "markdown", Detail: p.Detail}
 	if c.Digest == "" {
 		return ReviewContract{}, recorderr.ErrInvalid
 	}

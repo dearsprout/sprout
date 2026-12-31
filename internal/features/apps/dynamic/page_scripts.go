@@ -13,6 +13,7 @@ import (
 	"github.com/tetratelabs/wazero/api"
 	"golang.org/x/net/html"
 
+	"github.com/dearsprout/sprout/internal/capabilities/sandbox/quickjs"
 	recorderr "github.com/dearsprout/sprout/internal/shared/record"
 )
 
@@ -64,7 +65,7 @@ func ValidatePageScripts(ctx context.Context, page string) error {
 	if len(scripts) == 0 {
 		return nil
 	}
-	return withWorker(ctx, func(ctx context.Context, w *worker) error {
+	return withWorker(ctx, func(ctx context.Context, w *quickjs.Worker) error {
 		for _, script := range scripts {
 			var err error
 			if script.kind == "importmap" {
@@ -74,7 +75,7 @@ func ValidatePageScripts(ctx context.Context, page string) error {
 				if script.kind == "module" {
 					flags |= jsModule
 				}
-				_, err = w.eval(ctx, script.body, flags)
+				_, err = w.Eval(ctx, script.body, flags, 0, compilationError)
 			}
 			if err != nil {
 				return fmt.Errorf("%w: script #%d (%s) %w", recorderr.ErrInvalid, script.index, script.kind, err)
@@ -132,15 +133,15 @@ func checkImportMap(body string) error {
 var awaitExpression = regexp.MustCompile(`\bawait\s+[a-zA-Z_$0-9]`)
 
 func compilationError(ctx context.Context, module api.Module, jsContext uint64, source string, flags uint64) error {
-	exception, err := wasmValue(ctx, module, "JS_HasException", jsContext)
+	exception, err := quickjs.Value(ctx, module, "JS_HasException", jsContext)
 	if err != nil || uint32(exception) == 0 {
 		return err
 	}
-	ex, err := wasmValue(ctx, module, "JS_GetException", jsContext)
+	ex, err := quickjs.Value(ctx, module, "JS_GetException", jsContext)
 	if err != nil {
 		return err
 	}
-	raw, err := guestString(ctx, module, jsContext, ex)
+	raw, err := quickjs.GuestString(ctx, module, jsContext, ex, 272<<10)
 	if err != nil {
 		return err
 	}
@@ -150,15 +151,15 @@ func compilationError(ctx context.Context, module api.Module, jsContext uint64, 
 	if flags&jsModule != 0 && strings.HasPrefix(message, "ReferenceError: could not load module '") && strings.HasSuffix(message, "': this sandbox has no module loader") {
 		return nil
 	}
-	key, err := wasmValue(ctx, module, "malloc", 6)
+	key, err := quickjs.Value(ctx, module, "malloc", 6)
 	if err != nil || key == 0 || !module.Memory().WriteString(uint32(key), "stack\x00") {
 		return errors.Join(errors.New("read script diagnostics"), err)
 	}
-	stack, err := wasmValue(ctx, module, "JS_GetPropertyStr", jsContext, ex, key)
+	stack, err := quickjs.Value(ctx, module, "JS_GetPropertyStr", jsContext, ex, key)
 	if err != nil {
 		return err
 	}
-	trace, err := guestString(ctx, module, jsContext, stack)
+	trace, err := quickjs.GuestString(ctx, module, jsContext, stack, 272<<10)
 	if err != nil {
 		return err
 	}

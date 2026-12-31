@@ -56,7 +56,8 @@ export type HeaderVoiceCall = ReturnType<typeof useHeaderVoiceCall>;
  * `available`: the service can take calls. Otherwise the button asks `prepare` first (`useCallSetup`). `answered` is a
  * call the user accepted for this chat; `joined` clears it once the header has taken it.
  */
-export function useHeaderVoiceCall(sessionID: string | undefined, { available, prepare, answered, joined }: {
+export function useHeaderVoiceCall(sessionID: string | undefined, { available, prepare, answered, outgoing, allowed, joined }: {
+  outgoing?: string; allowed?: boolean;
   available: boolean; prepare: () => Promise<boolean>; answered?: AnsweredCall; joined?: () => void;
 }) {
   const call = useVoiceCall(sessionID);
@@ -92,6 +93,16 @@ export function useHeaderVoiceCall(sessionID: string | undefined, { available, p
 
   // Another chat, or none: the hook has already ended the call; the header folds back.
   useEffect(() => { fold(); }, [sessionID]);
+
+  // Consume the menu request once, after switching out of an app or archived chat.
+  useEffect(() => {
+    if (outgoing === undefined) return;
+    joined?.();
+    if (answered || open || inCall || document.hidden) return;
+    if (allowed && sessionID === outgoing) start();
+    else show("当前无法发起通话，请检查服务连接");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outgoing]);
 
   // The page may still have been opening the call's chat when the user answered.
   useEffect(() => {
@@ -193,7 +204,7 @@ export function VoiceCallControl({ call, allowed, small = false }: {
   return (
     <div data-testid="voice-call-control"
       style={{ transitionTimingFunction: callMotion }}
-      className={cn(small ? cn(headerCapsule, "motion-safe:transition-[height,width]") : cn(glassSurface, "bg-white/60 dark:bg-[#262626]/60 motion-safe:transition-[height]"),
+      className={cn(small ? cn(headerCapsule, "motion-safe:transition-[height,width]") : cn(glassSurface, "bg-card/60 motion-safe:transition-[height]"),
         "pointer-events-auto relative overflow-hidden motion-safe:duration-[340ms]",
         small ? cn("w-9", !open && "@min-[560px]/chat-header:w-[82px]") : "w-11", !open ? (small ? "h-9" : "h-11") : call.showsAvatar ? (small ? "h-[108px]" : "h-[132px]") : (small ? "h-[72px]" : "h-[88px]"))}>
       <button type="button" aria-label={open ? "结束语音" : "语音通话"} title={!open && !allowed ? "语音通话暂不可用" : undefined}
@@ -207,20 +218,20 @@ export function VoiceCallControl({ call, allowed, small = false }: {
         className={cn("relative grid place-items-center text-[#101010]", cell, small && !open && "before:absolute before:inset-y-0 before:start-0 before:w-[82px]", "touch-manipulation active:opacity-60 disabled:opacity-45 dark:text-[#f4f4f4]")}>
         <PhoneIcon style={{ transitionTimingFunction: callMotion }}
           className={cn("absolute", small ? "size-5.5" : "size-[26px]", fold, open ? "scale-[0.65] opacity-0" : "opacity-100")} />
-        {small && <span aria-hidden="true" style={{ transitionTimingFunction: callMotion }} className={cn("absolute start-9 text-[15px] leading-5 font-medium whitespace-nowrap", fold, open ? "opacity-0" : "opacity-100")}>通话</span>}
-        <PhoneDownIcon className={cn("absolute text-[#c02038] dark:text-[#ff5a66]", small ? "size-5.5" : "size-[26px]", fold, open ? "opacity-100" : "scale-[0.65] opacity-0")} />
+        {small && <span aria-hidden="true" style={{ transitionTimingFunction: callMotion }} className={cn("absolute start-9 text-base leading-5 font-medium whitespace-nowrap", fold, open ? "opacity-0" : "opacity-100")}>通话</span>}
+        <PhoneDownIcon className={cn("absolute text-destructive", small ? "size-5.5" : "size-[26px]", fold, open ? "opacity-100" : "scale-[0.65] opacity-0")} />
       </button>
       <div aria-hidden={!open || undefined} inert={!open} className="flex flex-col">
         <button type="button" aria-label={call.muted ? "取消静音" : "静音"} aria-pressed={call.muted} data-testid="voice-call-mute"
           disabled={!open || !call.active} onPointerDown={tapHaptic} onClick={call.toggleMute} style={{ transitionTimingFunction: callMotion }}
           className={cn("grid place-items-center touch-manipulation active:opacity-60", cell, fold,
-            call.muted ? "text-[#c02038] dark:text-[#ff5a66]" : "text-[#101010] dark:text-[#f4f4f4]",
+            call.muted ? "text-destructive" : "text-foreground",
             open ? (call.active ? "opacity-100" : "opacity-[0.42]") : "-translate-y-4 scale-[0.65] opacity-0")}>
           <MicGlyph muted={call.muted} className={small ? "size-5.5" : "size-[26px]"} />
         </button>
         {call.showsAvatar && <button type="button" aria-label={call.expanded ? "还原大小" : "放大助理"} data-testid="voice-call-resize"
           disabled={!open} onPointerDown={tapHaptic} onClick={call.toggleExpanded} style={{ transitionTimingFunction: callMotion }}
-          className={cn("grid place-items-center text-[#101010] touch-manipulation active:opacity-60 dark:text-[#f4f4f4]", cell, fold,
+          className={cn("grid place-items-center text-foreground touch-manipulation active:opacity-60", cell, fold,
             open ? "opacity-100" : "-translate-y-7 scale-[0.65] opacity-0")}>
           {call.expanded ? <Minimize2 aria-hidden="true" className="size-5" strokeWidth={2} /> : <Maximize2 aria-hidden="true" className="size-5" strokeWidth={2} />}
         </button>}

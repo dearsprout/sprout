@@ -93,3 +93,9 @@ export function prepareChatMarkdownMapped(text: string): { text: string; offset:
   map[raw] = out.length;
   return { text: out, offset: (index) => map[Math.max(0, Math.min(text.length, index))] };
 }
+
+/** Long replies use a single layout. Keep in sync with StreamHeight in iOS. */
+export function expansionMs(text: string) {
+  if (text.length < 240 && text.split("\n", 10).length < 10) return 0;
+  return Math.min(2200, 480 + 26 * Math.sqrt(text.length));
+}

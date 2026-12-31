@@ -82,7 +82,16 @@ func (p Packet) Validate(v Proposal) error {
 	}
 	seen := map[string]bool{}
 	for _, idea := range v.Ideas {
-		if len(idea.EvidenceMessageIDs) == 0 && idea.EvidenceContext == nil && len(idea.EvidenceConnectorIDs) == 0 || len(idea.EvidenceMessageIDs) > 8 {
+		if expiry := idea.Detail.ExpiresAt; expiry != nil && !expiry.After(at) {
+			return invalid()
+		}
+		if idea.SceneDate != "" {
+			local, err := time.Parse(time.RFC3339, p.LocalTime)
+			if err != nil || local.Format(time.DateOnly) != idea.SceneDate || idea.Detail.ExpiresAt == nil {
+				return invalid()
+			}
+		}
+		if idea.SceneDate == "" && len(idea.EvidenceMessageIDs) == 0 && idea.EvidenceContext == nil && len(idea.EvidenceConnectorIDs) == 0 || len(idea.EvidenceMessageIDs) > 8 {
 			return invalid()
 		}
 		if c := idea.EvidenceContext; c != nil {

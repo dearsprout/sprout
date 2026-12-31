@@ -38,6 +38,7 @@ type SetupRole struct {
 	Follows      string   `json:"follows,omitempty"`
 	ThinkingFrom string   `json:"thinking_from,omitempty"`
 	Options      []string `json:"options"`
+	EmptyReason  string   `json:"empty_reason,omitempty"`
 }
 type SetupAccount struct {
 	Vendor    string   `json:"vendor"`
@@ -60,13 +61,24 @@ func safeModel(id string) string {
 	return id
 }
 
+func (cfg Configuration) usedByRole(id string) bool {
+	for _, r := range cfg.Roles {
+		if r.ProviderID == id && r.ModelID != "" {
+			return true
+		}
+	}
+	return slices.ContainsFunc(cfg.Assignments, func(a Assignment) bool {
+		return a.Effective.ProviderID == id && a.Effective.ModelID != ""
+	})
+}
+
 func (cfg Configuration) setupBase() SetupModels {
 	out := SetupModels{Revision: cfg.Revision, Roles: map[data.Role]*SetupRole{}, Accounts: []SetupAccount{}, Runtimes: []SetupRuntime{}, providers: map[string]string{}, runtimes: map[string]string{}}
 	names := map[string]string{}
 	allowed := map[string]bool{}
 	for _, a := range cfg.Accounts {
 		ids := append(slices.Clone(a.ProviderIDs), cfg.pending[a.ID]...)
-		blocked := slices.ContainsFunc(ids, func(id string) bool { return cfg.Connections[id].UsedBySecurity })
+		protected := slices.ContainsFunc(a.ProviderIDs, func(id string) bool { return cfg.Connections[id].UsedBySecurity })
 		account := SetupAccount{Vendor: a.Vendor}
 		for _, id := range ids {
 			c := cfg.Connections[id]
@@ -76,7 +88,15 @@ func (cfg Configuration) setupBase() SetupModels {
 			handle := fmt.Sprintf("p%d", len(names)+1)
 			names[id] = handle
 			account.Providers = append(account.Providers, handle)
-			allowed[id] = !blocked && !c.ReadOnly
+			// Selecting an existing role connection does not edit its account.
+			// Never provision a new connection from a protected account.
+			if protected && !slices.Contains(a.ProviderIDs, id) {
+				continue
+			}
+			if c.UsedBySecurity && !cfg.usedByRole(id) {
+				continue
+			}
+			allowed[id] = !c.ReadOnly
 		}
 		if len(account.Providers) > 0 {
 			out.Accounts = append(out.Accounts, account)
@@ -140,7 +160,15 @@ func (cfg Configuration) setupBase() SetupModels {
 		if provider == data.LocalProvider && cfg.ReadLocal != nil {
 			state.Available = cfg.ReadLocal().State == data.Ready || slices.ContainsFunc(cfg.Accounts, func(a Account) bool { return slices.Contains(a.Roles, data.Speech) })
 		}
-		if !editable || cfg.ReadOnly != "" || cfg.Revision == 0 || cfg.Connections[provider].UsedBySecurity || cfg.Connections[r.ProviderID].UsedBySecurity {
+		switch {
+		case derivedRole(r.ID):
+			state.EmptyReason = "此岗位跟随其他岗位，不能单独设置"
+			continue
+		case cfg.ReadOnly != "" || cfg.Revision == 0:
+			state.EmptyReason = "岗位配置只读，请检查配置文件和启动参数"
+			continue
+		case !editable:
+			state.EmptyReason = "此岗位没有可用的模型连接"
 			continue
 		}
 		for _, p := range cfg.Providers {
@@ -275,6 +303,21 @@ func (s *Service) setupStatus(ctx context.Context, cfg Configuration, role data.
 					ids = append(ids, m.ID)
 				}
 				add(h, ids)
+			}
+		}
+	}
+	if role != "" && want == "" {
+		v := out.Roles[role]
+		switch {
+		case v.EmptyReason != "":
+		case len(v.Options) == 0:
+			v.EmptyReason = "没有可选来源，请检查岗位兼容性、连接权限和本机运行时登录状态"
+		case role == data.Image && slices.ContainsFunc(v.Options, func(h string) bool { return out.runtimes[h] != "" }):
+			// Image runtimes are selectable without a model ID.
+		case !slices.ContainsFunc(v.Options, func(h string) bool { return len(out.Candidates[h]) > 0 }):
+			v.EmptyReason = "模型目录未返回可选模型，请检查连接和目录状态"
+			if offset > 0 {
+				v.EmptyReason = "本页没有候选模型，请从第一页查询"
 			}
 		}
 	}

@@ -147,7 +147,7 @@ export function MobileProfile({ start, share, trigger, openSettings, editName, e
           event.preventDefault();
           if (!movingFocus.current) trigger.current?.focus({ preventScroll: true });
         }}
-        className="inset-0 m-0 flex h-dvh max-h-none w-full max-w-none origin-top-left translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-[#f8f8f8] dark:bg-[#171717] p-0 text-[#101010] dark:text-[#f4f4f4] shadow-none ring-0">
+        className="inset-0 m-0 flex h-dvh max-h-none w-full max-w-none origin-top-left translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-background p-0 text-foreground shadow-none ring-0">
         <DialogTitle className="sr-only">助理详情</DialogTitle>
         <DialogDescription className="sr-only">查看 Sprout 的活动、身份和服务状态</DialogDescription>
         <div ref={portrait} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 aspect-square origin-top opacity-0">
@@ -167,28 +167,28 @@ export function MobileProfile({ start, share, trigger, openSettings, editName, e
                 {menu}
               </>}
             </div>
-            <h2 className="mt-5 max-w-full truncate text-[22px] leading-7 font-black">{props.identity.name}</h2></>
+            <h2 className="mt-5 max-w-full truncate text-2xl leading-7 font-black">{props.identity.name}</h2></>
               // The name moves up to the row of the close button, with the edit menu next to it.
-              : <div className="relative flex min-h-11 max-w-[calc(100%-150px)] items-center"><h2 className="truncate text-[22px] leading-7 font-black">{props.identity.name}</h2>{menu}</div>}
+              : <div className="relative flex min-h-11 max-w-[calc(100%-150px)] items-center"><h2 className="truncate text-2xl leading-7 font-black">{props.identity.name}</h2>{menu}</div>}
             {recovery.phase ? <ConnectionLabel panel phase={recovery.phase} retry={showsAvatar ? undefined : recovery.retry} />
               // One line, as on iOS: what the assistant is doing while it works, the connection only when it is idle.
               : props.session && assistantStatus && assistantStatus.status !== "online"
               ? <AssistantActivity snapshot={assistantStatus} className="mt-1 text-center text-sm text-muted-foreground" />
-              : <p role="status" className="mt-1 flex items-center gap-1.5 text-[17px] leading-6">
+              : <p role="status" className="mt-1 flex items-center gap-1.5 text-lg leading-6">
                 <span className={props.conversation.connected ? "grid size-[18px] place-items-center rounded-full bg-[#22a94e] text-white" : "grid size-[18px] place-items-center rounded-full bg-[#a0a3a4] text-white"}>
                   <Zap className="size-3" aria-hidden="true" fill="currentColor" />
                 </span>
                 {props.session ? props.conversation.connected ? "已连接" : "正在连接" : "本机助理"}
               </p>}
           </div>
-          <nav aria-label="助理选项卡" className={cn(glassSurface, "relative mx-[15px] mt-4 mb-2 grid h-[42px] shrink-0 grid-cols-5 bg-white/50 dark:bg-[#262626]/50")}>
+          <nav aria-label="助理选项卡" className={cn(glassSurface, "relative mx-[15px] mt-4 mb-2 grid h-[42px] shrink-0 grid-cols-5 bg-card/50")}>
             <span aria-hidden="true" className="pointer-events-none absolute inset-1.5">
               {/* The selection slides to the new segment in about 330 ms. */}
-              <span data-testid="sprout-profile-highlight" className={cn("block h-full w-1/5 rounded-full bg-[#ececec] dark:bg-[#3b3b3b] motion-safe:transition-transform motion-safe:duration-[330ms] motion-safe:ease-[cubic-bezier(0.25,0.1,0.25,1)]", profileHighlightPosition[tab])} />
+              <span data-testid="sprout-profile-highlight" className={cn("block h-full w-1/5 rounded-full bg-secondary motion-safe:transition-transform motion-safe:duration-[330ms] motion-safe:ease-[cubic-bezier(0.25,0.1,0.25,1)]", profileHighlightPosition[tab])} />
             </span>
             {profileTabs.map(({ id, label, glyph }) => (
               <Button key={id} type="button" variant="quiet" aria-label={label} title={label} aria-pressed={tab === id}
-                className={cn(glassPress, "relative size-full min-w-0 rounded-full p-0 text-[#101010] dark:text-[#f4f4f4] hover:bg-transparent")} onClick={() => setTab(id)}>
+                className={cn(glassPress, "relative size-full min-w-0 rounded-full p-0 text-foreground hover:bg-transparent")} onClick={() => setTab(id)}>
                 <Glyph name={glyph} size={22} weight="light" />
               </Button>
             ))}
@@ -226,8 +226,8 @@ export function MobileWork({ session, editTask, paused }: Pick<PanelProps, "sess
 export function PanelEmpty({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="px-4 py-3">
-      <h3 className="mb-2 text-[17px] leading-6 font-semibold">{title}</h3>
-      <div className="text-[15px] leading-5 wrap-anywhere text-[#676c6c] dark:text-[#adadad]">{children}</div>
+      <h3 className="mb-2 text-lg leading-6 font-semibold">{title}</h3>
+      <div className="text-base leading-5 wrap-anywhere text-muted-foreground">{children}</div>
     </div>
   );
 }

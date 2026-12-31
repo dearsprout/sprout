@@ -45,7 +45,7 @@ export function SlidePage({ close, motion = true, className, children }: {
   }
 
   return <div className="absolute inset-0 z-20 overflow-hidden">
-    <div ref={page} className={cn("flex size-full min-h-0 min-w-0 flex-col bg-[#fcfcfc] text-stone-950 shadow-[-8px_0_24px_#0000000f] max-md:bg-[#f8f8f8] dark:bg-[#171717] dark:text-[#f4f4f4]", className)}>
+    <div ref={page} className={cn("flex size-full min-h-0 min-w-0 flex-col bg-background text-foreground shadow-[-8px_0_24px_#0000000f]", className)}>
       {children(dismiss)}
     </div>
   </div>;

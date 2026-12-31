@@ -203,9 +203,9 @@ export function AvatarPortrait({
   const stillDark = pickDark && !(video && video === avatarVideoURL(avatar, state, false, origin));
   const choices = [preview, ...avatarStillURLs(avatar, state, stillDark, origin)].filter((source): source is string => Boolean(source));
   const plateClass = resolvedBackdrop === "light"
-    ? "bg-white border border-[#e6e6e6] dark:border-[#2a2a2a]"
+    ? "bg-white border border-border"
     : resolvedBackdrop === "dark"
-      ? "bg-black border border-[#e6e6e6] dark:border-[#2a2a2a]"
+      ? "bg-black border border-border"
       : "";
   return (
     <span aria-hidden="true" style={style} data-avatar-state={state}

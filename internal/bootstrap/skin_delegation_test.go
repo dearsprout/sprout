@@ -108,6 +108,7 @@ func TestDelegatedSkinDesign(t *testing.T) {
 			if got := invoke(child, "file.read", map[string]string{"path": dir + "icons.json"}); got != string(raw) {
 				t.Fatal("draft read", len(got))
 			}
+			invoke(child, "file.read", map[string]string{"path": dir + "manifest.json"})
 			if got := invoke(child, "file.edit", map[string]string{"path": dir + "manifest.json", "old_text": "初稿", "new_text": "茶"}); !strings.Contains(got, "Replaced") {
 				t.Fatal(got)
 			}

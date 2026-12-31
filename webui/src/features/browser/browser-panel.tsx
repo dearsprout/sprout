@@ -41,7 +41,7 @@ function Thumbnail({ id, sessionId, revision, readable }: { id: string; sessionI
     }, () => { /* The tile stays until the next change of the window. */ });
     return () => controller.abort();
   }, [id, key, sessionId, revision, readable]);
-  return <span aria-hidden="true" className="h-12 w-[75px] shrink-0 overflow-hidden rounded-[7px] bg-black/5 dark:bg-white/10">
+  return <span aria-hidden="true" className="h-12 w-[75px] shrink-0 overflow-hidden rounded-[7px] bg-accent">
     {url && <img src={url} alt="" className="size-full object-cover" />}
   </span>;
 }
@@ -156,43 +156,43 @@ export default function BrowserTasksPanel({ sessionID, foregroundWork, desktop =
 
   if (!desktop) return <section aria-label="浏览器任务" className="flex min-w-0 flex-col gap-4 px-4 pt-2 pb-5">
     {(total > 0 || opening) && <div className="flex min-h-[34px] items-center justify-between gap-2">
-      <h3 className="text-[17px] leading-[22px] font-semibold">{total + (opening ? 1 : 0)}个浏览器任务</h3>
-      {opening ? <LoaderCircle role="status" aria-label="正在启动浏览器" className="size-5 text-[#676c6c] motion-safe:animate-spin dark:text-[#adadad]" />
+      <h3 className="text-lg font-semibold">{total + (opening ? 1 : 0)}个浏览器任务</h3>
+      {opening ? <LoaderCircle role="status" aria-label="正在启动浏览器" className="size-5 text-muted-foreground motion-safe:animate-spin" />
         : list?.available && <button type="button" aria-label="打开浏览器" onClick={() => void openWindow()} onPointerDown={tapHaptic} className="grid size-[34px] place-items-center active:opacity-60">
           <span className="grid size-6 place-items-center rounded-full bg-black/6 dark:bg-white/10"><Plus aria-hidden="true" className="size-[15px]" strokeWidth={2} /></span>
         </button>}
     </div>}
-    {openError && <p role="alert" className="text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]">{openError}</p>}
+    {openError && <p role="alert" className="text-sm text-muted-foreground">{openError}</p>}
     {error && <div className="flex flex-col items-start gap-2">
-      <p role="alert" className="text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]">无法读取浏览器任务。</p>
+      <p role="alert" className="text-sm text-muted-foreground">无法读取浏览器任务。</p>
       <Button type="button" variant="glass" size="sm" onClick={() => void refresh()}>重试</Button>
     </div>}
     {!list ? !error && <Loading page /> : total === 0 && !opening && (list.available
-      ? <div className="relative aspect-[400/260] w-full overflow-hidden rounded-[6px] ring-[0.5px] ring-black/6">
+      ? <div className="relative aspect-[400/260] w-full overflow-hidden rounded-md ring-[0.5px] ring-black/6">
         <EntryIllustration />
         <button type="button" onClick={() => void openWindow()} onPointerDown={tapHaptic}
-          className="absolute end-[11px] bottom-3 flex h-8 items-center gap-[7px] rounded-full bg-white/60 px-3 text-[13px] font-semibold text-black/85 backdrop-blur-lg active:opacity-70">
+          className="absolute end-[11px] bottom-3 flex h-8 items-center gap-[7px] rounded-full bg-white/60 px-3 text-sm font-semibold text-black/85 backdrop-blur-lg active:opacity-70">
           打开浏览器<Maximize2 aria-hidden="true" className="size-3" strokeWidth={2.2} />
         </button>
       </div>
-      : <p className="text-[17px] leading-[23px] text-[#676c6c] dark:text-[#adadad]">当前服务的浏览器不可用。</p>)}
-    {opening && <p className="text-[14px] leading-5 font-medium">正在启动浏览器…</p>}
+      : <p className="text-lg leading-[23px] text-muted-foreground">当前服务的浏览器不可用。</p>)}
+    {opening && <p className="text-base leading-5 font-medium">正在启动浏览器…</p>}
     {total > 0 && <ul className="flex flex-col gap-[22px]">{visibleRuns.map((run) => <li key={run.id} data-browser-run={run.id}>
       <button type="button" className="flex w-full min-w-0 items-center gap-[15px] text-start active:opacity-60" disabled={opening} onClick={() => setSelectedID(run.id)}>
-        {run.runtime === "device" ? <span className="min-h-6 truncate text-[14px] leading-6 font-medium">{run.title || "浏览器"}</span> : <>
+        {run.runtime === "device" ? <span className="min-h-6 truncate text-base leading-6 font-medium">{run.title || "浏览器"}</span> : <>
           <Thumbnail id={run.id} sessionId={run.sessionId} revision={run.revision} readable={run.allowedActions.includes("preview") && still(run.status)} />
-          <span className="flex min-w-0 flex-1 flex-col gap-1 text-[15px] leading-5">
+          <span className="flex min-w-0 flex-1 flex-col gap-1 text-base leading-5">
             <span className="truncate font-medium">{run.status === "starting" ? "正在启动浏览器…" : run.title || "浏览器"}</span>
-            <span className="truncate text-[#676c6c] dark:text-[#adadad]">{shareableLocation(run.url)?.hostname || browserStatuses[run.status]}</span>
+            <span className="truncate text-muted-foreground">{shareableLocation(run.url)?.hostname || browserStatuses[run.status]}</span>
           </span>
         </>}
       </button>
     </li>)}{others.map((run) => <li key={`${run.sessionId}:${run.id}`} data-browser-run={run.id}>
       <button type="button" className="flex w-full min-w-0 items-center gap-[15px] text-start active:opacity-60" disabled={opening} onClick={() => setElsewhere(run)}>
         {run.runtime !== "device" && <Thumbnail id={run.id} sessionId={run.sessionId} revision={run.revision} readable={run.previewAvailable && still(run.status)} />}
-        <span className="flex min-w-0 flex-1 flex-col gap-1 text-[15px] leading-5">
+        <span className="flex min-w-0 flex-1 flex-col gap-1 text-base leading-5">
           <span className="truncate font-medium">{run.title || "浏览器"}</span>
-          <span className="truncate text-[#676c6c] dark:text-[#adadad]">{chatSource(run.sessionKind, run.sessionTitle)}</span>
+          <span className="truncate text-muted-foreground">{chatSource(run.sessionKind, run.sessionTitle)}</span>
         </span>
       </button>
     </li>)}</ul>}
@@ -221,7 +221,7 @@ export default function BrowserTasksPanel({ sessionID, foregroundWork, desktop =
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate" title={run.title}>{run.status === "starting" ? "正在启动浏览器…" : run.title || "浏览器窗口"}</span>
-                  <span className="truncate text-xs font-normal text-stone-600 dark:text-stone-300">
+                  <span className="truncate text-xs font-normal text-muted-foreground">
                     {shareableLocation(run.url)?.hostname && `${shareableLocation(run.url)?.hostname} · `}<time dateTime={run.updatedAt}>{formatDate(run.updatedAt)}</time>
                   </span>
                 </span>
@@ -238,7 +238,7 @@ export default function BrowserTasksPanel({ sessionID, foregroundWork, desktop =
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate" title={run.title}>{run.title || "浏览器窗口"}</span>
-                  <span className="truncate text-xs font-normal text-stone-600 dark:text-stone-300">{chatSource(run.sessionKind, run.sessionTitle)}</span>
+                  <span className="truncate text-xs font-normal text-muted-foreground">{chatSource(run.sessionKind, run.sessionTitle)}</span>
                 </span>
                 <Badge className="shrink-0" variant={run.status === "waiting_for_user" ? "default" : "secondary"}>{browserStatuses[run.status]}</Badge>
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-stone-400" />

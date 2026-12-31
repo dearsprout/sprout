@@ -124,7 +124,7 @@ func buildIdeaApp(ctx context.Context, tx *common.Tx, plan ideasdata.Plan, input
 	}
 	user, err := transaction.AppendCardMessage(ctx, tx, input.SessionID, "", chatdata.Message{
 		Role: "user", Text: "立即开始！", CreatedAt: at, Cards: []chatdata.Card{
-			{Kind: "idea", ID: plan.Idea.ID, Title: plan.Idea.Title, Summary: plan.Idea.Summary},
+			{Kind: "idea", ID: plan.Idea.ID, Title: plan.Idea.Title, Summary: plan.Idea.Summary, IdeaReference: &chatdata.IdeaReference{SelectedItemIDs: plan.SelectedItemIDs}},
 		},
 	})
 	if err != nil {

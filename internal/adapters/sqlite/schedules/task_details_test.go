@@ -48,7 +48,7 @@ func TestTaskReferenceDetailPauseAndHistory(t *testing.T) {
 	sqltest.Require(t, s.Finish(ctx, work, "The reading reminder is scheduled.", ""))
 	messages, err := s.Messages(ctx, session.ID, 10)
 	sqltest.Require(t, err)
-	if len(messages) != 2 || messages[0].ID != task.SourceMessageID || len(messages[1].Cards) != 1 ||
+	if len(messages) != 3 || messages[0].ID != task.SourceMessageID || len(messages[1].Cards) != 1 ||
 		messages[1].Cards[0].Title != "Reading" || messages[1].Cards[0].Kind != "task" || messages[1].Cards[0].ID != task.ID {
 		t.Fatalf("task references = %+v", messages)
 	}
@@ -157,7 +157,7 @@ func TestTaskReferenceDetailPauseAndHistory(t *testing.T) {
 	}
 	delivered, err := s.Messages(ctx, session.ID, 10)
 	sqltest.Require(t, err)
-	if len(delivered) != 4 || delivered[2].ID == delivered[3].ID || delivered[2].Text != task.Text || delivered[3].Text != task.Text {
+	if len(delivered) != 5 || delivered[3].ID == delivered[4].ID || delivered[3].Text != task.Text || delivered[4].Text != task.Text {
 		t.Fatalf("each distinct run must deliver exactly one message: %+v", delivered)
 	}
 	after := events[len(events)-1].Seq

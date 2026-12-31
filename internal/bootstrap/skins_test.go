@@ -435,7 +435,7 @@ func TestSkinToolsAndChatReference(t *testing.T) {
 	sqltest.Require(t, f.db.Finish(ctx, work, "已换好。", ""))
 	history, err := f.db.Messages(ctx, session.ID, 10)
 	sqltest.Require(t, err)
-	if len(history) != 2 || len(history[1].Cards) != 1 {
+	if len(history) != 3 || history[2].Text != "已换好。" || len(history[1].Cards) != 1 {
 		t.Fatal(history)
 	}
 	ref := history[1].Cards[0]
@@ -450,7 +450,7 @@ func TestSkinToolsAndChatReference(t *testing.T) {
 		Cards []json.RawMessage `json:"cards"`
 	}
 	sqltest.Require(t, json.Unmarshal(messages.Body.Bytes(), &wire))
-	if len(wire) != 2 || len(wire[1].Cards) != 1 || !bytes.Equal(wire[1].Cards[0], raw) {
+	if len(wire) != 3 || len(wire[1].Cards) != 1 || !bytes.Equal(wire[1].Cards[0], raw) {
 		t.Fatal(messages.Body.String())
 	}
 	events, err := f.db.Events(ctx, session.ID, history[1].Seq-1, 1)
@@ -465,7 +465,7 @@ func TestSkinToolsAndChatReference(t *testing.T) {
 	sqltest.Require(t, f.db.Finish(ctx, work, "已更新气泡。", ""))
 	history, err = f.db.Messages(ctx, session.ID, 10)
 	sqltest.Require(t, err)
-	if len(history) != 4 || len(history[3].Cards) != 0 {
+	if len(history) != 5 || len(history[4].Cards) != 0 {
 		t.Fatal(history)
 	}
 	a, err := f.db.Avatar(ctx)

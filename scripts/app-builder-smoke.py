@@ -115,7 +115,9 @@ class BuilderModel(Model):
                         (path / (label + ".png")).write_bytes(raw)
                     f.reviews += 1
                     if f.phase == "dynamic" and f.reviews == 1:
-                        return reply("[必须修复] 标题改为工作记录。\nVERDICT: reject")
+                        return reply("[必须修复] 标题改为工作记录。\nVERDICT: block")
+                    if f.phase == "dynamic" and f.reviews == 2:
+                        return reply("[需改进] 次要说明换行不齐。\nVERDICT: improve")
                     return reply("符合要求。\nVERDICT: pass")
                 assert not f.native_vision and index == 0
                 return reply("无")
@@ -163,13 +165,13 @@ class BuilderModel(Model):
                 reading.extend([audit, done])
             steps = {
                 "reading": reading,
-                "idea_static": [plan, read, edit("出发前，最后看一眼", "行前核对"), audit, done],
+                "idea_static": [plan, ("tool__exec", dict(code="const path="+json.dumps(path)+";const {text}=await tools.file.read({path});await tools.file.edit({path,old_text:'出发前，最后看一眼',new_text:'行前核对'});return text.length")), audit, done],
                 "idea_dynamic": [plan, read, edit("记下一件事", "当天记录"), audit, done],
                 "dynamic": [icons, plan, read, edit("记下一件事", "今日记录"), audit,
                             read, edit("今日记录", "工作记录"), audit, done],
                 "ask": [plan, ("app_builder__exit", ASK)],
                 "static": [read, edit("出发前，最后看一眼", "出行前，最后看一眼"), audit, done],
-                "edit": [plan, read, edit("工作记录", "工作随笔"), audit, done],
+                "edit": [("tool__exec", dict(code="const {text}=await tools.file.read({path:"+json.dumps(path)+"});return text.includes('工作记录')")), plan, edit("工作记录", "工作随笔"), audit, done],
                 "reicon": [icons, plan, read, audit, done],
             }[f.phase]
             if f.native_vision and index < len(steps) and steps[index]==done:
@@ -268,8 +270,11 @@ def run(args):
                     if phase == "ask" and last.get("quickReplies"):
                         assert ASK["question"] in str(last) and all(v in str(last) for v in ASK["options"])
                         return
-                    if last.get("cards"):
-                        ref = last["cards"][0]
+                    if len(history) >= 2 and history[-2].get("deliveryPart") and history[-2].get("cards"):
+                        card = history[-2]
+                        assert last.get("deliveryPart") and last["text"] and not last.get("cards")
+                        assert card["id"] != last["id"] and not card["text"] and len(card["cards"]) == 1
+                        ref = card["cards"][0]
                         sid = ref["id"]
                         assert ref["icon"]["url"] == f"/api/v1/apps/{sid}/_icon"
                         with opener.open(address + ref["icon"]["url"], timeout=5) as res:
@@ -304,7 +309,7 @@ def run(args):
                 time.sleep(.2)
             raise AssertionError(str(history)[-600:])
 
-        address = cli("start")
+        address = cli("start", "--timeout", "40s")
         try:
             session = request("/api/v1/sessions", {"title": "隔离搭建", "kind": "side_chat"})["id"]
             endpoint = f"/api/v1/sessions/{session}/messages"

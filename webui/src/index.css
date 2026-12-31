@@ -1,4 +1,5 @@
 @import "tailwindcss" source(none);
+@import "./tokens.css";
 /* Scan only shipped UI sources. Automatic detection follows .gitignore, so the
    same commit built under an ignored directory also scanned node_modules. */
 @source "../index.html";
@@ -339,4 +340,75 @@ html.dark [data-overlay-scrollbar] { background: #8a8a8a; }
   38% { transform: rotate(3deg); }
   72% { transform: rotate(-6deg); }
   100% { transform: rotate(0deg); }
+}
+
+/* Shared by the desktop dialog and the compact Mac layout. Keep live previews and fields independent. */
+[data-desktop-settings] .settings-panel {
+  background-color: var(--muted);
+  border-radius: var(--radius-2xl);
+}
+[data-desktop-settings] .settings-heading {
+  color: var(--muted-foreground);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-semibold);
+  padding-inline: var(--spacing);
+}
+/* The row owns the gutters, so the hit target and the tint reach the same rounded edges. */
+[data-desktop-settings] .settings-list {
+  overflow: hidden;
+  padding-inline: 0;
+}
+[data-desktop-settings] .settings-list > :not(li),
+[data-desktop-settings] .settings-list > li > button {
+  padding-inline: 16px;
+}
+[data-desktop-settings] .settings-group {
+  --group-inset: 16px;
+  padding-inline: var(--group-inset);
+}
+[data-desktop-settings] .settings-group > .settings-action {
+  margin-inline: calc(-1 * var(--group-inset));
+  width: calc(100% + 2 * var(--group-inset));
+  padding-inline: var(--group-inset);
+  border-radius: 0;
+}
+[data-desktop-settings] .settings-group > .settings-action:last-child {
+  margin-bottom: calc(-1.5 * var(--spacing));
+}
+[data-desktop-settings] .settings-panel [data-slot="button"][data-variant="secondary"] {
+  background-color: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  height: 30px;
+  padding-inline: 12px;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+[data-desktop-settings] :is(.connector-tabs, .connector-search) {
+  background-color: var(--muted);
+}
+[data-desktop-settings] .connector-tab[data-state="active"] {
+  background-color: var(--popover);
+  box-shadow: var(--shadow-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-desktop-settings] :is(button, select, [data-slot="button"]):not([role="switch"]) {
+    transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(button, [data-slot="button"], [role="button"], [role="switch"], [role="tab"], [role="menuitem"], select, input[type="button"], input[type="submit"]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
+
+  [data-desktop-settings] :is(button.settings-panel, .settings-list button.w-full, .connector-list button.w-full, .settings-group .settings-action, .settings-group [role="radio"], .settings-panel select, .connector-tab[data-state="inactive"]):enabled:hover:not([aria-disabled="true"]) {
+    background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+  [data-desktop-settings] .settings-panel [data-slot="button"][data-variant="secondary"]:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: color-mix(in srgb, var(--popover) 95%, var(--foreground));
+    border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  }
 }

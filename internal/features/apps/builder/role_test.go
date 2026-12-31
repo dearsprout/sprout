@@ -135,7 +135,7 @@ func TestBuilderCanExitOnStep100WithMultipleCallsPerStep(t *testing.T) {
 
 func TestStagesAndPlan(t *testing.T) {
 	x := run{}
-	if x.stage() != "规划" || x.available("file.edit") || x.available("file.write") || x.available(audit) || !x.available("file.read") || !x.available(finalize) || x.available("process.exec") {
+	if x.stage() != "规划" || x.available("file.edit") || x.available("file.write") || x.available(audit) || !x.available("tool.exec") || x.available("file.apply_patch") || !x.available("file.read") || !x.available(finalize) || x.available("process.exec") {
 		t.Fatal("invalid planning tools")
 	}
 	args := tool.Arguments{"data_plan": json.RawMessage(`{"records":"笔记","queries":"读取","actions":"追加","source":"输入"}`), "design_brief": json.RawMessage(`{"scene":"通勤途中速记","identity":"袖珍手账","palette":"墨绿标题、米色底","typography":"衬线标题","hero":"今日笔记","layout":"单列","motion":"无"}`)}
@@ -316,12 +316,12 @@ func TestSuccessRequiresFreshAuditAndUnambiguousReview(t *testing.T) {
 	if err != nil || v.Hint != "文件已有变化，必须重新 audit" {
 		t.Fatalf("stale accepted %+v %v", v, err)
 	}
-	for _, result := range []string{"", "VERDICT: pass\nVERDICT: pass", "[必须修复] 缺图\nVERDICT: pass", "VERDICT: reject"} {
-		if verdict(result).Status != appsdata.ReviewRejected {
+	for _, result := range []string{"", "VERDICT: pass\nVERDICT: pass", "[必须修复]  \nVERDICT: block", "[必须修复] 缺图\nVERDICT: pass", "VERDICT: block"} {
+		if verdict(result).Status != appsdata.ReviewIncomplete {
 			t.Fatal(result)
 		}
 	}
-	veto := verdict("[建议] 间距\n[必须修复] 缺图\nVERDICT: reject")
+	veto := verdict("[建议] 间距\n[必须修复] 缺图\nVERDICT: block")
 	if veto.Status != appsdata.ReviewRejected || !slices.Equal(veto.Issues, []string{"[建议] 间距", "[必须修复] 缺图"}) {
 		t.Fatal(veto)
 	}
@@ -371,5 +371,53 @@ func TestAuditReportsSyntaxAndRunsAllQueriesAgainstState(t *testing.T) {
 	r, err := Audit(t.Context(), rendered{}, "dynamic", src)
 	if err != nil || len(r.Frames) != 4 || len(r.Queries) != 2 || !strings.Contains(string(r.Queries["second"]), `"data":5`) || !strings.Contains(strings.Join(r.Errors, " "), "script #1") {
 		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestBuilderDirectoriesAndPassedDraft(t *testing.T) {
+	x, f := newReview(t)
+	x.Assets = fstest.MapFS{"templates/base/index.html": {}, "references/style.md": {}}
+	for path, want := range map[string]string{"": "references/\ntemplates/", "templates/": "base/", "references": "style.md"} {
+		raw, _ := json.Marshal("extensions/skills/sprout-app-building/" + path)
+		c := tool.Call{}
+		c.Name = "file.read"
+		out, err := x.file(t.Context(), c, tool.Arguments{"path": raw})
+		if err != nil || out.Text != want {
+			t.Fatal(path, out.Text, err)
+		}
+	}
+	runAudit(t, x, 1)
+	if !x.build.Reviewed() || x.needsReaudit() {
+		t.Fatal("not ready to submit")
+	}
+	c := tool.Call{}
+	c.Name = "file.edit"
+	out, err := x.invoke(t.Context(), c, nil)
+	if err != nil || !out.IsError || !x.build.Reviewed() {
+		t.Fatal(out, err)
+	}
+	f.html = "<html><body>changed</body></html>"
+	if !x.needsReaudit() {
+		t.Fatal("stale result")
+	}
+	x.build.Resume("换个主题")
+	if x.build.Reviewed() || !x.available("file.edit") {
+		t.Fatal("resume blocked")
+	}
+}
+
+func TestCompactBuilderReads(t *testing.T) {
+	x, _ := newReview(t)
+	body := strings.Repeat("a", 600)
+	var items []agent.Item
+	for _, id := range []string{"one", "two"} {
+		c := tool.Call{}
+		c.Name = "file.read"
+		c.ID = id
+		items = append(items, agent.Assistant("", c), agent.ToolResult(id, 1, "", body))
+	}
+	got, err := x.Resolve(t.Context(), items)
+	if err != nil || got[1].Text() == body || got[3].Text() != body || items[1].Text() != body || got[1].CallID() != "one" {
+		t.Fatal("compaction changed original or lost current read", err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/dearsprout/sprout/internal/runtime/agent"
 	"github.com/dearsprout/sprout/internal/runtime/agent/observation"
 	"github.com/dearsprout/sprout/internal/runtime/engine/builtin"
+	"github.com/dearsprout/sprout/internal/runtime/engine/dispatch"
 	"github.com/dearsprout/sprout/internal/runtime/llm"
 )
 
@@ -32,9 +33,10 @@ func TestProactivityThinkingOnWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner := builtin.NewRunner(builtin.Deps{LLM: client, Models: client})
+	entry := dispatch.Entry(map[string]agent.Engine{"builtin": runner}, func(string) string { return "builtin" }, nil)
 	service := observer.Service{Observe: func(ctx context.Context, role string, task observation.Task) (llm.Response, error) {
-		a, in := observation.Blueprint(agent.Agent{ID: role, Model: agent.Model{Ref: "p/" + task.Model, Thinking: llm.ThinkingEnabled}}, task)
-		res, err := runner.Run(ctx, &a, in, nil)
+		a, in := observation.Blueprint(agent.Agent{ID: role, Model: agent.Model{Runtime: "builtin", Ref: "p/" + task.Model, Thinking: llm.ThinkingEnabled}}, task)
+		res, err := entry(ctx, &a, in, nil)
 		if err != nil {
 			return llm.Response{}, err
 		}

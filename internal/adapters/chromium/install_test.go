@@ -68,7 +68,7 @@ func TestBrowserInstallSystemFailure(t *testing.T) {
 	}
 	rt := installTransport(func(*http.Request) (*http.Response, error) { panic("unexpected download") })
 	l := managed(t.Context(), home, Config{ProfileDir: filepath.Join(home, "profiles")}, rt, release("linux/amd64"), script)
-	if l.Available() || l.BrowserItem().State != "detected" || l.BrowserItem().Bytes != 0 {
+	if !l.Available() || l.BrowserItem().State != "installed" || l.BrowserItem().Bytes != 0 {
 		t.Fatal(l.BrowserItem())
 	}
 	l.InstallBrowser(t.Context())
@@ -176,8 +176,8 @@ func TestBrowserOfficialPackages(t *testing.T) {
 			if system, err := ResolveExecutable(""); err == nil {
 				other := t.TempDir()
 				systemApp := NewManaged(t.Context(), other, Config{ProfileDir: filepath.Join(other, "profiles")}, nil)
-				if systemApp.install.system != system || systemApp.Available() {
-					t.Fatal("detection activated browser")
+				if systemApp.install.system != system || !systemApp.Available() {
+					t.Fatal("detected system browser not auto-enabled")
 				}
 				systemApp.InstallBrowser(t.Context())
 				systemApp.WaitInstall()

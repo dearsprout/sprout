@@ -86,29 +86,29 @@ export function WatcherSection({ watchers, mobile }: { watchers: Watchers; mobil
   return <section aria-labelledby={heading} className="min-w-0" data-testid="watchers">
     {mobile ? <h3 id={heading} className="px-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}
-        className="flex min-h-[30px] w-full items-center justify-between gap-2 text-start text-[17px] leading-[22px] font-semibold">
+        className="flex min-h-[30px] w-full items-center justify-between gap-2 text-start text-lg font-semibold">
         {list.length}个监听器
-        <Glyph name="chevron.down" size={18} className={cn("text-[#00040996] transition-transform duration-[170ms] dark:text-[#adadad]", !open && "rotate-180")} />
+        <Glyph name="chevron.down" size={18} className={cn("text-muted-foreground transition-transform duration-[170ms]", !open && "rotate-180")} />
       </button>
-    </h3> : <h3 id={heading} className="flex min-h-[38px] items-center px-4 pt-2 text-[16px] leading-[22px] font-medium">监听器</h3>}
+    </h3> : <h3 id={heading} className="flex min-h-[38px] items-center px-4 pt-2 text-base font-medium">监听器</h3>}
     {(!mobile || open) && <>
       <ul className={cn("flex flex-col", !mobile && "gap-px px-2")}>
         {rows.map((item) => {
           const state = item.isEnabled ? `${cadence(item)}${item.trigger === "script" ? ` · ${statusLabel(item.lastStatus)}` : ""}` : "已停用";
           return <li key={item.id}>
             <button type="button" onClick={() => setSelected(item.id)} className={mobile ? mobileRow
-              : "flex min-h-14 w-full items-start gap-2 rounded-[10px] p-2 text-start outline-none hover:bg-[#f3f4f5] focus-visible:ring-2 focus-visible:ring-sky-700 dark:hover:bg-[#2c2c2e]"}>
-              {mobile ? <WatcherMark /> : <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-[#f3f4f5] dark:bg-[#2c2c2e]"><WatcherMark /></span>}
+              : "flex min-h-14 w-full items-start gap-2 rounded-lg p-2 text-start outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"}>
+              {mobile ? <WatcherMark /> : <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted"><WatcherMark /></span>}
               <span className={cn("flex min-w-0 flex-1 flex-col", mobile && "gap-[3px]")}>
-                <span className={cn("line-clamp-2 font-medium wrap-anywhere", mobile ? "text-[17px] leading-[22px]" : "text-[14px] leading-5")}>{item.name}</span>
-                <span className={cn("text-[13px]", mobile ? "leading-[18px] text-[#9a9c9f] dark:text-[#7c7c80]" : "leading-5 text-[#686a6d] dark:text-[#adadad]")}>{state}</span>
+                <span className={cn("line-clamp-2 font-medium wrap-anywhere", "text-base")}>{item.name}</span>
+                <span className={cn("text-sm", mobile ? "leading-[18px] text-muted-foreground" : "leading-5 text-muted-foreground")}>{state}</span>
               </span>
             </button>
           </li>;
         })}
       </ul>
       {list.length > rowLimit && <Button type="button" variant="quiet" onClick={() => setAll((value) => !value)}
-        className={cn("mx-2 h-11 w-[calc(100%-16px)] px-2 text-[#111112] dark:text-[#f4f4f4]", mobile && "text-[15px] font-semibold")}>
+        className={cn("mx-2 h-11 w-[calc(100%-16px)] px-2 text-foreground", mobile && "text-base font-semibold")}>
         {all ? "收起" : "全部监听器"}
       </Button>}
     </>}
@@ -167,16 +167,16 @@ function WatcherSheet({ watcher, replace, removed, close }: { watcher: Watcher; 
   return <BottomSheet title={watcher.name} description="监听器详情" grabber={false} close={close} data-testid="watcher-sheet">
     <SheetCircle label="关闭监听器" onClick={close} />
     <div className="flex min-w-0 flex-col pb-3">
-      <h2 className="pe-11 text-[18px] leading-6 font-semibold wrap-anywhere">{watcher.name}</h2>
-      <p className={cn("mt-0.5 pe-11 text-[14px] leading-5 wrap-anywhere", secondary)}>{cadence(watcher)}{watcher.sessionTitle && ` · ${watcher.sessionTitle}`}</p>
-      {!enabled && watcher.disabledReason && <p className={cn("mt-2 text-[14px] leading-5 wrap-anywhere", secondary)}>{watcher.disabledReason}</p>}
+      <h2 className="pe-11 text-xl leading-6 font-semibold wrap-anywhere">{watcher.name}</h2>
+      <p className={cn("mt-0.5 pe-11 text-base leading-5 wrap-anywhere", secondary)}>{cadence(watcher)}{watcher.sessionTitle && ` · ${watcher.sessionTitle}`}</p>
+      {!enabled && watcher.disabledReason && <p className={cn("mt-2 text-base leading-5 wrap-anywhere", secondary)}>{watcher.disabledReason}</p>}
       <div className={cn(card, "mt-5 flex min-h-14 items-center justify-between px-4")}>
-        <span aria-hidden="true" className="text-[17px]">{enabled ? "已启用" : "已停用"}</span>
+        <span aria-hidden="true" className="text-lg">{enabled ? "已启用" : "已停用"}</span>
         <Switch checked={enabled} label="启用监听器" disabled={requested !== undefined} change={(value) => void change(value)} />
       </div>
-      {actionError && <p role="alert" className="pt-2 text-[13px] leading-[18px] text-[#d3303c] dark:text-[#ff6961]">{actionError}</p>}
+      {actionError && <p role="alert" className="pt-2 text-sm text-destructive">{actionError}</p>}
       {failed ? <div className="mt-3 flex flex-col items-start gap-1.5">
-        <p role="alert" className={cn("text-[13px] leading-[18px]", secondary)}>无法读取监听器详情。</p>
+        <p role="alert" className={cn("text-sm", secondary)}>无法读取监听器详情。</p>
         <Button type="button" variant="glass" size="sm" onClick={() => setRound((value) => value + 1)}>重试</Button>
       </div> : !detail && <Loading page />}
       {detail && <>
@@ -184,13 +184,13 @@ function WatcherSheet({ watcher, replace, removed, close }: { watcher: Watcher; 
           {runs.length === 0 && <p className={cn("px-4 py-4", secondary)}>尚未检查</p>}
           {(allRuns ? runs : runs.slice(0, rowLimit)).map((run, index) => <RunRow key={run.seq} run={run} first={index === 0} />)}
           {runs.length > rowLimit && <button type="button" aria-expanded={allRuns} onClick={() => setAllRuns((value) => !value)}
-            className={cn("flex h-[54px] w-full items-center px-4 text-start text-[17px]", divider)}>{allRuns ? "收起检查记录" : "更多检查记录"}</button>}
+            className={cn("flex h-[54px] w-full items-center px-4 text-start text-lg", divider)}>{allRuns ? "收起检查记录" : "更多检查记录"}</button>}
         </div>}
         <Disclosure title="触发后做什么">{detail.prompt || detail.notification}</Disclosure>
         {watcher.trigger === "script" ? <Disclosure title="监听脚本" code>{detail.script}</Disclosure> : <Disclosure title="匹配内容">{detail.match}</Disclosure>}
       </>}
-      <div className="sticky bottom-0 -mx-5 mt-5 border-t border-black/10 bg-[#fcfcfc] px-5 pt-3 dark:border-white/12 dark:bg-[#292929]">
-        <button type="button" onClick={() => { setRemoveError(""); setConfirming(true); }} className={cn(action, "text-[#d3303c] dark:text-[#ff6961]")}>删除</button>
+      <div className="sticky bottom-0 -mx-5 mt-5 border-t border-border bg-popover px-5 pt-3">
+        <button type="button" onClick={() => { setRemoveError(""); setConfirming(true); }} className={cn(action, "text-destructive")}>删除</button>
       </div>
     </div>
     {confirming && <ConfirmSheet title="删除监听器？" message={`删除后，“${watcher.name}”不会再检查。`} action="删除监听器" pending={removing} error={removeError}
@@ -205,7 +205,7 @@ function RunRow({ run, first }: { run: WatcherRun; first: boolean }) {
   return <div className={first ? undefined : divider}>
     <Row day={formatTaskDay(run.startedAt, undefined)} status={statusLabel(run.status)} open={problem ? () => setOpen((value) => !value) : undefined}
       time={[formatTaskTime(run.startedAt, undefined, "time"), triggerLabels[run.trigger]].filter(Boolean).join(" · ")} />
-    {open && <p className={cn("px-4 pb-4 text-[13px] leading-[18px] whitespace-pre-wrap wrap-anywhere", secondary)}>{problem}</p>}
+    {open && <p className={cn("px-4 pb-4 text-sm whitespace-pre-wrap wrap-anywhere", secondary)}>{problem}</p>}
   </div>;
 }
 
@@ -213,10 +213,10 @@ function Disclosure({ title, code = false, children }: { title: string; code?: b
   const [open, setOpen] = useState(false);
   if (!children) return null;
   return <div className={cn(card, "mt-3 shrink-0")}>
-    <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="flex h-[54px] w-full items-center justify-between px-4 text-start text-[17px]">
+    <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="flex h-[54px] w-full items-center justify-between px-4 text-start text-lg">
       {title}<Glyph name="chevron.down" size={20} className={cn("transition-transform duration-[170ms]", secondary, open && "rotate-180")} />
     </button>
-    {open && (code ? <pre className={cn("overflow-x-auto px-4 pb-4 font-mono text-[12px] leading-[18px]", secondary)}>{children}</pre>
+    {open && (code ? <pre className={cn("overflow-x-auto px-4 pb-4 font-mono text-xs leading-[18px]", secondary)}>{children}</pre>
       : <p className={cn("px-4 pb-4 whitespace-pre-wrap wrap-anywhere", secondary)}>{children}</p>)}
   </div>;
 }

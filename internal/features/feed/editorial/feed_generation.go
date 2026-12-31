@@ -259,7 +259,7 @@ func (r *Service) GenerateFeed(ctx context.Context, work workdata.Work, cp *feed
 			run.warn("content_rejected")
 			continue
 		}
-		draft.CoverID = r.cover(ctx, work, item.Unit, story.Material, draft)
+		draft.CoverID, draft.ExtraImageIDs = r.covers(ctx, work, item.Unit, story.Material, draft)
 		published = append(published, FeedStory{Assignment: story.Assignment, Draft: &draft})
 		drafts = append(drafts, draft)
 	}

@@ -46,6 +46,13 @@ func (r *services) Mailboxes() {
 	})
 }
 
+func (r workInbox) WaitForInput(ctx context.Context, after int64) bool {
+	store, ok := r.Store.(interface {
+		WaitWorkInput(context.Context, string, int64) bool
+	})
+	return ok && r.Work.InteractiveChat() && store.WaitWorkInput(ctx, r.Work.ID, after)
+}
+
 func (r workInbox) Since(ctx context.Context, id string, after int64) ([]agent.Item, int64, error) {
 	store, ok := r.Store.(interface {
 		WorkInputs(context.Context, workdata.Work, int64) ([]workdata.WorkInput, error)

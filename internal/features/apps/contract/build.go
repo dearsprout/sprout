@@ -38,6 +38,7 @@ const (
 	ReviewIncompleteReason = "app_review_incomplete"
 	ReviewRejectedReason   = "app_review_rejected"
 
+	ReviewImprove    = "improve"
 	ReviewPassed     = "passed"
 	ReviewRejected   = "rejected"
 	ReviewIncomplete = "incomplete"
@@ -52,21 +53,31 @@ type ReviewResult struct {
 // result is exposed to the builder, never the private comparison snapshot.
 type ReviewRecord struct {
 	ReviewResult
+	AfterRepair  bool   `json:"afterRepair,omitempty"`
 	NeedsFull    bool   `json:"needsFull,omitempty"`
 	InputDigest  string `json:"inputDigest"`
 	SourceDigest string `json:"sourceDigest"`
 }
 
-func (r *ReviewRecord) Passed() bool {
-	if r == nil || r.NeedsFull || r.InputDigest == "" || r.SourceDigest == "" || r.Status != ReviewPassed {
+func (r *ReviewRecord) Passed() bool { return r.allows(false) }
+
+func (r *ReviewRecord) allows(repaired bool) bool {
+	if r == nil || r.NeedsFull || r.InputDigest == "" || r.SourceDigest == "" {
 		return false
 	}
+	improve := false
 	for _, issue := range r.Issues {
+		if strings.HasPrefix(issue, "[需改进]") {
+			improve = true
+		}
 		if strings.HasPrefix(issue, "[必须修复]") {
 			return false
 		}
 	}
-	return true
+	if improve {
+		return repaired && r.AfterRepair && r.Status == ReviewImprove
+	}
+	return r.Status == ReviewPassed
 }
 
 // Hash the expanded source before shortening illustrations for the model
@@ -167,7 +178,7 @@ func (b *Build) InvalidateAudit() {
 }
 
 func (b Build) Reviewed() bool {
-	return b.AuditDigest != "" && b.ContentReview.Passed() && b.SecurityReview.Passed() &&
+	return b.AuditDigest != "" && b.ContentReview.allows(b.Rejections == 1) && b.SecurityReview.allows(b.Rejections == 1) &&
 		b.ContentReview.SourceDigest == b.SecurityReview.SourceDigest
 }
 

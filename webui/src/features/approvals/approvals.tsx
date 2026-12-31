@@ -263,7 +263,7 @@ export function PendingApprovals({ sessionID, mobile, open, assistantName = "Spr
   }
 
   const keep = (event: React.MouseEvent) => { if (mobile && event.button === 0) event.preventDefault(); };
-  return <section aria-label="此会话的待审批操作" className="flex w-full max-w-[520px] flex-col gap-2 self-start">
+  return <section aria-label="此会话的待审批操作" className="flex w-full max-w-[520px] flex-col gap-2 self-center">
     {error && <><Failure message={error} /><Button type="button" variant="quiet" onClick={() => void refresh()}>重新读取审批申请</Button></>}
     {pending.map((item) => {
       const command = item.category === "exec";
@@ -275,25 +275,25 @@ export function PendingApprovals({ sessionID, mobile, open, assistantName = "Spr
       const active = submitting === item.id;
       const rows: [string, string][] = command ? [["命令", item.summary]] : instance ? [["详情", item.summary]] : website ? [["网站", site]] : item.category === "connectors" ? [["连接器", item.origin]] : item.origin ? [["来源", item.origin]] : [];
       return <article key={item.id} data-testid={`approval-card-${item.id}`} aria-busy={active || undefined}
-        className="flex min-w-0 flex-col rounded-[24px] bg-white px-4 pt-[22px] pb-2.5 shadow-[0_6px_20px_#00000014] motion-safe:animate-[sprout-sheet-in_320ms_cubic-bezier(0.2,0.9,0.3,1)] dark:bg-[#323232]">
+        className="flex min-w-0 flex-col rounded-3xl bg-popover px-4 pt-[22px] pb-2.5 shadow-[0_6px_20px_#00000014] motion-safe:animate-[sprout-sheet-in_320ms_cubic-bezier(0.2,0.9,0.3,1)]">
         <div className="flex min-w-0 items-start gap-3">
           <Glyph name="approval" size={24} className="shrink-0" />
-          <h3 className="min-w-0 text-[17px] leading-6 font-semibold whitespace-pre-wrap wrap-anywhere">{command ? `允许${assistantName}在本机执行这条命令？` : website ? `允许${assistantName}访问${site}？` : instance && item.title ? `${item.title}？` : item.summary}</h3>
+          <h3 className="min-w-0 text-lg leading-6 font-semibold whitespace-pre-wrap wrap-anywhere">{command ? `允许${assistantName}在本机执行这条命令？` : website ? `允许${assistantName}访问${site}？` : instance && item.title ? `${item.title}？` : item.summary}</h3>
         </div>
-        {wholeRequest(item) && item.explanation && <p className="mt-3.5 text-[17px] leading-6 wrap-anywhere">{item.explanation}</p>}
-        {command && <p className="mt-3.5 text-sm leading-5 text-stone-600 dark:text-[#adadad]">{commandScope}</p>}
-        {website && <p className="mt-3.5 text-[17px] leading-6 wrap-anywhere">{recordDetail(item)}</p>}
+        {wholeRequest(item) && item.explanation && <p className="mt-3.5 text-lg leading-6 wrap-anywhere">{item.explanation}</p>}
+        {command && <p className="mt-3.5 text-sm leading-5 text-muted-foreground">{commandScope}</p>}
+        {website && <p className="mt-3.5 text-lg leading-6 wrap-anywhere">{recordDetail(item)}</p>}
         {rows.length > 0 && <button type="button" data-keep-composer-focused onMouseDown={keep} onClick={() => open(item.id)}
-          className="mt-3.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[18px] gap-y-1 rounded-2xl bg-[#f2f2f4] px-3 py-2.5 text-start text-[15px] leading-5 dark:bg-[#262626]">
-          {rows.map(([label, value]) => <Fragment key={label}><span className="text-[#676c6c] dark:text-[#adadad]">{label}</span><span className={cn("wrap-anywhere", command && "font-mono whitespace-pre-wrap")}>{value}</span></Fragment>)}
+          className="mt-3.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[18px] gap-y-1 rounded-2xl bg-[#f2f2f4] px-3 py-2.5 text-start text-base leading-5 dark:bg-[#262626]">
+          {rows.map(([label, value]) => <Fragment key={label}><span className="text-muted-foreground">{label}</span><span className={cn("wrap-anywhere", command && "font-mono whitespace-pre-wrap")}>{value}</span></Fragment>)}
         </button>}
         <div aria-hidden="true" className="-mx-4 mt-4 h-px bg-black/8 dark:bg-white/12" />
         <div className={cn("mt-3 flex flex-col gap-2.5 motion-safe:transition-opacity", active && "opacity-50")}>
           {options.map((option) => <button key={option.id} type="button" disabled={Boolean(submitting) || Boolean(error)} data-keep-composer-focused onMouseDown={keep}
             data-testid={`approval-card-${option.id}`} onClick={() => void decide(item, option.id)}
-            className={cn("min-h-9 rounded-full px-4 text-[17px] font-medium disabled:cursor-default",
+            className={cn("min-h-9 rounded-full px-4 text-lg font-medium disabled:cursor-default",
               option.id === primary ? "bg-linear-to-r from-[#0063d3] to-[#4253e3] text-white"
-                : "bg-[#eaeaec] text-[#101010] dark:bg-[#1f1f1f] dark:text-[#f4f4f4]")}>
+                : "bg-[#eaeaec] text-foreground dark:bg-[#1f1f1f]")}>
             {option.title}
           </button>)}
         </div>
@@ -360,43 +360,43 @@ export function ApprovalsPanel({ sessionID, openChat, mobile = false }: { sessio
   const answers = (item: Approval, desktop = false) => item.sessionId === sessionID
     ? <DecisionButtons item={item} disabled={disabled} decide={decide} desktop={desktop} />
     : currentStatus(item) === "pending" && <button type="button" data-testid="approval-open-chat" onClick={() => setUnopened(openChat(item.sessionId) ? "" : item.id)}
-      className={cn("min-h-9 rounded-full bg-black/7 px-4 font-medium active:opacity-80 dark:bg-white/12", desktop ? "text-[14px] hover:opacity-90" : "text-[17px]")}>前往处理</button>;
+      className={cn("min-h-9 rounded-full bg-black/7 px-4 font-medium active:opacity-80 dark:bg-white/12", desktop ? "text-base hover:opacity-90" : "text-lg")}>前往处理</button>;
 
   if (data && !pending.length && !recent.length && !error) {
     return mobile ? <PanelCenteredEmpty title="审批" detail="暂无审批记录" testID="sprout-profile-approvals-empty" />
       : <div className="flex flex-col items-center gap-1 pt-16 text-center" data-testid="sprout-profile-approvals-empty">
         <Glyph name="approval" size={30} className={cn("mb-1", secondary)} />
-        <p className="text-[15px] leading-5 font-medium">审核</p>
-        <p className={cn("text-[13px] leading-[18px]", secondary)}>暂无审批记录</p>
+        <p className="text-base leading-5 font-medium">审核</p>
+        <p className={cn("text-sm", secondary)}>暂无审批记录</p>
       </div>;
   }
   if (mobile) return <section aria-label="审批记录" className="flex min-w-0 flex-col gap-3.5">
-    {error && <div className="flex flex-col items-start gap-2"><p role="alert" className={cn("text-[13px] leading-[18px]", secondary)}>{error}</p>
+    {error && <div className="flex flex-col items-start gap-2"><p role="alert" className={cn("text-sm", secondary)}>{error}</p>
       <Button type="button" variant="glass" size="sm" onClick={() => void refresh()}>重试</Button></div>}
     {!data ? !error && <Loading page /> : <>
       {pending.length > 0 && <>
-        <h3 className="text-[17px] leading-[22px] font-semibold">待审批</h3>
-        {pending.map((item) => <article key={item.id} className="flex min-w-0 flex-col gap-2.5 rounded-[17px] bg-white p-3.5 dark:bg-[#323232]">
-          <p className="flex items-center justify-between text-[12px] leading-4"><span className="font-semibold">{statusLabels[currentStatus(item)] ?? "状态未知"}</span>
+        <h3 className="text-lg font-semibold">待审批</h3>
+        {pending.map((item) => <article key={item.id} className="flex min-w-0 flex-col gap-2.5 rounded-2xl bg-popover p-3.5">
+          <p className="flex items-center justify-between text-xs leading-4"><span className="font-semibold">{statusLabels[currentStatus(item)] ?? "状态未知"}</span>
             <time dateTime={item.updatedAt} className={secondary}>{clock(item.updatedAt)}</time></p>
-          <p className="text-[17px] leading-[22px] font-medium wrap-anywhere">{recordTitle(item)}</p>
-          {recordDetail(item) && <p className={cn("text-[15px] leading-5 wrap-anywhere", secondary)}>{recordDetail(item)}</p>}
-          {wholeRequest(item) && <p className={cn("text-[13px] leading-[18px] whitespace-pre-wrap wrap-anywhere", item.category === "exec" && "font-mono")}>{item.summary}</p>}
-          <p className={cn("text-[13px] leading-[18px] wrap-anywhere", secondary)}>{approvalOrigin(item)}</p>
-          <p className={cn("truncate text-[13px] leading-[18px]", secondary)}>{chatSource(item.sessionKind, item.sessionTitle)}</p>
-          {noticeOf(item) && <p role="alert" className={cn("text-[13px] leading-[18px]", secondary)}>{noticeOf(item)}</p>}
+          <p className="text-lg font-medium wrap-anywhere">{recordTitle(item)}</p>
+          {recordDetail(item) && <p className={cn("text-base leading-5 wrap-anywhere", secondary)}>{recordDetail(item)}</p>}
+          {wholeRequest(item) && <p className={cn("text-sm whitespace-pre-wrap wrap-anywhere", item.category === "exec" && "font-mono")}>{item.summary}</p>}
+          <p className={cn("text-sm wrap-anywhere", secondary)}>{approvalOrigin(item)}</p>
+          <p className={cn("truncate text-sm", secondary)}>{chatSource(item.sessionKind, item.sessionTitle)}</p>
+          {noticeOf(item) && <p role="alert" className={cn("text-sm", secondary)}>{noticeOf(item)}</p>}
           {answers(item)}
         </article>)}
       </>}
       {recent.length > 0 && <>
-        <h3 className="text-[17px] leading-[22px] font-semibold">审批记录</h3>
+        <h3 className="text-lg font-semibold">审批记录</h3>
         <ul className="flex flex-col gap-[26px] pt-1.5">{recent.map((item) => <li key={item.id}>
           <button type="button" data-testid={`approval-record-${item.id}`} onClick={() => setOpened(item)} className="flex w-full min-w-0 items-start gap-[11px] text-start active:opacity-60">
             <RecordMark item={item} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="line-clamp-2 text-[17px] leading-[22px] font-medium wrap-anywhere">{recordTitle(item)}</span>
-              {recordDetail(item) && <span className={cn("line-clamp-2 text-[15px] leading-5 wrap-anywhere", secondary)}>{recordDetail(item)}</span>}
-              <span className="truncate text-[15px] leading-5 text-[#9a9c9f] dark:text-[#7c7c80]">{outcome(item)} · {day(item.decidedAt ?? item.updatedAt)} · {chatSource(item.sessionKind, item.sessionTitle)}</span>
+              <span className="line-clamp-2 text-lg font-medium wrap-anywhere">{recordTitle(item)}</span>
+              {recordDetail(item) && <span className={cn("line-clamp-2 text-base leading-5 wrap-anywhere", secondary)}>{recordDetail(item)}</span>}
+              <span className="truncate text-base leading-5 text-muted-foreground">{outcome(item)} · {day(item.decidedAt ?? item.updatedAt)} · {chatSource(item.sessionKind, item.sessionTitle)}</span>
             </span>
           </button>
         </li>)}</ul>
@@ -412,11 +412,11 @@ export function ApprovalsPanel({ sessionID, openChat, mobile = false }: { sessio
       <Button type="button" variant="secondary" size="sm" onClick={() => void refresh()}>重试</Button></div>}
     {!data ? !error && <Loading page /> : <>
       {pending.length > 0 && <div className="flex flex-col gap-1">
-        <h3 className="pb-1 text-[16px] leading-[22px] font-medium">需要审核</h3>
+        <h3 className="pb-1 text-base font-medium">需要审核</h3>
         <ul className="flex flex-col gap-px">{pending.map((item) => <DesktopRecord key={item.id} item={item} open notice={noticeOf(item)} answers={answers(item, true)} />)}</ul>
       </div>}
       {recent.length > 0 && <div className="flex flex-col gap-1">
-        <h3 className="pb-1 text-[16px] leading-[22px] font-medium">审批记录</h3>
+        <h3 className="pb-1 text-base font-medium">审批记录</h3>
         <ul className="flex flex-col gap-px">{recent.map((item) => <DesktopRecord key={item.id} item={item} open={opened?.id === item.id}
           toggle={() => setOpened((current) => current?.id === item.id ? undefined : item)} />)}</ul>
         <RecordsEnd next={data.nextCursor} reading={readingMore} error={pageError} paged={paged}
@@ -426,7 +426,7 @@ export function ApprovalsPanel({ sessionID, openChat, mobile = false }: { sessio
   </section>;
 }
 
-const secondary = "text-[#676c6c] dark:text-[#adadad]";
+const secondary = "text-muted-foreground";
 
 /** A request or an unused permission past its deadline counts as expired before the service says so. */
 function currentStatus(item: Approval): ApprovalStatus {
@@ -445,7 +445,7 @@ function recordDetail(item: Approval) {
 
 function RecordMark({ item, desktop = false }: { item: Approval; desktop?: boolean }) {
   const Icon = item.category === "websites" ? Globe : item.category === "exec" ? SquareTerminal : item.category === "instance" ? Settings : Wrench;
-  return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center text-[16px] font-medium", desktop ? "rounded-[10px] bg-[#f3f4f5] dark:bg-[#2c2c2e]" : "rounded-[8px] bg-white shadow-[0_1px_4px_#00000014] dark:bg-[#323232]")}>
+  return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center text-base font-medium", desktop ? "rounded-lg bg-muted" : "rounded-lg bg-popover shadow-[0_1px_4px_#00000014]")}>
     {item.category === "apps" ? (item.origin.trim()[0] ?? "S").toUpperCase() : <Icon className="size-[18px]" strokeWidth={1.6} />}</span>;
 }
 
@@ -462,9 +462,9 @@ function RecordsEnd({ next, reading, error, paged, load }: { next?: string; read
     return () => observer.disconnect();
   }, [next, error]);
   if (!next && !paged) return null;
-  return <div ref={end} data-testid="approval-records-end" className={cn("flex min-h-11 items-center justify-center text-[13px] leading-[18px]", secondary)}>
+  return <div ref={end} data-testid="approval-records-end" className={cn("flex min-h-11 items-center justify-center text-sm", secondary)}>
     {reading ? <span role="status" aria-label="正在加载更早的记录"><Spinner /></span>
-      : next ? error ? <button type="button" className="text-[#0264d4] dark:text-[#1493ff]" onClick={() => load(next)}>{error} 重试</button> : null
+      : next ? error ? <button type="button" className="text-link" onClick={() => load(next)}>{error} 重试</button> : null
       : "已到达最早记录"}
   </div>;
 }
@@ -511,7 +511,7 @@ function DecisionButtons({ item, disabled, decide, desktop = false }: { item: Ap
   const primary = options.find((option) => option.id !== "deny")?.id;
   if (!options.length) return null;
   return <div className="flex flex-col gap-2.5">{options.map((option) => <button key={option.id} type="button" disabled={disabled} onClick={() => decide(item, option.id)}
-    className={cn("min-h-9 rounded-full px-4 font-medium transition-opacity", desktop ? "text-[14px] hover:opacity-90" : "text-[17px]", "active:opacity-80 disabled:opacity-50", option.id === primary
+    className={cn("min-h-9 rounded-full px-4 font-medium transition-opacity", desktop ? "text-base hover:opacity-90" : "text-lg", "active:opacity-80 disabled:opacity-50", option.id === primary
       ? "bg-linear-to-r from-[#0063d3] to-[#4253e3] text-white" : "bg-black/7 dark:bg-white/12")}>{option.title}</button>)}</div>;
 }
 
@@ -533,24 +533,24 @@ function ApprovalRecordSheet({ item, error, retry, missing = false, notice, disa
   return <BottomSheet title={item ? recordTitle(item) : "审批申请"} description="审批详情" close={close} data-testid="approval-record-sheet">
     <div className="flex min-w-0 flex-col">
       {item && tint ? <>
-        <span className={cn("flex h-[27px] items-center gap-[7px] self-start rounded-[6px] px-2.5 text-[15px] text-[#101010]/75 dark:text-[#f4f4f4]/75", tint.tag)}>
+        <span className={cn("flex h-[27px] items-center gap-[7px] self-start rounded-md px-2.5 text-base text-foreground/75", tint.tag)}>
           <span aria-hidden="true" className={cn("size-2 rounded-full", tint.dot)} />{outcome(item)}</span>
-        <h2 className="mt-[21px] text-[18px] leading-6 font-semibold whitespace-pre-wrap wrap-anywhere">{recordTitle(item)}</h2>
+        <h2 className="mt-[21px] text-xl leading-6 font-semibold whitespace-pre-wrap wrap-anywhere">{recordTitle(item)}</h2>
         {recordDetail(item) && <p className="mt-2.5 wrap-anywhere">{recordDetail(item)}</p>}
-        <time dateTime={item.decidedAt ?? item.updatedAt} className={cn("mt-1 text-[13px] leading-[18px]", secondary)}>{stamp(item.decidedAt ?? item.updatedAt)} · {chatSource(item.sessionKind, item.sessionTitle)}</time>
+        <time dateTime={item.decidedAt ?? item.updatedAt} className={cn("mt-1 text-sm", secondary)}>{stamp(item.decidedAt ?? item.updatedAt)} · {chatSource(item.sessionKind, item.sessionTitle)}</time>
         {wholeRequest(item) && <>
-          <h3 className="mt-[22px] text-[13px] leading-[18px] font-semibold">{item.category === "exec" ? "命令" : "详情"}</h3>
-          <p className={cn("mt-2 rounded-[14px] bg-black/[0.04] p-3 text-[13px] leading-[18px] whitespace-pre-wrap wrap-anywhere select-text dark:bg-white/8", item.category === "exec" && "font-mono", secondary)}>{item.summary}</p>
-          {item.category === "exec" && currentStatus(item) === "pending" && <p className={cn("mt-2 text-[13px] leading-[18px]", secondary)}>{commandScope}</p>}
+          <h3 className="mt-[22px] text-sm font-semibold">{item.category === "exec" ? "命令" : "详情"}</h3>
+          <p className={cn("mt-2 rounded-xl bg-black/[0.04] p-3 text-sm whitespace-pre-wrap wrap-anywhere select-text dark:bg-white/8", item.category === "exec" && "font-mono", secondary)}>{item.summary}</p>
+          {item.category === "exec" && currentStatus(item) === "pending" && <p className={cn("mt-2 text-sm", secondary)}>{commandScope}</p>}
         </>}
         {item.category === "apps" && item.origin && <>
-          <h3 className="mt-[26px] text-[13px] leading-[18px] font-semibold">详细信息</h3>
-          <p className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-1 text-[13px] leading-[18px]"><span className="font-medium">{term.app}</span><span className="wrap-anywhere">{item.origin}</span></p>
+          <h3 className="mt-[26px] text-sm font-semibold">详细信息</h3>
+          <p className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-1 text-sm"><span className="font-medium">{term.app}</span><span className="wrap-anywhere">{item.origin}</span></p>
         </>}
         {currentStatus(item) === "pending" && <div className="mt-5"><DecisionButtons item={item} disabled={disabled} decide={decide} /></div>}
-        {notice && <p role="alert" className={cn("mt-2 text-[13px] leading-[18px]", secondary)}>{notice}</p>}
+        {notice && <p role="alert" className={cn("mt-2 text-sm", secondary)}>{notice}</p>}
       </> : missing ? <p className={secondary}>当前审批记录不可用。</p> : !error && <Loading page />}
-      {error && <div className="mt-3 flex flex-col items-start gap-2"><p role="alert" className={cn("text-[13px] leading-[18px]", secondary)}>{error}</p>
+      {error && <div className="mt-3 flex flex-col items-start gap-2"><p role="alert" className={cn("text-sm", secondary)}>{error}</p>
         {retry && <Button type="button" variant="glass" size="sm" onClick={retry}>重试</Button>}</div>}
     </div>
   </BottomSheet>;
@@ -569,23 +569,23 @@ function DesktopRecord({ item, open, toggle, notice, answers }: {
   const line = <>
     <RecordMark item={item} desktop />
     <span className="flex min-w-0 flex-1 flex-col">
-      <span className={cn("text-[14px] leading-5 font-medium wrap-anywhere", !open && "line-clamp-2")}>{recordTitle(item)}</span>
-      {detail && <span className={cn("text-[14px] leading-5 wrap-anywhere", !open && "line-clamp-2", secondary)}>{detail}</span>}
-      <span className={cn("mt-0.5 text-[12px] leading-[18px]", secondary)}>{outcome(item)} · <time dateTime={at}>{open ? stamp(at) : day(at)}</time> · {chatSource(item.sessionKind, item.sessionTitle)}</span>
+      <span className={cn("text-base leading-5 font-medium wrap-anywhere", !open && "line-clamp-2")}>{recordTitle(item)}</span>
+      {detail && <span className={cn("text-base leading-5 wrap-anywhere", !open && "line-clamp-2", secondary)}>{detail}</span>}
+      <span className={cn("mt-0.5 text-xs leading-[18px]", secondary)}>{outcome(item)} · <time dateTime={at}>{open ? stamp(at) : day(at)}</time> · {chatSource(item.sessionKind, item.sessionTitle)}</span>
     </span>
   </>;
-  const row = "-mx-2 flex w-[calc(100%+16px)] min-w-0 items-start gap-3 rounded-[10px] p-2 text-start";
+  const row = "-mx-2 flex w-[calc(100%+16px)] min-w-0 items-start gap-3 rounded-lg p-2 text-start";
   return <li data-testid={`approval-record-${item.id}`}>
-    {toggle ? <button type="button" aria-expanded={open} onClick={toggle} className={cn(row, "outline-none hover:bg-[#f3f4f5] focus-visible:ring-2 focus-visible:ring-sky-700 dark:hover:bg-[#2c2c2e]")}>
+    {toggle ? <button type="button" aria-expanded={open} onClick={toggle} className={cn(row, "outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring")}>
       {line}<Glyph name="chevron.down" size={16} className={cn("mt-0.5 motion-safe:transition-transform motion-safe:duration-150", secondary, open && "rotate-180")} />
     </button> : <div className={row}>{line}</div>}
     {open && <div className="flex min-w-0 flex-col gap-2.5 ps-11 pt-1 pb-3">
-      <div className={cn("max-h-[150px] overflow-y-auto overscroll-contain rounded-[12px] bg-[#f3f4f5] p-3 text-[13px] leading-[18px] dark:bg-white/[0.06]", secondary)}>
-        <p className="font-medium text-[#111112] dark:text-[#f4f4f4]">{approvalOrigin(item)}</p>
-        {item.summary && item.summary !== recordTitle(item) && item.summary !== detail && <p className={cn("mt-1 whitespace-pre-wrap wrap-anywhere select-text", item.category === "exec" && "font-mono text-[12px]")}>{item.summary}</p>}
+      <div className={cn("max-h-[150px] overflow-y-auto overscroll-contain rounded-xl bg-[#f3f4f5] p-3 text-sm dark:bg-white/[0.06]", secondary)}>
+        <p className="font-medium text-foreground">{approvalOrigin(item)}</p>
+        {item.summary && item.summary !== recordTitle(item) && item.summary !== detail && <p className={cn("mt-1 whitespace-pre-wrap wrap-anywhere select-text", item.category === "exec" && "font-mono text-xs")}>{item.summary}</p>}
         {item.category === "exec" && waiting && <p className="mt-1.5">{commandScope}</p>}
       </div>
-      {notice && <p role="alert" className="text-[13px] leading-[18px] text-[#c02038] dark:text-[#ff5a66]">{notice}</p>}
+      {notice && <p role="alert" className="text-sm text-destructive">{notice}</p>}
       {answers}
     </div>}
   </li>;

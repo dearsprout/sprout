@@ -36,14 +36,14 @@ func (s *WorkStore) HistoryForWork(ctx context.Context, work workdata.Work, limi
 			WHEN vt.metadata_json->>'status'='interrupted' THEN 'interrupted'
 			WHEN prior.kind='chat' AND prior.status IN ('failed','cancelled') THEN prior.status ELSE '' END turn_state,
 		CASE WHEN se.inherited THEN NULL WHEN prior.kind='chat' THEN prior.created_at ELSE m.created_at END sort_time,
-		CASE WHEN NOT se.inherited THEN COALESCE(prior.work_id,m.message_id) END sort_id,
+		CASE WHEN NOT se.inherited THEN COALESCE(prior.work_id,'') END sort_id,
 		CASE WHEN se.inherited OR m.role='user' THEN 0 ELSE 1 END sort_role
 		FROM session_transcript se
 		JOIN chat_events e USING(event_seq)
 		JOIN active_messages m USING(event_seq)
 		LEFT JOIN voice_turns vt ON vt.message_id=m.message_id
 		LEFT JOIN active_message_parts mr ON mr.session_id=?1 AND mr.event_seq=m.event_seq AND NOT se.inherited
-		LEFT JOIN active_work_items prior ON prior.work_id=CASE WHEN NOT se.inherited THEN e.payload_json->>'workId' END
+		LEFT JOIN active_work_items prior ON prior.work_id=CASE WHEN NOT se.inherited THEN COALESCE(NULLIF(e.payload_json->>'workId',''),e.payload_json->>'$.data.deliveryWorkId') END
 		LEFT JOIN run_cursors rc ON rc.run_id=prior.work_id
 		    AND prior.status='completed' AND prior.kind='chat' AND m.role='assistant'
 		    AND vt.message_id IS NULL

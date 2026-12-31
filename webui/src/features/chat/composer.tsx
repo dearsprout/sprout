@@ -15,7 +15,7 @@ import { DictationBar, DictationSpinner } from "@/features/voice/dictation-bar";
 import { recheckDictation } from "@/features/voice/dictation-support";
 import { needsHTTPS } from "@/features/voice/https-help";
 import { ModelSetupSheet } from "@/features/onboarding/model-setup";
-import { nativeSurface } from "@/lib/native-shell";
+import { nativeSurface, useNativeCommands } from "@/lib/native-shell";
 import { cn } from "@/lib/utils";
 import { ComposerAttachmentTray } from "./composer-attachment-tray";
 import { QuickFiles } from "./quick-files";
@@ -56,6 +56,12 @@ export function Composer({ composer, dock, session, sideChat, mobile, historical
 }) {
   const { draft, draftReferences, feedPost, visibleReply, goalReference, hasDraftText, hasContent, tray, multiline, form, input, dictation, dictationSetup, setDictationSetup,
     dictationSending, recordingBar, updateDraft, updateDraftReferences, toggleDictation, discardDictation, openAddPanel, addFiles } = composer;
+
+  useNativeCommands((command) => {
+    if (!quick || command !== "dictate" || document.hidden || voiceCallActive || dictationSending || dictation.phase !== "idle") return;
+    if (paused || !session) { notify("连接后才能使用语音输入"); return; }
+    toggleDictation();
+  });
 
   const [stickers, setStickers] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -145,9 +151,9 @@ export function Composer({ composer, dock, session, sideChat, mobile, historical
               glassField,
               "pointer-events-auto relative flex w-full min-w-0 flex-col focus-within:border-black/12 dark:focus-within:border-white/16",
               mobile
-                ? cn(tray.items.length ? "rounded-[24px]" : "rounded-[28px]", "px-[5px] motion-safe:focus-within:scale-[1_1.04] motion-safe:active:scale-[1_1.05] motion-safe:data-[glass-pressed]:scale-[1_1.05]")
-                : quick ? "rounded-[22px] border-transparent px-3 pt-[15px] pb-3 shadow-[0_6px_16px_#11111224,0_8px_32px_#1111121a] focus-within:border-transparent motion-safe:focus-within:scale-100 motion-safe:active:scale-100 dark:border-transparent dark:bg-[#232325] dark:focus-within:border-transparent"
-                : "rounded-[32px] p-3",
+                ? "rounded-3xl px-[5px] motion-safe:focus-within:scale-[1_1.04] motion-safe:active:scale-[1_1.05] motion-safe:data-[glass-pressed]:scale-[1_1.05]"
+                : quick ? "rounded-2xl border-transparent px-3 pt-[15px] pb-3 shadow-[0_6px_16px_#11111224,0_8px_32px_#1111121a] focus-within:border-transparent motion-safe:focus-within:scale-100 motion-safe:active:scale-100 dark:border-transparent dark:bg-[#232325] dark:focus-within:border-transparent"
+                : "rounded-4xl p-3",
             )}
           >
             {feedPost && <ComposerReference kind="feed_post" author={assistant} text={feedPost.title} mobile={mobile}
@@ -184,14 +190,14 @@ export function Composer({ composer, dock, session, sideChat, mobile, historical
                   }
                 }}
                 className={cn(
-                  "block min-h-6 max-h-48 w-full min-w-0 resize-none overflow-y-auto placeholder-shown:overflow-hidden placeholder-shown:text-ellipsis placeholder-shown:whitespace-nowrap rounded-none border-0 bg-transparent dark:bg-transparent p-0 leading-6 text-[#111112] dark:text-[#f4f4f4] shadow-none focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0",
-                  mobile ? "min-h-[42px] py-[9px] text-[17px] placeholder:text-[#989d9d] dark:placeholder:text-[#adadad]" : "text-base placeholder:text-[#0007115e] dark:placeholder:text-[#adadad] md:text-[15px]",
+                  "block min-h-6 max-h-48 w-full min-w-0 resize-none overflow-y-auto placeholder-shown:overflow-hidden placeholder-shown:text-ellipsis placeholder-shown:whitespace-nowrap rounded-none border-0 bg-transparent dark:bg-transparent p-0 leading-6 text-foreground shadow-none focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0",
+                  "text-lg placeholder:text-muted-foreground", mobile && "min-h-[42px] py-[9px]",
                 )}
               />
             </div>
             {recordingBar && <DictationBar dictation={dictation} discard={discardDictation} sendColors={userColors} sendIcon={<Glyph name="send" size={22} weight="semibold" />} />}
             <div className={cn("absolute flex", recordingBar && "hidden", mobile ? "start-1.5 bottom-[5.75px]" : "start-3 bottom-3")}>
-              <Button type="button" title="添加文件" aria-label="添加文件" variant="quiet" size="icon" className={cn(glassPress, "size-8", mobile ? "text-[#101010] dark:text-[#f4f4f4]" : "text-[#111112] dark:text-[#f4f4f4]")} onClick={mobile ? openAddPanel : quick ? () => picker.current?.click() : onAttach}>
+              <Button type="button" title="添加文件" aria-label="添加文件" variant="quiet" size="icon" className={cn(glassPress, "size-8", "text-foreground")} onClick={mobile ? openAddPanel : quick ? () => picker.current?.click() : onAttach}>
                 {/* Desktop: the plus, 13 pt of ink centred on the composer. */}
                 {mobile ? <Glyph name="composer.plus" size={26} /> : <DesktopIcon name="plus" size={17.5} />}
               </Button>
@@ -201,19 +207,19 @@ export function Composer({ composer, dock, session, sideChat, mobile, historical
               {/* The send button takes this place once there is something to send. */}
               {!hasContent && !showStop && !dictationSending && (mobile
                 ? <Button type="button" title={stickers ? "键盘" : "表情包"} aria-label={stickers ? "键盘" : "表情包"} aria-expanded={stickers} data-testid="composer-stickers" variant="quiet" size="icon"
-                  className={cn(glassPress, "order-1 ms-0.5 me-0.5 size-8 text-[#101010] dark:text-[#f4f4f4]")}
+                  className={cn(glassPress, "order-1 ms-0.5 me-0.5 size-8 text-foreground")}
                   onClick={() => { if (stickers) input.current?.focus({ preventScroll: true }); else { stickerTray.open(); input.current?.blur(); } }}>
                   <Glyph name={stickers ? "keyboard" : "sticker"} size={26} /></Button>
                 : <StickerPopover open={stickers} onOpenChange={setStickers} beside={form} canSend={canSendSticker} send={sendSticker} notify={notify}
                   trigger={<Button type="button" title="表情包" aria-label="表情包" data-testid="composer-stickers" variant="quiet" size="icon"
-                    className={cn(glassPress, "order-1 ms-1 size-8 text-[#101010] dark:text-[#f4f4f4]")}>
+                    className={cn(glassPress, "order-1 ms-1 size-8 text-foreground")}>
                     <Glyph name="sticker" size={19} /></Button>} />)}
               <Button type="button" title={dictationLabel(dictation.phase)} aria-label={dictationLabel(dictation.phase)} aria-pressed={dictation.active}
                 data-testid="composer-dictation" data-dictation={dictation.phase} variant="quiet" size="icon"
                 aria-hidden={voiceCallActive || undefined} tabIndex={voiceCallActive ? -1 : undefined}
                 className={cn(glassPress, "size-8 motion-safe:transition-opacity motion-safe:duration-200", (voiceCallActive || dictationSending) && "pointer-events-none opacity-0",
-                  dictation.active && !dictationSending ? "text-[#ff3b30] motion-safe:animate-pulse dark:text-[#ff453a]"
-                    : mobile ? "text-[#101010] dark:text-[#f4f4f4]" : "text-[#111112] dark:text-[#f4f4f4]",
+                  dictation.active && !dictationSending ? "text-destructive motion-safe:animate-pulse"
+                    : "text-foreground",
                   dictation.phase === "finishing" && !dictationSending && "opacity-60")}
                 onClick={toggleDictation}>
                 {mobile ? <Glyph name="mic" size={26} /> : <DesktopIcon name="microphone" size={17.5} />}
@@ -284,7 +290,7 @@ export function Composer({ composer, dock, session, sideChat, mobile, historical
       </div>
       {mobile && <div data-sticker-tray="" inert={!stickers} style={{ "--tray": `${stickerTray.height}px` } as CSSProperties}
         className={cn("pointer-events-auto -mx-4 overflow-hidden", stickers ? "mt-2 h-[max(0px,calc(var(--tray)-var(--sprout-keyboard-height,0px)))]" : "h-0", stickerTray.moving && trayMotion)}>
-        {stickerTray.shown && <div className="h-(--tray) rounded-t-[26px] border-t border-black/6 bg-[#fcfcfc] dark:border-white/12 dark:bg-[#292929]">
+        {stickerTray.shown && <div className="h-(--tray) rounded-t-3xl border-t border-black/6 bg-popover dark:border-white/12">
           <StickerGrid mobile canSend={canSendSticker} send={sendSticker} notify={notify} />
         </div>}
       </div>}
@@ -379,19 +385,19 @@ function ComposerReference({ kind, author, text, picture, clear, mobile }: {
   const trailingClose = kind !== "feed_post";
   return (
     <div aria-label={options.label} role="group" data-slot={options.slot}
-      className={cn("min-w-0 rounded-[18px] bg-black/[0.05] px-3 pt-2 pb-2.5 dark:bg-white/[0.08]",
+      className={cn("min-w-0 rounded-2xl bg-black/[0.05] px-3 pt-2 pb-2.5 dark:bg-white/[0.08]",
         mobile ? "mx-[7px] mt-[7px] mb-2" : "mb-3", trailingClose && "relative pe-11", picture && "ps-[58px]")}>
-      {picture && <img src={picture} alt="" className="absolute start-[30px] top-1/2 max-h-9 max-w-9 -translate-1/2 rounded-[6px]" />}
+      {picture && <img src={picture} alt="" className="absolute start-[30px] top-1/2 max-h-9 max-w-9 -translate-1/2 rounded-md" />}
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <span className="truncate text-[12px] leading-4 text-[#65696d] dark:text-[#b7b9bc]">正在回复{author}</span>
+        <span className="truncate text-xs leading-4 text-muted-foreground">正在回复{author}</span>
         <Button type="button" variant="quiet" size="icon-xs" title="忽略引用" aria-label={`清除${options.label}`}
-          className={trailingClose ? "absolute end-0 top-1/2 size-11 -translate-y-1/2 bg-transparent text-[#111112] dark:text-[#f4f4f4]"
-            : "relative size-5 bg-white/75 text-[#111112] shadow-[0_2px_8px_#11111214] after:absolute after:-inset-1.5 dark:bg-white/12 dark:text-[#f4f4f4]"}
+          className={trailingClose ? "absolute end-0 top-1/2 size-11 -translate-y-1/2 bg-transparent text-foreground"
+            : "relative size-5 bg-white/75 text-foreground shadow-sm after:absolute after:-inset-1.5 dark:bg-white/12"}
           onClick={clear}>
           <Glyph name="close" size={trailingClose ? 18 : 12} />
         </Button>
       </div>
-      <p title={text} className="truncate text-[14px] leading-5 text-[#111112] dark:text-[#f4f4f4]">{text}</p>
+      <p title={text} className="truncate text-base leading-5 text-foreground">{text}</p>
     </div>
   );
 }

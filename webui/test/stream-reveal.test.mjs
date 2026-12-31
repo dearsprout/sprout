@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  advanceReveal, freshSegments, prepareChatMarkdownMapped, pruneReveals, revealEnd, revealFadeMs,
+  advanceReveal, expansionMs, freshSegments, prepareChatMarkdownMapped, pruneReveals, revealEnd, revealFadeMs,
 } from "../src/features/chat/stream-reveal.ts";
 
 // The renderer's preparation before it was mapped; the mapped one must produce exactly the same text.
@@ -65,4 +65,11 @@ test("mapped preparation matches the renderer's text and points at each original
     }
     assert.equal(mapped.offset(sample.length), mapped.text.length);
   }
+});
+
+test("long and many-line replies expand once with a bounded duration", () => {
+  assert.equal(expansionMs("字".repeat(239)), 0);
+  assert.ok(expansionMs("字".repeat(240)) > 800);
+  assert.ok(expansionMs("行\n".repeat(9)) > 0);
+  assert.equal(expansionMs("字".repeat(10000)), 2200);
 });

@@ -25,6 +25,11 @@ type Task struct {
 // Proposals describe a possible answer. They never grant execution rights.
 func Blueprint(a agent.Agent, t Task) (agent.Agent, agent.RunInput) {
 	a.Dynamic = nil
+	// Dispatch clears per-run overrides on pinned roles. Apply the observation
+	// policy to this private agent copy without changing the parent model.
+	if a.Model.Runtime == "builtin" && t.Thinking == llm.ThinkingDisabled {
+		a.Model.Thinking = t.Thinking
+	}
 	a.Budget = agent.Budget{MaxSteps: 1, MaxAttempts: 1}
 	if t.Timeout > 0 {
 		a.Model.Timeout = t.Timeout

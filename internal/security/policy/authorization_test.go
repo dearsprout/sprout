@@ -30,15 +30,15 @@ func TestWorkspaceReviewSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, part := range []string{"助理主目录下的 `workspace/` 和 `tmp/`", "只读取、不改动来源", "覆盖、移动或删除用户的文件或与本次请求无关的既有成果", "改动 `apps/`、`memory/`、人设文档", "其他写入，以及删除、安装、发布、发送或联网外发"} {
+	for _, part := range []string{"助理主目录下的 `workspace/` 和 `tmp/`", "只读取、不改动来源", "覆盖、移动或删除用户的文件或与本次请求无关的既有成果", "改动 `apps/`、`memory/`、人设文档", "影响相称且可恢复的常规本地步骤", "后台任务沿用原始用户请求的范围", "删除、覆盖重要原件、安装、发布、发送、上传", "要求起草不含发送", "付款、填写密码和账号变更须屏幕确认"} {
 		if !strings.Contains(principles, part) {
 			t.Errorf("missing policy boundary %q", part)
 		}
 	}
-	if strings.Count(options[0].Description, "在助理自己的工作目录内为最近请求做的过程写入") != 2 ||
-		!strings.Contains(options[0].Description, "其他写入、删除") ||
+	if !strings.Contains(options[0].Description, "在助理自己的工作目录内为最近请求做的过程写入") ||
+		!strings.Contains(options[0].Description, "必要且可恢复的常规本地写入") ||
 		!strings.Contains(options[1].Description, "叫停、要求不要改动") ||
-		!strings.Contains(options[2].Description, "工作目录内的过程写入除外") {
+		!strings.Contains(options[2].Description, "上述常规本地步骤除外") {
 		t.Fatal("inconsistent workspace decision criteria")
 	}
 	cfg := s.DefaultSecurityConfig().Approval

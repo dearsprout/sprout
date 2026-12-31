@@ -262,8 +262,8 @@ func TestProactivityObservationDedupAndGoalIdeaTransaction(t *testing.T) {
 	sqltest.Require(t, s.TickProactivityAt(ctx, []string{"fixture"}, time.Now().Add(48*time.Hour)))
 	due, err := s.Claim(ctx, "due", time.Minute)
 	sqltest.Require(t, err)
-	if due.Kind != "proactivity" || admittedDay(t, s) != "" {
-		t.Fatal("time alone must not create new ideas")
+	if due.Kind != "proactivity" || admittedDay(t, s) == "" {
+		t.Fatal("scheduled observation must reserve the new local day")
 	}
 }
 

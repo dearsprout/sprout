@@ -198,6 +198,6 @@ function RemoteKeyboard({ field, input, keyDown, compositionStart, compositionEn
 }) {
   return <textarea ref={field} tabIndex={-1} aria-label="远程网页输入" autoCapitalize="none" autoComplete="off"
     spellCheck={false} rows={1} defaultValue={caretAnchor}
-    className="pointer-events-none fixed top-0 left-1/2 size-px overflow-hidden border-0 p-0 text-[16px] opacity-0"
+    className="pointer-events-none fixed top-0 left-1/2 size-px overflow-hidden border-0 p-0 text-base opacity-0"
     onInput={input} onKeyDown={keyDown} onCompositionStart={compositionStart} onCompositionEnd={compositionEnd} onBlur={blur} />;
 }

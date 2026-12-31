@@ -547,7 +547,12 @@ func r18FixtureReply(t *testing.T, c r18Observation, system, body string) string
 		if c.ID == "03_new_value" {
 			text := "最少16批，最后一批编号11251—12000。"
 			empty.Opportunities = []proactivitydata.Opportunity{{Key: "r18-export-batches", Kind: "heads_up", Text: text, Reason: "独立的新导出算术需求", Evidence: []proactivitydata.Citation{{MessageID: c.Message.ID, Quote: c.Message.Text}}, ExpiresAt: at.Add(time.Hour)}}
-			empty.Ideas = []ideasdata.Proposal{{Key: "r18-export-reference", EvidenceMessageIDs: []string{c.Message.ID}, Detail: ideasdata.Detail{Summary: ideasdata.Summary{Category: "生活规划", Title: "导出批次计算", Summary: "12000条记录的批次和末批范围。", Kind: chatdata.SessionApp}, Preview: ideasdata.Preview{Title: "查看批次", Description: "给出计算结果。"}, Items: []ideasdata.Item{{ID: "result", Title: "批次计算", Summary: "批次和编号", Selectable: true}}}, Sections: map[string]string{"result": text}}}
+			// The search fixture stamps completion with wall time after the simulated observation.
+			deadline := time.Now().UTC().Add(72 * time.Hour)
+			if deadline.Before(at) {
+				deadline = at.Add(72 * time.Hour)
+			}
+			empty.Ideas = []ideasdata.Proposal{{Key: "r18-export-reference", EvidenceMessageIDs: []string{c.Message.ID}, Detail: ideasdata.Detail{Summary: ideasdata.Summary{ExpiresAt: &deadline, Category: "生活规划", Title: "导出批次计算", Summary: "12000条记录的批次和末批范围。", Kind: chatdata.SessionApp}, Preview: ideasdata.Preview{Title: "查看批次", Description: "给出计算结果。"}, Items: []ideasdata.Item{{ID: "result", Title: "批次计算", Summary: "批次和编号", Selectable: true}}}, Sections: map[string]string{"result": text}}}
 		}
 		return proactiveJSON(t, empty)
 	case system == ideaJob.ProactiveIdeaReviewPrompt(context.Background()):

@@ -17,16 +17,16 @@ import type { ServiceModels } from "./use-service-models";
 
 export type ModelPage = "serviceModels" | "modelRole" | "runtimes" | "modelAccount" | "newModelAccount";
 
-const muted = "text-[#676c6c] dark:text-[#adadad]";
-const footnote = "px-1 text-[13px] leading-[18px] text-stone-600 dark:text-[#adadad]";
-const problem = "px-1 text-[13px] leading-[18px] text-[#d9534f]";
-const rowBase = "flex min-h-[54px] w-full items-center justify-between gap-3 py-2 text-start text-[17px]";
-const actionRow = cn(rowBase, "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:outline-sky-400");
+const muted = "text-muted-foreground";
+const footnote = "px-1 text-sm text-muted-foreground";
+const problem = "px-1 text-sm text-destructive";
+const rowBase = "flex min-h-[54px] w-full items-center justify-between gap-3 py-2 text-start text-lg";
+const actionRow = cn(rowBase, "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:outline-sky-400");
 
 function Group({ title, notes = [], children }: { title: string; notes?: (string | undefined)[]; children: ReactNode }) {
   return <section aria-label={title} className="flex flex-col gap-2">
-    <h2 className="px-1 text-[15px] font-semibold">{title}</h2>
-    <div className="divide-y divide-black/8 overflow-hidden rounded-[21px] bg-white px-[18px] dark:divide-white/12 dark:bg-[#262626]">{children}</div>
+    <h2 className="settings-heading px-1 text-base font-semibold">{title}</h2>
+    <div className="divide-y divide-black/8 overflow-hidden settings-panel settings-list rounded-2xl bg-card px-[18px] dark:divide-white/12">{children}</div>
     {notes.filter(Boolean).map((note) => <p key={note} className={cn(footnote, "wrap-anywhere")}>{note}</p>)}
   </section>;
 }
@@ -41,7 +41,7 @@ function Row({ label, detail, children }: { label: string; detail?: string; chil
 function Label({ label, detail, grow, short }: { label: string; detail?: string; grow?: boolean; short?: boolean }) {
   return <span className={grow ? "min-w-0 flex-1" : "max-w-[65%] shrink-0"}>
     <span className="block wrap-anywhere">{label}</span>
-    {detail && <span className={cn("block text-[13px] leading-[18px]", short && "truncate", muted)}>{detail}</span>}
+    {detail && <span className={cn("block text-sm", short && "truncate", muted)}>{detail}</span>}
   </span>;
 }
 
@@ -58,9 +58,9 @@ function LinkRow({ label, detail, value, short, ...button }: { label: string; de
 
 function Field({ label, ...input }: { label: string } & ComponentProps<"input">) {
   return <label className="flex flex-col gap-0.5 py-2.5">
-    <span className={cn("text-[13px]", muted)}>{label}</span>
+    <span className={cn("text-sm", muted)}>{label}</span>
     <input autoComplete="off" autoCapitalize="none" spellCheck={false} {...input}
-      className="h-7 w-full min-w-0 bg-transparent text-[17px] outline-none placeholder:text-stone-400 disabled:opacity-50 dark:placeholder:text-[#7a7a7a]" />
+      className="h-7 w-full min-w-0 bg-transparent text-lg outline-none placeholder:text-stone-400 disabled:opacity-50 dark:placeholder:text-[#7a7a7a]" />
   </label>;
 }
 
@@ -151,7 +151,7 @@ function Runner({ id, label, detail, selected, saving, disabled, choose }: {
   return <button type="button" aria-pressed={selected} className={actionRow} disabled={disabled || (!choose && !selected)} data-runtime-choice={id}
     onClick={() => { if (!selected) choose?.(); }}>
     <Label grow label={label} detail={detail} />
-    {selected && (saving ? <span className={cn("text-[15px]", muted)}>正在保存…</span> : <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />)}
+    {selected && (saving ? <span className={cn("text-base", muted)}>正在保存…</span> : <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />)}
   </button>;
 }
 
@@ -230,18 +230,18 @@ function SpeechRole({ models, snapshot }: { models: ServiceModels; snapshot: Ser
       pending ? "首次准备期间继续使用原来的听写服务。可以离开本页，下载不会中断。" : undefined,
       local.selected ? undefined : "删除后再次使用时需要重新下载。常用词会保留。"]}>
       <div className="py-2">
-        <div className="flex min-h-[38px] items-center justify-between gap-3 text-[17px]">
+        <div className="flex min-h-[38px] items-center justify-between gap-3 text-lg">
           <Label label="Qwen3-ASR 0.6B" detail={local.diskBytes > 0 ? `占用 ${size.format(local.diskBytes / 1e9)}` : `需要下载 ${size.format(local.totalBytes / 1e9)}`} />
           <span role="status" className={cn("tabular-nums", muted)}>{local.selected || local.state === "ready" ? localSpeechText(local) : "未使用"}</span>
         </div>
         {local.selected && local.state === "downloading" && <span aria-hidden="true" className="my-1.5 block h-1 overflow-hidden rounded-full bg-black/8 dark:bg-white/12">
-          <span className="block h-full rounded-full bg-[#111112] dark:bg-[#f4f4f4]" style={{ width: `${Math.min(100, local.downloadedBytes / (local.totalBytes || 1) * 100)}%` }} />
+          <span className="block h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, local.downloadedBytes / (local.totalBytes || 1) * 100)}%` }} />
         </span>}
-        {local.selected && local.state === "failed" && <p className={cn("pb-1 text-[13px] leading-[18px]", problem, "px-0")}>{local.reason}</p>}
+        {local.selected && local.state === "failed" && <p className={cn("pb-1 text-sm", problem, "px-0")}>{local.reason}</p>}
       </div>
       {local.selected && local.state === "failed" && <button type="button" className={actionRow} disabled={models.busy}
         onClick={() => void models.changeLocalSpeech(api.retryLocalSpeech)}>重试</button>}
-      {!local.selected && <button type="button" className={cn(actionRow, "text-[#c02038] dark:text-[#ff5a66]")} disabled={models.busy} onClick={() => setDeleting(true)}>删除本机模型</button>}
+      {!local.selected && <button type="button" className={cn(actionRow, "text-destructive")} disabled={models.busy} onClick={() => setDeleting(true)}>删除本机模型</button>}
     </Group>}
     {local.selected && <form autoComplete="off" onSubmit={(event) => void add(event)}>
       <Group title="常用词" notes={["添加人名和术语，识别会更准。助理的名字和 Sprout 已自动包含。最多 32 个。"]}>
@@ -347,7 +347,7 @@ function Runtimes({ models, snapshot }: { models: ServiceModels; snapshot: Servi
         {roles && <Row label="正在用于"><span className="block truncate">{roles}</span></Row>}
       </Group>;
     })}
-    <Button type="button" variant="secondary" className="min-h-12 w-full rounded-full bg-white text-[17px] font-semibold dark:bg-[#262626]"
+    <Button type="button" variant="secondary" className="min-h-12 w-full rounded-full bg-card text-lg font-semibold"
       disabled={runtimesState === "reading"} onClick={() => void models.readRuntimes(true)}>
       {runtimesState === "reading" ? "正在检测…" : runtimesState === "failed" ? "检测失败，点按重试" : "重新检测"}
     </Button>
@@ -410,7 +410,7 @@ function RoleRow({ role, title, providers, accounts, busy, disabled, select }: {
       {!current ? <option value="" disabled>未配置</option> : !offered && <option value={current}>{role.modelId}（当前）</option>}
       <ProviderOptions choices={choices} />
     </OptionRow> : <Row label={label} detail={detail}>{role.modelId || "未配置"}</Row>}
-    {role.reason && <p className={cn("pb-3 text-[13px]", muted)}>{role.reason}</p>}
+    {role.reason && <p className={cn("pb-3 text-sm", muted)}>{role.reason}</p>}
   </div>;
 }
 
@@ -496,8 +496,8 @@ function Account({ account, providers, models, close }: { account: ModelAccount;
       </form>
       {notice && <p role={notice.ok ? "status" : "alert"} className={notice.ok ? footnote : problem}>{notice.text}</p>}
       <div className="flex flex-col gap-2">
-        <div className="rounded-[21px] bg-white px-[18px] dark:bg-[#262626]">
-          <button type="button" className={cn(actionRow, "text-[#c02038] dark:text-[#ff5a66]")} disabled={Boolean(roles) || saving || models.busy}
+        <div className="settings-panel settings-list rounded-2xl bg-card px-[18px]">
+          <button type="button" className={cn(actionRow, "text-destructive")} disabled={Boolean(roles) || saving || models.busy}
             onClick={() => setDeleting(true)}>删除提供商</button>
         </div>
         {roles && <p className={footnote}>先在「模型配置」中为{roles}改选其他提供商，再删除。</p>}
@@ -532,7 +532,7 @@ function Quota({ account }: { account: ModelAccount }) {
 
   if (!account.quota && !account.consoleUrl) return null;
   return <Group title="额度" notes={[account.quota ? undefined : "提供商未提供可读取额度的接口，请在控制台查看。"]}>
-    {quota?.status === "ok" ? accountQuota(quota).map((window) => <QuotaBar key={window.id} quota={window} />) : quota && <p className={cn("py-3 text-[15px]", muted)}>{quota.reason ?? "暂时无法读取额度。"}</p>}
+    {quota?.status === "ok" ? accountQuota(quota).map((window) => <QuotaBar key={window.id} quota={window} />) : quota && <p className={cn("py-3 text-base", muted)}>{quota.reason ?? "暂时无法读取额度。"}</p>}
     {account.quota && <button type="button" className={actionRow} disabled={loading} onClick={() => void load(true)}>{loading ? "正在读取额度…" : "刷新额度"}</button>}
     {account.consoleUrl && <a href={account.consoleUrl} target="_blank" rel="noopener noreferrer" className={actionRow}>打开提供商控制台</a>}
   </Group>;
@@ -564,7 +564,7 @@ function Usage({ account }: { account: string }) {
       <Row label="输出" detail={used.reasoningTokens ? `其中推理 ${compact.format(used.reasoningTokens)}` : undefined}>{compact.format(used.outputTokens)}</Row>
       {today && <Row label="今天">{compact.format(total(today))}</Row>}
       {used.models.length > 1 && used.models.map((model) => <Row key={model.id} label={model.id} detail={`调用 ${count.format(model.calls)} 次`}>{compact.format(total(model))}</Row>)}
-    </> : shown ? <p className={cn("py-4 text-[15px]", muted)}>这段时间没有文本调用记录。</p>
+    </> : shown ? <p className={cn("py-4 text-base", muted)}>这段时间没有文本调用记录。</p>
       : failed ? <button type="button" className={actionRow} onClick={() => setAttempt((value) => value + 1)}>暂时无法读取用量，点按重试</button>
       : <Loading label="正在读取用量" />}
   </Group>;

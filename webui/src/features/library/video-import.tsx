@@ -32,11 +32,11 @@ export function useVideoCapability(enabled: boolean) {
 
 export function ChatVideoImport({ sessionID, onImported, initialFile }: { sessionID?: string; onImported: () => void; initialFile?: File }) {
   const video = useVideoCapability(Boolean(sessionID));
-  if (!sessionID) return <p className="text-sm text-stone-600 dark:text-[#adadad]">打开会话后可添加视频。</p>;
+  if (!sessionID) return <p className="text-sm text-muted-foreground">打开会话后可添加视频。</p>;
   if (video.loading) return <Loading />;
   if (video.error) return <div className="flex flex-wrap items-start gap-2"><Failure message={video.error} />
     <Button type="button" variant="outline" onClick={video.reload}>重试读取视频能力</Button></div>;
-  if (!video.capability) return <p className="text-sm text-stone-600 dark:text-[#adadad]">当前服务未提供视频导入。</p>;
+  if (!video.capability) return <p className="text-sm text-muted-foreground">当前服务未提供视频导入。</p>;
   return <VideoImportControl key={sessionID} sessionID={sessionID} capability={video.capability} attachToChat onImported={onImported} initialFile={initialFile} />;
 }
 

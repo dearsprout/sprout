@@ -102,6 +102,8 @@ func (a *conversationRoutes) messages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var found []chatdata.Message
+	var eventCursor int64
+	hasEventCursor := false
 	if anchors, around := query["around"]; around {
 		if len(anchors) != 1 {
 			writeError(w, http.StatusBadRequest, "expected one history anchor")
@@ -114,6 +116,13 @@ func (a *conversationRoutes) messages(w http.ResponseWriter, r *http.Request) {
 		}
 		found, err = a.store.MessagesAround(r.Context(), id, anchor, limit)
 	} else {
+		// Read the cursor before the message snapshot so an event committed in between is never missed.
+		eventCursor, err = a.store.SessionEventCursor(r.Context(), id)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		hasEventCursor = true
 		found, err = a.store.Messages(r.Context(), id, limit)
 	}
 	if err != nil {
@@ -123,6 +132,9 @@ func (a *conversationRoutes) messages(w http.ResponseWriter, r *http.Request) {
 	if err := a.messageIcons(r.Context(), found); err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	if hasEventCursor {
+		w.Header().Set("X-Sprout-Event-Cursor", strconv.FormatInt(eventCursor, 10))
 	}
 	writeJSON(w, http.StatusOK, nonnil(found))
 }

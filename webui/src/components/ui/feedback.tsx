@@ -10,12 +10,12 @@ import type { ConnectionPhase } from "@/features/connection/use-connection-recov
 /** `retry` adds a button where there is no avatar to press for another try. */
 export function ConnectionLabel({ phase, panel = false, retry }: { phase: ConnectionPhase; panel?: boolean; retry?: () => void }) {
   const label = <p data-testid="sprout-reconnect-state" role="status"
-    className={panel ? "mt-1 flex items-center justify-center gap-1.5 text-[17px] leading-6" : "mt-1 text-center text-xs font-medium text-muted-foreground"}>
-    {panel && phase === "disconnected" && <ZapOff aria-hidden="true" className="size-[18px] text-[#d70015] dark:text-[#ff5a66]" strokeWidth={1.8} />}
+    className={panel ? "mt-1 flex items-center justify-center gap-1.5 text-lg leading-6" : "mt-1 text-center text-xs font-medium text-muted-foreground"}>
+    {panel && phase === "disconnected" && <ZapOff aria-hidden="true" className="size-[18px] text-destructive" strokeWidth={1.8} />}
     {phase === "reconnecting" ? "正在连接" : "已断开连接"}
   </p>;
   return retry ? <div className="flex flex-wrap items-center justify-center gap-x-3">{label}
-    <button type="button" aria-label="重试连接" onClick={retry} className="mt-1 text-[15px] leading-6 font-medium text-[#0264d4] dark:text-[#1493ff]">重试</button>
+    <button type="button" aria-label="重试连接" onClick={retry} className="mt-1 text-base leading-6 font-medium text-link">重试</button>
   </div> : label;
 }
 
@@ -29,12 +29,12 @@ export function PageLoadError({ title, message, prominent = false, retry, testID
 }) {
   return <div role="status" data-testid={testID} className={cn("flex flex-col items-center text-center", prominent ? "gap-[18px]" : "gap-4")}>
     <div className="flex flex-col items-center gap-3">
-      {title && <p className="text-[20px] leading-[25px] font-semibold">{title}</p>}
-      <p className={cn("text-[15px] leading-5", title ? "text-[#676c6c] dark:text-[#adadad]" : "")}>{message}</p>
+      {title && <p className="text-2xl leading-[25px] font-semibold">{title}</p>}
+      <p className={cn("text-base leading-5", title ? "text-muted-foreground" : "")}>{message}</p>
     </div>
     <button type="button" onClick={retry}
-      className={cn("rounded-full bg-[#101010] font-semibold text-white dark:bg-[#f4f4f4] dark:text-[#101010]",
-        prominent ? "h-[43px] px-[18px] text-[17px]" : "h-[35px] px-4 text-[15px]")}>重试</button>
+      className={cn("rounded-full bg-foreground font-semibold text-background",
+        prominent ? "h-[43px] px-[18px] text-lg" : "h-[35px] px-4 text-base")}>重试</button>
   </div>;
 }
 
@@ -62,8 +62,8 @@ export function Loading({ label, page = false, inline = false, className }: {
   useHandover(element);
   return (
     <div ref={element} role="status" aria-label={label ?? "正在加载"} data-placeholder=""
-      className={cn("sprout-late flex items-center justify-center gap-2 text-stone-600 dark:text-[#adadad]",
-        inline ? "text-sm" : "min-h-24 w-full flex-col text-[15px]", className)}>
+      className={cn("sprout-late flex items-center justify-center gap-2 text-muted-foreground",
+        inline ? "text-sm" : "min-h-24 w-full flex-col text-base", className)}>
       <LoaderCircle aria-hidden="true" className={cn("motion-safe:animate-spin", inline ? "size-4" : "size-6")} />
       {label}
     </div>

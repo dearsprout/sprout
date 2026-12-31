@@ -20,16 +20,16 @@ export function roleReady(settings: ServiceModelSettings, role: ServiceModelRole
 }
 
 const blank = { apiKey: "", name: "", baseUrl: "", models: "" };
-const muted = "text-[#676c6c] dark:text-[#adadad]";
+const muted = "text-muted-foreground";
 
 /**
  * First run without a model: pick an agent that is signed in on the service's computer, or a provider and its key.
  * The service then fills the other roles with that choice's preset models.
  */
-export function ModelSetupCard({ done }: { done: () => void }) {
-  return <div className="w-[min(100%,350px)] min-w-0 overflow-hidden rounded-[24px] border border-black/8 bg-white p-4 text-[#101010] shadow-[0_6px_24px_#0000000f] dark:border-white/10 dark:bg-[#232325] dark:text-[#f4f4f4] dark:shadow-none">
-    <h3 className="text-[17px] leading-[22px] font-semibold">配置模型</h3>
-    <p className={cn("mt-1 text-[13px] leading-[18px]", muted)}>{stored}</p>
+export function ModelSetupCard({ done }: { done: (snapshot?: ServiceModelSettings) => void }) {
+  return <div className="w-[min(100%,350px)] min-w-0 overflow-hidden rounded-3xl border border-border bg-card p-4 text-foreground shadow-[0_6px_24px_#0000000f] dark:shadow-none">
+    <h3 className="text-lg font-semibold">配置模型</h3>
+    <p className={cn("mt-1 text-sm", muted)}>{stored}</p>
     <ModelSetupForm role="main" action="开始使用" done={done} />
   </div>;
 }
@@ -41,8 +41,8 @@ export function ModelSetupSheet({ role, close, saved }: { role: ServiceModelRole
   const [saving, setSaving] = useState(false);
   const name = modelLabels[role];
   return <BottomSheet title={`配置${name}`} description={stored} form locked={saving} close={close} data-testid="model-setup-sheet">
-    <h2 aria-hidden="true" className="text-[22px] leading-7 font-bold">配置{name}</h2>
-    <p aria-hidden="true" className={cn("mt-1 text-[13px] leading-[18px]", muted)}>{stored}</p>
+    <h2 aria-hidden="true" className="text-2xl leading-7 font-bold">配置{name}</h2>
+    <p aria-hidden="true" className={cn("mt-1 text-sm", muted)}>{stored}</p>
     <ModelSetupForm role={role} action="保存" onSaving={setSaving} done={() => {
       close();
       saved(`已配置${name}`);
@@ -53,7 +53,7 @@ export function ModelSetupSheet({ role, close, saved }: { role: ServiceModelRole
 
 /** What can serve the role: signed-in agents, connections already added, and providers to add with a key. */
 export function ModelSetupForm({ role, action, done, onSaving }: {
-  role: ServiceModelRole; action: string; done: () => void; onSaving?: (saving: boolean) => void;
+  role: ServiceModelRole; action: string; done: (snapshot?: ServiceModelSettings) => void; onSaving?: (saving: boolean) => void;
 }) {
   const [settings, setSettings] = useState<ServiceModelSettings>();
   const [runtimes, setRuntimes] = useState<ModelRuntime[]>();
@@ -104,18 +104,20 @@ export function ModelSetupForm({ role, action, done, onSaving }: {
       // Another device may have changed the settings since this card was shown.
       const latest = await api.serviceModelSettings(signal);
       const { revision } = latest;
-      if (roleReady(latest, role)) return done();
+      if (roleReady(latest, role)) return done(latest);
+      let updated: ServiceModelSettings | undefined;
       if (choice.kind === "runtime") {
         const modelId = runtimes?.find(({ name }) => name === choice.id)?.models?.[0]?.id;
-        if (role === "main") await api.setOnboardingModel(revision, choice.id, signal);
-        else if (role === "image") await api.assignServiceModel(role, revision, { runtime: choice.id }, signal);
-        else await api.assignServiceModel(role as "background", revision, { runtime: choice.id, modelId }, signal);
-      } else if (provider && chosen) await api.setServiceModel(role, revision, provider.id, chosen, signal);
+        if (role === "main") updated = await api.setOnboardingModel(revision, choice.id, signal);
+        else if (role === "image") updated = await api.assignServiceModel(role, revision, { runtime: choice.id }, signal);
+        else updated = await api.assignServiceModel(role as "background", revision, { runtime: choice.id, modelId }, signal);
+      } else if (provider && chosen) updated = await api.setServiceModel(role, revision, provider.id, chosen, signal);
       else if (vendor) {
         const saved = await api.addModelAccount({
         revision, vendorId: vendor.id, apiKey: draft.apiKey.trim(),
         ...(vendor.custom && { name: draft.name.trim(), baseUrl: draft.baseUrl.trim(), protocol: "chat_completions" as const, models: names }),
         }, signal);
+        updated = saved.settings;
         // Added, but without a preset for this role: its models are now among the choices.
         if (!roleReady(saved.settings, role)) {
           setSettings(saved.settings);
@@ -125,7 +127,7 @@ export function ModelSetupForm({ role, action, done, onSaving }: {
           return setSaving(false);
         }
       }
-      done();
+      done(updated);
     } catch (error) {
       // 409: a model was configured somewhere else in the meantime.
       if (error instanceof APIError && error.status === 409) return done();
@@ -142,7 +144,7 @@ export function ModelSetupForm({ role, action, done, onSaving }: {
   return <form autoComplete="off" data-testid="onboarding-model-setup" onSubmit={(event) => void save(event)}
     className="min-w-0 text-start">
     {(!runtimes || agents.length > 0) && <Choices title="已登录的智能体">
-      {!runtimes ? <p role="status" className={cn("flex min-h-12 items-center gap-2 px-3.5 text-[15px]", muted)}><Spinner />正在检测</p>
+      {!runtimes ? <p role="status" className={cn("flex min-h-12 items-center gap-2 px-3.5 text-base", muted)}><Spinner />正在检测</p>
         : agents.map((agent) => <Option key={agent.name} title={runtimeName(agent.name, runtimes)} detail="使用已有的订阅" disabled={saving}
           selected={choice?.kind === "runtime" && choice.id === agent.name} pick={() => pick({ kind: "runtime", id: agent.name })} />)}
     </Choices>}
@@ -163,7 +165,7 @@ export function ModelSetupForm({ role, action, done, onSaving }: {
         <Entry label="密钥" type="password" autoComplete="new-password" placeholder={vendor?.keyHint ?? "从提供商控制台复制"} {...input("apiKey")} />
       </Option>)}
     </Choices>}
-    {failure && <p role="alert" className="mt-3 text-[13px] leading-[18px] text-[#c02038] dark:text-[#ff5a66]">{failure}</p>}
+    {failure && <p role="alert" className="mt-3 text-sm text-destructive">{failure}</p>}
     <button type="submit" disabled={!complete || saving} data-testid="onboarding-model-save" className={cn(sheetAction, "mt-4 w-full")}>
       {saving ? choice?.kind === "vendor" ? "正在验证密钥…" : "正在配置…" : action}
     </button>
@@ -176,10 +178,10 @@ const providerDetail = ({ id, models }: ModelProvider) =>
 function ModelPick({ models, value, disabled, change }: { models: { id: string }[]; value: string; disabled: boolean; change: (id: string) => void }) {
   const id = useId();
   return <div>
-    <label htmlFor={id} className={cn("mb-1 block text-[13px] leading-[18px]", muted)}>模型</label>
+    <label htmlFor={id} className={cn("mb-1 block text-sm", muted)}>模型</label>
     <span className="relative block">
       <select id={id} value={value} disabled={disabled} onChange={(event) => change(event.target.value)}
-        className="h-11 w-full min-w-0 appearance-none truncate rounded-[12px] border border-black/10 bg-white ps-3 pe-9 text-[16px] outline-none focus-visible:border-[#0264d4] focus-visible:ring-2 focus-visible:ring-[#0264d4]/20 dark:border-white/12 dark:bg-[#1c1c1e]">
+        className="h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-border bg-white ps-3 pe-9 text-base outline-none focus-visible:border-[#0264d4] focus-visible:ring-2 focus-visible:ring-[#0264d4]/20 dark:bg-[#1c1c1e]">
         {models.map((item) => <option key={item.id}>{item.id}</option>)}
       </select>
       <ChevronsUpDown aria-hidden="true" className={cn("pointer-events-none absolute end-3 top-3.5 size-4", muted)} />
@@ -194,8 +196,8 @@ const runtimeProblems: Record<string, string> = {
 
 function Choices({ title, children }: { title: string; children: ReactNode }) {
   return <fieldset className="mt-4 min-w-0">
-    <legend className={cn("mb-1.5 px-1 text-[13px] leading-[18px]", muted)}>{title}</legend>
-    <div className="divide-y divide-black/6 overflow-hidden rounded-[16px] bg-[#f4f4f5] dark:divide-white/8 dark:bg-white/6">{children}</div>
+    <legend className={cn("mb-1.5 px-1 text-sm", muted)}>{title}</legend>
+    <div className="divide-y divide-black/6 overflow-hidden rounded-xl bg-[#f4f4f5] dark:divide-white/8 dark:bg-white/6">{children}</div>
   </fieldset>;
 }
 
@@ -204,10 +206,10 @@ function Option({ title, detail, selected, disabled, pick, children }: {
 }) {
   return <div className="min-w-0">
     <button type="button" aria-pressed={selected} disabled={disabled} onClick={() => { if (!selected) pick(); }}
-      className="flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-inset disabled:opacity-60">
+      className="flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-60">
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] leading-[21px]">{title}</span>
-        {detail && <span className={cn("block text-[13px] leading-[17px]", muted)}>{detail}</span>}
+        <span className="block truncate text-base leading-[21px]">{title}</span>
+        {detail && <span className={cn("block text-sm leading-[17px]", muted)}>{detail}</span>}
       </span>
       <span aria-hidden="true" className={cn("grid size-[22px] shrink-0 place-items-center rounded-full transition-colors",
         selected ? "bg-[#0264d4] text-white" : "border-[1.5px] border-black/18 dark:border-white/25")}>
@@ -220,8 +222,8 @@ function Option({ title, detail, selected, disabled, pick, children }: {
 function Entry({ label, ...props }: { label: string } & React.ComponentProps<"input">) {
   const id = useId();
   return <div>
-    <label htmlFor={id} className={cn("mb-1 block text-[13px] leading-[18px]", muted)}>{label}</label>
+    <label htmlFor={id} className={cn("mb-1 block text-sm", muted)}>{label}</label>
     <input id={id} spellCheck={false} autoCapitalize="none" {...props}
-      className="h-11 w-full min-w-0 rounded-[12px] border border-black/10 bg-white px-3 text-[16px] outline-none placeholder:text-[#8a8f8f] focus-visible:border-[#0264d4] focus-visible:ring-2 focus-visible:ring-[#0264d4]/20 dark:border-white/12 dark:bg-[#1c1c1e]" />
+      className="h-11 w-full min-w-0 rounded-xl border border-border bg-white px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-[#0264d4] focus-visible:ring-2 focus-visible:ring-[#0264d4]/20 dark:bg-[#1c1c1e]" />
   </div>;
 }

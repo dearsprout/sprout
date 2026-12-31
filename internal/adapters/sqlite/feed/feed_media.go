@@ -29,14 +29,14 @@ func (s *FeedStore) SaveFeedImage(ctx context.Context, work workdata.Work, image
 	return id, err
 }
 
-func (s *FeedStore) FeedImage(ctx context.Context, id string) (publicwebcontract.Image, error) {
+func (s *FeedStore) FeedImage(ctx context.Context, id string, index int) (publicwebcontract.Image, error) {
 	var picture publicwebcontract.Image
 	err := s.Pool.QueryRowContext(ctx, `SELECT i.media_type,i.content FROM feed_images i JOIN (
-		SELECT editorial_json->>'coverId' AS cover FROM active_feed_posts WHERE post_id=?1
+		SELECT editorial_json AS cover FROM active_feed_posts WHERE post_id=?1
 		UNION ALL
-		SELECT r.editorial_json->>'coverId' FROM feed_continuation_receipts r JOIN feed_continuation_batches b USING(batch_id)
+		SELECT r.editorial_json FROM feed_continuation_receipts r JOIN feed_continuation_batches b USING(batch_id)
 		WHERE r.post_id=?1 AND b.expires_at>utc_now() AND `+transaction.FeedWirePostVisible+`
 			AND NOT EXISTS (SELECT 1 FROM active_feed_posts p WHERE p.post_id=r.post_id)
-	) visible ON visible.cover=i.image_id`, id).Scan(&picture.MediaType, &picture.Data)
+	) visible ON i.image_id=CASE ?2 WHEN 0 THEN visible.cover->>'coverId' WHEN 1 THEN json_extract(visible.cover,'$.extraImageIds[0]') WHEN 2 THEN json_extract(visible.cover,'$.extraImageIds[1]') END`, id, index).Scan(&picture.MediaType, &picture.Data)
 	return picture, transaction.Missing(err)
 }

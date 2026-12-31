@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	files "github.com/dearsprout/sprout/internal/capabilities/sandbox/files"
 	"github.com/dearsprout/sprout/internal/features/identity"
 	data "github.com/dearsprout/sprout/internal/features/identity/contract"
 	assistantdata "github.com/dearsprout/sprout/internal/features/roles/contract"
@@ -42,14 +43,17 @@ type ImageService interface {
 type AvatarModel func(ctx context.Context, inspection bool, task observation.Task) (string, error)
 
 type Avatars struct {
-	worker    sync.Mutex
-	videos    VideoService
-	frame     FirstFrame
-	store     avatarStore
-	assets    identity.MediaService
-	documents *identity.Documents
-	images    ImageService
-	observe   AvatarModel
+	worker                     sync.Mutex
+	workspace                  files.Service
+	descriptionMu              sync.Mutex
+	describedPath, description string
+	videos                     VideoService
+	frame                      FirstFrame
+	store                      avatarStore
+	assets                     identity.MediaService
+	documents                  *identity.Documents
+	images                     ImageService
+	observe                    AvatarModel
 }
 
 type recentCandidate struct {
@@ -79,7 +83,7 @@ func (r *Tools) RegisterAvatar(assets identity.MediaService, documents *identity
 	if !ok || assets == nil {
 		return nil
 	}
-	a := &Avatars{store: store, assets: assets, documents: documents, images: images, observe: observe, videos: videos, frame: frame}
+	a := &Avatars{workspace: r.Workspace, store: store, assets: assets, documents: documents, images: images, observe: observe, videos: videos, frame: frame}
 	request := rttool.Field{Name: "user_request", Kind: "string", Required: true, Schema: map[string]any{"type": "string", "minLength": 1, "maxLength": 4000}}
 	for _, entry := range []assistantdata.Entry{
 		assistantdata.MakeEntry("avatar.create", "tools/avatar-create", tooldata.Use(tooldata.Change, tooldata.Foreground, tooldata.Deferred, 10*time.Minute, tooldata.Show(tooldata.Plain, "正在设计形象", tooldata.Generic, "creating_image")).Needs(tooldata.Avatar), []rttool.Field{
@@ -154,8 +158,9 @@ func (a *Avatars) get(ctx context.Context, _ assistantdata.Invocation, _ rttool.
 	}
 	result := struct {
 		avatarStatus
+		currentAppearance
 		Candidates []recentCandidate `json:"candidates"`
-	}{a.report(ctx, state), make([]recentCandidate, 0, len(items))}
+	}{a.report(ctx, state), a.appearance(ctx, state, items), make([]recentCandidate, 0, len(items))}
 	for _, c := range items {
 		result.Candidates = append(result.Candidates, recentCandidate{c.CandidateInfo, c.CreatedAt, state.Job != nil && state.Job.CandidateID == c.ID})
 	}

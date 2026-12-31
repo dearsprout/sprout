@@ -21,7 +21,7 @@ export function GlassIcon({ label, icon: Icon, iconSize = 22, glyph, glyphSize =
 }) {
   return (
     <Button type="button" variant="glass" aria-label={label} title={title} aria-expanded={expanded} disabled={!action} onClick={action}
-      onPointerDown={tapHaptic} className={cn("size-11 bg-white/60 dark:bg-[#262626]/60 p-0 text-[#101010] dark:text-[#f4f4f4]", className)}>
+      onPointerDown={tapHaptic} className={cn("size-11 bg-card/60 p-0 text-foreground", className)}>
       {glyph ? <Glyph name={glyph} size={glyphSize} /> : Icon && <Icon aria-hidden="true" className="size-(--icon-size)!" style={{ "--icon-size": `${iconSize}px` } as CSSProperties} strokeWidth={1.7} />}
     </Button>
   );

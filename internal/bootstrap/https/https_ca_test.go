@@ -181,3 +181,36 @@ func TestHTTPSPrivateCA(t *testing.T) {
 		})
 	}
 }
+
+func TestHTTPSCustomHostConstraint(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	custom := net.ParseIP("30.12.34.56")
+	ca, err := newLocalCA("custom-30x", now, custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := ca.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := parseLocalCA(raw, now)
+	if err != nil {
+		t.Fatalf("parseLocalCA rejected custom host CA: %v", err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(parsed.cert)
+	s := leafIssuer{ca: parsed}
+	leaf, err := s.certificate(custom, now)
+	if err != nil {
+		t.Fatalf("certificate for 30.12.34.56: %v", err)
+	}
+	if _, err := leaf.Leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: "30.12.34.56", CurrentTime: now}); err != nil {
+		t.Fatalf("verify 30.12.34.56: %v", err)
+	}
+	if _, err := s.certificate(net.ParseIP("30.12.34.57"), now); err == nil {
+		t.Fatal("other 30.x host unexpectedly permitted")
+	}
+	if _, err := s.certificate(net.ParseIP("8.8.8.8"), now); err == nil {
+		t.Fatal("public IP unexpectedly permitted")
+	}
+}

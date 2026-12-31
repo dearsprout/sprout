@@ -6,9 +6,9 @@ import { useCanvasDim } from "@/lib/canvas";
 import { tapHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
-export const pressMenuPanel = "sprout-menu z-[62] min-w-40 rounded-[22px] border border-black/10 bg-white/95 p-1.5 text-[15px] text-[#101010] shadow-xl backdrop-blur-lg dark:border-white/14 dark:bg-[#262626]/95 dark:text-[#f4f4f4]";
-export const pressMenuRow = "flex min-h-11 cursor-default items-center gap-3 rounded-xl px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-stone-100 dark:data-[highlighted]:bg-[#2c2c2e]";
-export const pressMenuDestructive = "text-rose-700 dark:text-rose-300";
+export const pressMenuPanel = "sprout-menu z-[62] min-w-40 rounded-2xl border border-black/10 bg-card/95 p-1.5 text-base text-foreground shadow-xl backdrop-blur-lg dark:border-white/14";
+export const pressMenuRow = "flex min-h-11 cursor-default items-center gap-3 rounded-xl px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted";
+export const pressMenuDestructive = "text-destructive";
 /** For the pressed element: a long press selects no text and shows no system preview. */
 export const pressable = "select-none [-webkit-touch-callout:none]";
 
@@ -178,7 +178,7 @@ export function PressMenu({ label, items, lift = "card", onPress, onDrag, disabl
           style: { translate: `0 ${shift}px`, transformOrigin: lifted.end ? "top right" : "top left" } as CSSProperties,
           onCloseAutoFocus: (event: Event) => event.preventDefault(),
         } : undefined)}
-        className={cn(pressMenuPanel, lifted && "z-[72] min-w-[232px] rounded-[26px] text-[17px] leading-[22px] motion-safe:transition-[translate] motion-safe:duration-[260ms] motion-safe:ease-[cubic-bezier(0.25,1,0.5,1)]")}>
+        className={cn(pressMenuPanel, lifted && "z-[72] min-w-[232px] rounded-3xl text-lg motion-safe:transition-[translate] motion-safe:duration-[260ms] motion-safe:ease-[cubic-bezier(0.25,1,0.5,1)]")}>
         {items}
       </ContextMenu.Content>
     </ContextMenu.Portal>
@@ -238,13 +238,13 @@ function LiftedElement({ lifted: { source, row, card, end }, lift, open, menu, p
         !open && "opacity-0")} />
     <div aria-hidden="true" inert style={{ left: card.left, top: card.top, width: card.width, height: card.height, translate: `0 ${target.y}px`, scale: String(target.scale), transformOrigin: end ? "top right" : "top left" }}
       className={cn("pointer-events-none fixed z-[71] motion-safe:transition-[translate,scale,background-color] motion-safe:duration-[260ms] motion-safe:ease-[cubic-bezier(0.25,1,0.5,1)]",
-        lift !== "tile" && cn("overflow-hidden", lift === "capsule" ? "rounded-full" : "rounded-[24px]",
-          open ? "bg-[#fcfcfc] dark:bg-[#292929]" : "bg-transparent"))}>
+        lift !== "tile" && cn("overflow-hidden", lift === "capsule" ? "rounded-full" : "rounded-3xl",
+          open ? "bg-popover" : "bg-transparent"))}>
       <div ref={holder} style={{ marginInlineStart: row.left - card.left }} />
     </div>
   </div>, document.body);
 }
 
 export function PressMenuDivider() {
-  return <ContextMenu.Separator className="mx-2 my-1 h-px bg-stone-200 dark:bg-[#3a3a3a]" />;
+  return <ContextMenu.Separator className="mx-2 my-1 h-px bg-secondary" />;
 }

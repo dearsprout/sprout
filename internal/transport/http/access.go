@@ -17,6 +17,7 @@ import (
 )
 
 const accessCookie = "__Host-sprout-access"
+const plainAccessCookie = "sprout-access"
 const accessDuration = 12 * time.Hour
 const accessRefreshInterval = 5 * time.Minute
 const accessPath = "/_sprout/access"
@@ -41,8 +42,26 @@ func (a *wanAccess) signature(expires string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+func requestIsHTTPS(r *http.Request) bool {
+	return r.TLS != nil || verifiedOrigin(r) != ""
+}
+
+func expectedOrigin(r *http.Request) string {
+	if origin := verifiedOrigin(r); origin != "" {
+		return origin
+	}
+	if r.TLS != nil {
+		return "https://" + r.Host
+	}
+	return "http://" + r.Host
+}
+
 func (a *wanAccess) cookieDeadline(request *http.Request, now time.Time) (time.Time, bool) {
-	cookie, err := request.Cookie(accessCookie)
+	name := accessCookie
+	if !requestIsHTTPS(request) {
+		name = plainAccessCookie
+	}
+	cookie, err := request.Cookie(name)
 	if err != nil {
 		return time.Time{}, false
 	}
@@ -72,18 +91,22 @@ func (a *wanAccess) authorized(w http.ResponseWriter, r *http.Request, now time.
 	}
 	if (haveSession && !deadline.After(now.Add(accessDuration-accessRefreshInterval))) ||
 		(!haveSession && bearer && initialPage(r)) {
-		a.setSession(w, now)
+		a.setSession(w, requestIsHTTPS(r), now)
 	}
 	return true
 }
 
-func (a *wanAccess) setSession(w http.ResponseWriter, now time.Time) {
+func (a *wanAccess) setSession(w http.ResponseWriter, secure bool, now time.Time) {
 	deadline := now.Add(accessDuration).Truncate(time.Second)
 	expires := strconv.FormatInt(deadline.Unix(), 10)
+	name := accessCookie
+	if !secure {
+		name = plainAccessCookie
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.SetCookie(w, &http.Cookie{
-		Name: accessCookie, Value: expires + "." + a.signature(expires), Path: "/",
-		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Name: name, Value: expires + "." + a.signature(expires), Path: "/",
+		Secure: secure, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Expires: deadline, MaxAge: int(accessDuration.Seconds()),
 	})
 }
@@ -106,7 +129,7 @@ func (a *wanAccess) exchange(w http.ResponseWriter, r *http.Request, now time.Ti
 		return
 	}
 	origin, present := singleHeader(r, "Origin")
-	if !present || origin != verifiedOrigin(r) {
+	if !present || !strings.EqualFold(origin, expectedOrigin(r)) {
 		writeError(w, http.StatusForbidden, statusCodes[http.StatusForbidden])
 		return
 	}
@@ -133,7 +156,7 @@ func (a *wanAccess) exchange(w http.ResponseWriter, r *http.Request, now time.Ti
 		writeAccessPage(w, http.StatusUnauthorized)
 		return
 	}
-	a.setSession(w, now)
+	a.setSession(w, requestIsHTTPS(r), now)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -144,7 +167,7 @@ func removeAccessCookie(r *http.Request) {
 	cookies := r.Cookies()
 	r.Header.Del("Cookie")
 	for _, cookie := range cookies {
-		if cookie.Name != accessCookie {
+		if cookie.Name != accessCookie && cookie.Name != plainAccessCookie {
 			r.AddCookie(cookie)
 		}
 	}

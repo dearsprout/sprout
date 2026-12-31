@@ -40,7 +40,7 @@ func SnapshotFeedInputs(ctx context.Context, tx *common.Tx, trigger string) ([]f
 	}
 	// Match the published title within its run: a rejected draft can shift
 	// positions. Include the entire last day even when it exceeds 32 posts.
-	rows, err := tx.QueryContext(ctx, `SELECT p.title,COALESCE(p.category,''),COALESCE(p.source_url,''),p.published_at,p.body,COALESCE(p.editorial_json->'$.sources','[]'),
+	rows, err := tx.QueryContext(ctx, `SELECT EXISTS(SELECT 1 FROM feed_post_reads r WHERE r.post_id=p.post_id),p.title,COALESCE(p.category,''),COALESCE(p.source_url,''),p.published_at,p.body,COALESCE(p.editorial_json->'$.sources','[]'),
 		`+transaction.FeedPostTopic+`
 		FROM active_feed_posts p WHERE p.origin='generated' ORDER BY p.published_at DESC,p.post_id DESC
 		LIMIT max(32,(SELECT count(*) FROM active_feed_posts WHERE origin='generated'
@@ -50,7 +50,7 @@ func SnapshotFeedInputs(ctx context.Context, tx *common.Tx, trigger string) ([]f
 	}
 	coverage, err = common.CollectRows(rows, func(row common.Scanner) (feeddata.Coverage, error) {
 		var item feeddata.Coverage
-		err := row.Scan(&item.Title, &item.Category, &item.SourceURL, common.TimeInto(&item.PublishedAt), &item.Body, common.JsonInto(&item.Sources), &item.Topic)
+		err := row.Scan(&item.Seen, &item.Title, &item.Category, &item.SourceURL, common.TimeInto(&item.PublishedAt), &item.Body, common.JsonInto(&item.Sources), &item.Topic)
 		if parsed, parseErr := url.Parse(item.SourceURL); parseErr == nil {
 			parsed.RawQuery, parsed.Fragment, parsed.ForceQuery = "", "", false
 			item.SourceURL = parsed.String()

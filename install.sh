@@ -136,9 +136,44 @@ EOF
     chmod 755 "$tmp/sprout"
     info=$("$tmp/sprout" version --json)
     case "$info" in *"\"version\":\"$release\""*) ;; *) fail '程序版本不匹配。' ;; esac
+    if [ -z "$listen" ] && [ "$yes" = no ] && ( : </dev/tty ) 2>/dev/null; then
+        printf '\n选择监听方式（非本机监听默认开启密钥登录）：\n' >/dev/tty
+        choices=$("$tmp/sprout" interfaces --port 8780 2>/dev/null || printf '127.0.0.1:8780\t仅本机\n0.0.0.0:8780\t全部 IPv4 网口\n')
+        idx=0
+        printf '%s\n' "$choices" | while IFS="$(printf '\t')" read -r addr desc; do
+            [ -n "$addr" ] || continue
+            idx=$((idx+1))
+            printf '  [%d] %-24s %s\n' "$idx" "$addr" "$desc" >/dev/tty
+        done
+        printf '请输入编号（默认 1，也可直接输入 IP:端口）[1]: ' >/dev/tty
+        if IFS= read -r pick </dev/tty && [ -n "$pick" ]; then
+            case "$pick" in
+                *[!0-9]*) listen=$pick ;;
+                *)
+                    picked=$(printf '%s\n' "$choices" | awk -F'\t' -v n="$pick" 'NR==n {print $1}')
+                    [ -n "$picked" ] && listen=$picked || fail '编号无效。' ;;
+            esac
+        fi
+    fi
     if [ -n "$listen" ]; then "$tmp/sprout" init-listen "$listen"; fi
     ln "$tmp/sprout" "$bin" || fail '安装位置已被占用。'
     printf 'Sprout %s 已安装到 %s\n' "$release" "$bin"
+    if [ -n "$listen" ]; then
+        case "$listen" in
+            127.0.0.1:*|localhost:*|'[::1]':*) ;;
+            *)
+                if ( : </dev/tty ) 2>/dev/null; then
+                    printf '非本机监听默认需要访问令牌，正在生成（仅显示一次，请妥善保存）：\n' >/dev/tty
+                    if ! "$bin" access-token --json=false >/dev/tty; then
+                        printf '访问令牌已存在或未能自动生成，如需查看/重置请运行 sprout access-token [rotate]。\n' >/dev/tty
+                    fi
+                    printf '提示：在 iOS/macOS 客户端使用访问令牌时，建议运行 sprout https enable 开启内置 HTTPS。\n' >/dev/tty
+                else
+                    printf '非本机监听默认需要访问令牌，请在交互式终端运行 sprout access-token 生成后再启动（或设置 settings.auth: off）。\n'
+                    start=no
+                fi ;;
+        esac
+    fi
     case ":$PATH:" in
         *":$dir:"*) ;;
         *) quoted=$(printf '%s' "$dir" | sed "s/'/'\\\\\\\\''/g")

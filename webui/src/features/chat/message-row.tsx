@@ -25,6 +25,7 @@ import { AttachmentButton, QuickReplies, ReferenceCard, AppCard } from "./messag
 import type { MessageLayout } from "./message-layout";
 import { hasReveal, LiveReplyText } from "./live-reply";
 import { MessageMarkdown } from "./message-markdown";
+import { inlineActions } from "./message-menu-layout";
 import { MessageMenu } from "./message-menu";
 import { MessageReactionPicker, MoreReactions, quickReactions } from "./message-reaction";
 import { PictureChoices } from "./picture-choices";
@@ -45,7 +46,7 @@ const ownTouch = "a,input,select,textarea,[contenteditable]";
 
 type ReplySwipe = { pointerId: number; x: number; y: number; dragging: boolean };
 
-const reactionBadgeClass = "absolute end-1.5 -bottom-3.5 inline-flex h-[26px] min-w-[27px] items-center justify-center rounded-full border-2 border-[#fcfcfc] bg-[#eaeaec] px-[3px] text-[13px] leading-none max-md:border-[#f8f8f8] dark:border-[#171717] dark:bg-[#2c2c2e]";
+const reactionBadgeClass = "absolute end-1.5 -bottom-3.5 inline-flex h-[26px] min-w-[27px] items-center justify-center rounded-full border-2 border-[#fcfcfc] bg-secondary px-[3px] text-sm leading-none max-md:border-[#f8f8f8] dark:border-[#171717]";
 
 /** Assistant messages leave this much of the line free. */
 export function assistantBubbleWidth(mobile: boolean) {
@@ -141,6 +142,8 @@ export const MessageRow = memo(function MessageRow({
   const [copyError, setCopyError] = useState(false);
   const [reactionError, setReactionError] = useState(false);
   const [allReactions, setAllReactions] = useState(false);
+  const actionBar = useRef<HTMLDivElement>(null);
+  const [inline, setInline] = useState<ReturnType<typeof inlineActions>>();
   const menuLeads = useRef(false);
   const swipe = useRef<ReplySwipe>(undefined);
   const swipeIcon = useRef<SVGSVGElement>(null);
@@ -284,16 +287,17 @@ export const MessageRow = memo(function MessageRow({
     if (dx >= 52 && dx > Math.abs(event.clientY - touch.y) * 1.3) onReply?.(onlyPage);
   }
 
+  const copyValue = onlyCard && menuCard?.kind === "app" ? menuCard.title : plainText;
   async function copy() {
-    const done = await copyPlainText(plainText);
+    const done = await copyPlainText(copyValue);
     setCopied(done);
     setCopyError(!done);
   }
 
   // Desktop hover actions beside the bubble, centred on it: your messages show 更多 · 复制 · 回复
-  // on the left, the assistant's show 表态 · 回复 · 更多 on the right. 更多 and a right click list all of them.
-  const actionButton = "size-7 rounded-full text-[#686a6d] hover:bg-black/5 hover:text-[#111112] dark:text-[#adadad] dark:hover:bg-white/10 dark:hover:text-[#f4f4f4]";
-  const copyButton = onlyPage?.kind !== "sticker" && plainText.trim() && (
+  // on the left, the assistant's show 表态 · 回复 · 更多 on the right. Only a right click always lists all actions.
+  const actionButton = "size-7 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground";
+  const copyButton = onlyPage?.kind !== "sticker" && copyValue.trim() && (
     <Button type="button" variant="quiet" size="icon" className={actionButton} aria-label="复制消息" title={copied ? "已复制" : "复制"} onClick={() => void copy()}>
       <Glyph name="copy" size={18} />
     </Button>
@@ -303,9 +307,9 @@ export const MessageRow = memo(function MessageRow({
       <Glyph name="reply" size={18} />
     </Button>
   );
-  const menuItems = (menu: MenuParts) => <DesktopMessageItems menu={menu} time={message.createdAt} reaction={userReaction}
-    react={onReact && ((emoji) => void onReact(emoji).then(() => setReactionError(false), () => setReactionError(true)))} moreReactions={() => setAllReactions(true)}
-    reply={onReply && (() => { menuLeads.current = true; onReply(onlyPage); })} copy={onlyPage?.kind !== "sticker" && plainText.trim() ? () => void copy() : undefined}
+  const menuItems = (menu: MenuParts, omit?: typeof inline) => <DesktopMessageItems menu={menu} time={message.createdAt} reaction={userReaction}
+    react={omit?.react ? undefined : onReact && ((emoji) => void onReact(emoji).then(() => setReactionError(false), () => setReactionError(true)))} moreReactions={() => setAllReactions(true)}
+    reply={omit?.reply ? undefined : onReply && (() => { menuLeads.current = true; onReply(onlyPage); })} copy={!omit?.copy && onlyPage?.kind !== "sticker" && copyValue.trim() ? () => void copy() : undefined}
     stickers={stickers} onFavorite={onFavorite} addSticker={addSticker} remove={onDelete && (() => { menuLeads.current = true; onDelete(); })} />;
   /** After 回复 and 删除 the focus belongs to the composer or the dialog. */
   const returnMenuFocus = (event: Event) => {
@@ -313,28 +317,28 @@ export const MessageRow = memo(function MessageRow({
     menuLeads.current = false;
   };
   const moreMenu = (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root modal={false} onOpenChange={(open) => { if (open) setInline(inlineActions(actionBar.current)); }}>
       <DropdownMenu.Trigger asChild>
-        <Button type="button" variant="quiet" size="icon" className={cn(actionButton, "data-[state=open]:bg-black/5 dark:data-[state=open]:bg-white/10")} aria-label="更多选项" title="更多选项">
+        <Button type="button" variant="quiet" size="icon" className={cn(actionButton, "data-[state=open]:bg-accent")} aria-label="更多选项" title="更多选项">
           <Glyph name="more" size={18} />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content side="bottom" align={own ? "start" : "end"} sideOffset={4} collisionPadding={8} aria-label="消息操作" className={desktopMenuPanel}
-          onCloseAutoFocus={returnMenuFocus}>{menuItems(DropdownMenu)}</DropdownMenu.Content>
+          onCloseAutoFocus={returnMenuFocus}>{menuItems(DropdownMenu, inline)}</DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
   const desktopActions = !mobile && (
     <div className="relative w-0 shrink-0 self-center">
-      <div data-testid="message-actions" onMouseDown={(event) => { if (event.button === 0) event.preventDefault(); }}
+      <div ref={actionBar} data-testid="message-actions" onMouseDown={(event) => { if (event.button === 0) event.preventDefault(); }}
         className={cn("pointer-events-none absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-0 opacity-0 motion-safe:transition-opacity motion-safe:duration-100",
           "group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 has-[[data-state=open]]:pointer-events-auto has-[[data-state=open]]:opacity-100",
-          own ? "end-2" : "start-2")}>
+          own ? "end-1.5" : "start-1.5")}>
         {/* What the width of the message list leaves room for: both actions, only 回复, or only 更多, which has them all. */}
         {own
-          ? <>{moreMenu}<span className={roomForTwo}>{copyButton}</span><span className={roomForOne}>{replyButton}</span></>
-          : <>{onReact && <span className={roomForTwo}><MessageReactionPicker key={sessionID} selected={userReaction} onReact={onReact} /></span>}<span className={roomForOne}>{replyButton}</span>{moreMenu}</>}
+          ? <>{moreMenu}<span data-inline-action="copy" className={roomForTwo}>{copyButton}</span><span data-inline-action="reply" className={roomForOne}>{replyButton}</span></>
+          : <>{onReact && <span data-inline-action="react" className={roomForTwo}><MessageReactionPicker key={sessionID} selected={userReaction} onReact={onReact} /></span>}<span data-inline-action="reply" className={roomForOne}>{replyButton}</span>{moreMenu}</>}
       </div>
     </div>
   );
@@ -345,8 +349,8 @@ export const MessageRow = memo(function MessageRow({
     return (
       <article id={`message-${message.id}`} tabIndex={-1} data-testid={`message-deleted-${message.id}`} data-reply-highlighted={replyHighlighted || undefined} data-search-highlighted={searchHighlighted || undefined}
         aria-label={own ? "你" : assistant}
-        className="flex scroll-m-32 flex-col items-end rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 dark:focus-visible:outline-sky-400">
-        <p className={cn("rounded-full border border-[#e6e6e6] px-3.5 py-2 text-[13px] leading-4 text-[#676c6c] dark:border-[#2a2a2a] dark:text-[#adadad]", halo)}>消息已删除</p>
+        className="flex scroll-m-32 flex-col items-end rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 dark:focus-visible:outline-sky-400">
+        <p className={cn("rounded-full border border-border px-3.5 py-2 text-sm leading-4 text-muted-foreground", halo)}>消息已删除</p>
       </article>
     );
   }
@@ -386,9 +390,8 @@ export const MessageRow = memo(function MessageRow({
         event.stopPropagation();
       } : undefined}
       className={cn(
-        "relative flex min-w-0 flex-col gap-1.5 text-[16px] leading-[22px] wrap-anywhere [&>*+[data-card]]:mt-1.5 [&>[data-card]+*:not([data-card])]:mt-1.5",
+        "relative flex min-w-0 flex-col gap-1.5 text-lg [&>*+[data-card]]:mt-1.5 [&>[data-card]+*:not([data-card])]:mt-1.5",
         own ? "items-end" : "items-start",
-        mobile && "text-[17px]",
         // As wide as its content, so the actions beside it start at the card. Cards name their own width.
         "w-fit",
         reactionBadge && "mb-4",
@@ -403,7 +406,7 @@ export const MessageRow = memo(function MessageRow({
         own
           ? userBubbleWidth(mobile)
           : assistantBubbleWidth(mobile),
-        halo && "rounded-[20px]", halo,
+        halo && "rounded-2xl", halo,
       )}
     >
       {blocks.map((block, index) => {
@@ -411,7 +414,7 @@ export const MessageRow = memo(function MessageRow({
         switch (block.kind) {
           case "text":
             return <div key={index} style={{ ...(own ? bubbleSurface(userColors, outer) : fill), borderRadius: outer }}
-              className="w-fit max-w-full min-h-11 min-w-0 px-[15px] py-[11px] whitespace-pre-wrap">
+              className="w-fit max-w-full min-h-11 min-w-0 px-[15px] py-[11px] whitespace-pre-wrap wrap-anywhere">
               {own ? <span data-message-body="" data-testid={selecting ? "message-select-text" : undefined}
                 className={selecting ? "select-text [-webkit-user-select:text]" : undefined}>{block.text}</span>
                 : revealKey && hasReveal(revealKey) && blocks.filter(({ kind }) => kind === "text").length === 1
@@ -465,7 +468,7 @@ export const MessageRow = memo(function MessageRow({
                 : <SentMedia item={block.item} sessionID={sessionID!} radius={outer} onOpen={() => onOpenAttachment(block.item.id)} />}</li>
             </ul>;
           case "replies":
-            return <div key="replies" style={{ ...fill, borderRadius: outer }} className="max-w-full min-w-0 px-[15px] py-[11px]">
+            return <div key="replies" style={{ ...fill, borderRadius: outer }} className={cn("w-full max-w-full min-w-0 px-[15px] py-[11px]", !mobile && "min-w-[min(100%,340px)]")}>
               <QuickReplies replies={block.replies} choose={onChoose} mobile={mobile} />
             </div>;
         }
@@ -487,7 +490,7 @@ export const MessageRow = memo(function MessageRow({
       data-reply-highlighted={replyHighlighted || undefined}
       data-search-highlighted={searchHighlighted || undefined}
       className={cn(
-        "group relative flex scroll-m-32 flex-col rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 dark:focus-visible:outline-sky-400",
+        "group relative flex scroll-m-32 flex-col rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 dark:focus-visible:outline-sky-400",
         own ? "items-end" : "items-start",
       )}
       aria-label={own ? "你" : assistant}
@@ -497,7 +500,7 @@ export const MessageRow = memo(function MessageRow({
           onOpenApp={onOpenApp} onOpen={sessionID ? onOpenReference : undefined} keepComposerFocus={keepComposerFocus} />
       )}
       {canSwipe && <Glyph name="reply" size={20} ref={swipeIcon}
-        className="pointer-events-none absolute z-10 text-[#65696d] opacity-0 dark:text-[#b7b9bc]" />}
+        className="pointer-events-none absolute z-10 text-muted-foreground opacity-0" />}
       <div className={cn("relative flex w-full min-w-0 items-center", own ? "justify-end" : "justify-start")}>
         {own && desktopActions}
         {mobile ? bubble : <ContextMenu.Root modal={false}>
@@ -515,6 +518,7 @@ export const MessageRow = memo(function MessageRow({
           own={own}
           text={menuCard ? [menuCard.title, cardSummary(menuCard)].filter((line, index, lines) => line && lines.indexOf(line) === index).join("\n") : plainText}
           card={Boolean(menuPage) || onlyCard}
+          copyTitle={menuCard?.kind === "app" ? menuCard.title : undefined}
           file={sessionID ? onlyFile && { url: api.artifactURL(sessionID, onlyFile.id), name: onlyFile.name } : undefined}
           sticker={menuPage?.kind === "sticker" ? menuPage.id : undefined}
           onFavorite={onFavorite}
@@ -529,7 +533,7 @@ export const MessageRow = memo(function MessageRow({
           close={closeMenu}
         />
       )}
-      <span role="status" className={copyError || reactionError ? "mt-1 text-[12px] leading-4 text-[#676c6c] dark:text-[#adadad]" : "sr-only"}>
+      <span role="status" className={copyError || reactionError ? "mt-1 text-xs leading-4 text-muted-foreground" : "sr-only"}>
         {copyError ? "当前浏览器无法访问剪贴板。可以按住消息手动复制。" : reactionError ? "表态未确认，请重试。" : copied ? "已复制" : ""}
       </span>
       {allReactions && onReact && <MoreReactions selected={userReaction} onReact={onReact} close={() => setAllReactions(false)} />}
@@ -553,14 +557,14 @@ function DesktopMessageItems({ menu, time, reaction, react, moreReactions, reply
 }) {
   const { Item, Label } = menu;
   const first = quickReactions.slice(0, 6);
-  const emoji = "grid size-9 cursor-default place-items-center rounded-full text-[19px] leading-none outline-none data-highlighted:bg-black/5 dark:data-highlighted:bg-white/10";
+  const emoji = "grid size-9 cursor-default place-items-center rounded-full text-xl leading-none outline-none data-highlighted:bg-accent";
   return <>
-    {react && <div role="group" aria-label="消息表态" className="mb-1 flex border-b border-black/8 pb-1 dark:border-white/10">
+    {react && <div role="group" aria-label="消息表态" className="mb-1 flex border-b border-border pb-1">
       {(reaction && !first.includes(reaction) ? [...first.slice(0, 5), reaction] : first).map((value) => <Item key={value} aria-label={`${value === reaction ? "取消回应" : "回应"} ${value}`}
         className={cn(emoji, value === reaction && "bg-black/8 dark:bg-white/14")} onSelect={() => react(value === reaction ? "" : value)}>{value}</Item>)}
       <Item aria-label="更多表情" className={emoji} onSelect={moreReactions}><Glyph name="plus" size={18} /></Item>
     </div>}
-    {time && <Label className="px-2.5 pt-1 pb-1.5 text-[12px] text-[#00040996] dark:text-[#adadad]">{formatDate(time)}</Label>}
+    {time && <Label className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">{formatDate(time)}</Label>}
     {reply && <Item className={desktopMenuRow} data-reply-to-message="" onSelect={reply}><Glyph name="reply" size={18} />回复</Item>}
     {copy && <Item className={desktopMenuRow} onSelect={copy}><Glyph name="copy" size={18} />复制</Item>}
     {stickers.map(({ id }) => <FavoriteItem key={id} id={id} item={Item} change={onFavorite} />)}

@@ -1,4 +1,4 @@
-import { assistantStatusPath, base, browserNetworkFailure, downloadDocument, fetchAPI, json, list, newRequestID, request, sessionPath } from "./http.ts";
+import { assistantStatusPath, base, browserNetworkFailure, ConnectionError, downloadDocument, fetchAPI, json, list, newRequestID, request, sessionPath } from "./http.ts";
 import type { ResetCursor } from "@/features/settings/assistant-reset";
 import type { UserTimeZone } from "@/features/settings/user-time-zone";
 import type {
@@ -368,6 +368,20 @@ export const api = {
     const query = limit === undefined ? "" : `?limit=${encodeURIComponent(String(limit))}`;
     return list<Message>(sessionPath(id) + "/messages" + query, signal);
   },
+  messagesPage: async (id: string, signal?: AbortSignal, limit?: number): Promise<{ messages: Message[]; eventCursor?: number }> => {
+    const query = limit === undefined ? "" : `?limit=${encodeURIComponent(String(limit))}`;
+    const response = await fetchAPI(sessionPath(id) + "/messages" + query, { signal });
+    const header = response.headers.get("X-Sprout-Event-Cursor");
+    const parsed = header !== null && /^\d+$/.test(header) ? Number(header) : undefined;
+    const eventCursor = parsed !== undefined && Number.isSafeInteger(parsed) ? parsed : undefined;
+    try {
+      const messages = await response.json() as Message[];
+      return { messages, eventCursor };
+    } catch (error) {
+      if (error instanceof TypeError && !signal?.aborted) throw new ConnectionError("Sprout 服务连接已中断。", { cause: error });
+      throw error;
+    }
+  },
   /** The history window that contains `messageID`. */
   messagesAround: (id: string, messageID: string, signal?: AbortSignal, limit?: number) => {
     const params = new URLSearchParams({ around: messageID });
@@ -443,7 +457,7 @@ export const api = {
     return request<{ entries: GoalEntry[]; nextCursor?: string }>(goalsPath(session, goal) + "/entries" + query, { signal, cache: "no-store" });
   },
   send: (id: string, input: { id: string; text: string; model?: string; goalCategory?: GoalCategory;
-    feedPostId?: string; replyTo?: ReplyInput; stickerId?: string; goalReference?: GoalReferenceTarget; goalIntent?: GoalIntent; attachments?: string[] }) =>
+    feedPostId?: string; replyTo?: ReplyInput; stickerId?: string; goalReference?: GoalReferenceTarget; goalIntent?: GoalIntent; attachments?: string[]; targetWorkId?: string }) =>
     request<Work>(sessionPath(id) + "/messages", json("POST", input)),
   chooseReply: (id: string, messageID: string, input: { choiceId: string; model?: string }) =>
     request<Work>(`${sessionPath(id)}/messages/${encodeURIComponent(messageID)}/quick-replies`, json("POST", input)),

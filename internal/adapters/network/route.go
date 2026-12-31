@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,9 @@ type Route struct {
 	config Config
 	proxy  *url.URL
 	lookup func(context.Context, string, string) ([]netip.Addr, error)
+	// public finds real addresses when the system resolver answers with a local
+	// proxy's virtual ones. Unset when the DNS server is configured explicitly.
+	public func(context.Context, string, string) ([]netip.Addr, error)
 }
 
 func New(c Config) (*Route, error) {
@@ -64,6 +68,7 @@ func New(c Config) (*Route, error) {
 	}
 	switch c.DNS {
 	case "system":
+		r.public = cloudflareLookup
 	case "cloudflare":
 		r.lookup = cloudflareLookup
 	default:
@@ -86,6 +91,20 @@ func New(c Config) (*Route, error) {
 	return r, nil
 }
 
+var virtualRanges = []netip.Prefix{netip.MustParsePrefix("198.18.0.0/15"), netip.MustParsePrefix("2001:2::/48")}
+
+// virtualAnswer reports whether every address is a placeholder handed out by a
+// proxy in fake-IP mode. These ranges are reserved and never host a service.
+func virtualAnswer(ips []netip.Addr) bool {
+	for _, ip := range ips {
+		if !slices.ContainsFunc(virtualRanges, func(p netip.Prefix) bool { return p.Contains(ip.Unmap()) }) {
+			return false
+		}
+	}
+	return len(ips) > 0
+}
+
+// addresses returns only checked public addresses, whichever resolver answered.
 func (r *Route) addresses(ctx context.Context, host string) ([]netip.Addr, error) {
 	if !contract.ValidHost(host) {
 		return nil, ErrAddressBlocked
@@ -94,8 +113,12 @@ func (r *Route) addresses(ctx context.Context, host string) ([]netip.Addr, error
 	if ip, err := netip.ParseAddr(host); err == nil {
 		ips = []netip.Addr{ip}
 	} else {
+		name := strings.TrimSuffix(host, ".") + "."
 		var err error
-		ips, err = r.lookup(ctx, "ip", strings.TrimSuffix(host, ".")+".")
+		ips, err = r.lookup(ctx, "ip", name)
+		if err == nil && r.public != nil && virtualAnswer(ips) {
+			ips, err = r.public(ctx, "ip", name)
+		}
 		if err != nil || len(ips) == 0 || len(ips) > 32 {
 			return nil, ErrDNS
 		}

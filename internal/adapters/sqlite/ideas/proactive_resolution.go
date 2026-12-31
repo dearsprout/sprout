@@ -109,7 +109,7 @@ func (s *IdeasStore) SaveResolution(ctx context.Context, work workdata.Work, ori
 		result.ConnectorResolution = &resolution
 		result.Evaluation = original.Evaluation
 		var pendingDaily bool
-		if err := tx.QueryRowContext(ctx, "SELECT is_pending AND admitted_date<>'' FROM idea_schedules WHERE work_id=?1 AND session_id=?2", work.ID, work.SessionID).Scan(&pendingDaily); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (is_pending OR mode='ideas') AND admitted_date<>'' FROM idea_schedules WHERE work_id=?1 AND session_id=?2", work.ID, work.SessionID).Scan(&pendingDaily); err != nil {
 			return err
 		}
 		resolution.NoNewFacts = tx.Rules.Proactivity.AlreadyEvaluated(result, pendingDaily)

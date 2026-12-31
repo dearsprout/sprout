@@ -19,23 +19,23 @@ export function PageInfoSheet({ page, reading, busy, error, read, click, type, c
     event.preventDefault();
     if (target && text && !busy) type?.(target, text);
   }
-  const quiet = "text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]";
+  const quiet = "text-sm text-muted-foreground";
   return <DetentSheet title="页面信息" description="当前网页的文字和元素" close={close} closeLabel="关闭页面信息" data-testid="browser-page-info" data-theme="dark">
     <div className="flex flex-col gap-3 px-5 pt-[22px] pb-[max(32px,env(safe-area-inset-bottom))]">
-      <h2 className="pe-14 text-[17px] leading-[22px] font-semibold">页面信息</h2>
+      <h2 className="pe-14 text-lg font-semibold">页面信息</h2>
       {error && <p role="alert" className={quiet}>{error}</p>}
       {reading ? <Loading page /> : !page ? <div className="flex flex-col items-start gap-2">
         {!error && <p className={quiet}>页面已变化，请重新读取。</p>}
         {read && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={read}>读取当前页面</Button>}
       </div> : <>
-        {page.title && <p className="text-[15px] leading-5 font-semibold wrap-anywhere">{page.title}</p>}
-        {page.text && <details><summary className="cursor-pointer text-[15px] leading-6">页面文本</summary>
-          <p className="mt-1.5 text-[13px] leading-[18px] whitespace-pre-wrap wrap-anywhere">{page.text}</p></details>}
+        {page.title && <p className="text-base leading-5 font-semibold wrap-anywhere">{page.title}</p>}
+        {page.text && <details><summary className="cursor-pointer text-base leading-6">页面文本</summary>
+          <p className="mt-1.5 text-sm whitespace-pre-wrap wrap-anywhere">{page.text}</p></details>}
         {page.truncated && <p className={quiet}>只显示了部分页面内容。</p>}
         <ul className="flex flex-col gap-3">{page.elements.map((element) => {
           const name = element.name || element.role;
           return <li key={element.ref} className="flex flex-col gap-1.5">
-            <p className="text-[15px] leading-5 wrap-anywhere">{name}</p>
+            <p className="text-base leading-5 wrap-anywhere">{name}</p>
             <div className="flex flex-wrap gap-2">
               {click && <Button type="button" variant="outline" size="sm" disabled={busy} aria-label={`点击${name}`} onClick={() => click(element.ref)}>点击</Button>}
               {type && element.role === "textbox" && <Button type="button" variant="outline" size="sm" disabled={busy} aria-expanded={target === element.ref}

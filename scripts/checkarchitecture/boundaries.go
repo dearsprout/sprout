@@ -24,7 +24,7 @@ var portFunctions = map[string]string{
 	"capabilities/connector":        "ParseDeviceSnapshot",
 	"capabilities/imaging":          "ImportImage",
 	"capabilities/sandbox/exec":     "LoginName LoginPaths PrivateName",
-	"capabilities/sandbox/files":    "Code Immutable MemoryPath ModelPlainText Normalize Paginate PersonaID PersonaNames",
+	"capabilities/sandbox/files":    "Code Immutable MemoryPath ModelPlainText ReplaceText Normalize Paginate PersonaID PersonaNames",
 	"capabilities/sandbox/host":     "EncodeKeys ProcessID",
 	"runtime/agent":                 "Assistant Effects Text ToolResult View",
 	"runtime/job":                   "NextCron",

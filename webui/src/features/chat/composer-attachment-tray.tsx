@@ -25,7 +25,7 @@ export function ComposerAttachmentTray({ items, notice, retry, remove }: {
         const working = !item.uploadID && !item.failed;
         return <li key={item.id} aria-label={label} aria-busy={working}
           className="relative size-[88px] shrink-0 motion-safe:transition-[scale,opacity] motion-safe:duration-200 starting:scale-85 starting:opacity-0">
-          <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[18px] bg-[#a4a4a8] text-white dark:bg-[#4a4a4e]">
+          <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-2xl bg-[#a4a4a8] text-white dark:bg-[#4a4a4e]">
             {item.preview && <img src={item.preview} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />}
             {working && <span role="status" className={cn("absolute inset-0 grid place-items-center", item.preview && "bg-black/30")}>
               <LoaderCircle aria-hidden="true" className="size-6 motion-safe:animate-spin" strokeWidth={2.4} />
@@ -34,7 +34,7 @@ export function ComposerAttachmentTray({ items, notice, retry, remove }: {
             {item.uploadID && item.duration !== undefined && <VideoLength seconds={item.duration} className="end-2 bottom-2" />}
           </span>
           {item.failed && <button type="button" aria-label={`${label}上传失败，轻点重试`} onClick={() => retry(item.id)}
-            className="absolute inset-0 grid place-items-center rounded-[18px] bg-black/45 text-white">
+            className="absolute inset-0 grid place-items-center rounded-2xl bg-black/45 text-white">
             <RotateCw aria-hidden="true" className="size-5" strokeWidth={2.4} />
           </button>}
           {/* A 24 px mark, 4 px inside the corner, in a 32 px target. */}
@@ -44,13 +44,13 @@ export function ComposerAttachmentTray({ items, notice, retry, remove }: {
         </li>;
       })}
     </ul>
-    {notice && <p className="px-1.5 text-xs text-stone-600 dark:text-[#adadad]">{notice}</p>}
+    {notice && <p className="px-1.5 text-xs text-muted-foreground">{notice}</p>}
   </div>;
 }
 
 /** A video's length in the bottom corner of its picture, on a soft shade. */
 function VideoLength({ seconds, className }: { seconds: number; className: string }) {
-  return <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/40 to-transparent to-35% text-[12px] leading-4 font-medium text-white tabular-nums">
+  return <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/40 to-transparent to-35% text-xs leading-4 font-medium text-white tabular-nums">
     <span className={cn("absolute", className)}>{clock(Math.max(1, seconds))}</span>
   </span>;
 }
@@ -72,7 +72,7 @@ export function SentMedia({ item, sessionID, radius, onOpen }: { item: Artifact;
   return <button type="button" disabled={sending} onClick={onOpen} data-attachment={item.id} data-keep-composer-focused
     aria-label={sending ? "正在发送附件" : `${video ? "视频" : "图片"} ${item.name}`} style={{ borderRadius: radius, width: size.width, aspectRatio: `${size.width} / ${size.height}` }}
     onMouseDown={(event) => { if (event.button === 0) event.preventDefault(); }}
-    className="relative grid max-w-full place-items-center overflow-hidden bg-[#eaeaec] focus-visible:outline-2 focus-visible:outline-sky-700 dark:bg-[#2c2c2e] dark:focus-visible:outline-sky-400">
+    className="relative grid max-w-full place-items-center overflow-hidden bg-secondary focus-visible:outline-2 focus-visible:outline-ring">
     {picture && <KeptPicture src={picture} onError={() => { if (picture === stored) setFailed(true); }} className={cn("absolute inset-0", sending && "opacity-60")} />}
     {video && item.durationMs !== undefined && <VideoLength seconds={item.durationMs / 1000} className="end-3 bottom-3" />}
     {video && <span aria-hidden="true" className="relative grid size-11 place-items-center rounded-full border border-white/45 bg-white/55 text-[#141414] backdrop-blur-md">

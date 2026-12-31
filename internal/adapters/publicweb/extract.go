@@ -3,6 +3,7 @@ package publicweb
 import (
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 
 	publicwebcontract "github.com/dearsprout/sprout/internal/shared/publicweb"
@@ -13,6 +14,7 @@ type extraction struct {
 	truncated           bool
 	title               string
 	cover               string
+	extraImages         []string
 	publication         *publicwebcontract.Publication
 	publicationConflict bool
 	paragraphs          []publicwebcontract.Paragraph
@@ -152,14 +154,18 @@ func extract(entity []byte, media string, baseURL string) (out extraction, err e
 		}
 		if n.Data == "meta" {
 			property, name, item := strings.ToLower(attrs["property"]), strings.ToLower(attrs["name"]), strings.ToLower(attrs["itemprop"])
-			if inHead && out.cover == "" && (property == "og:image" || name == "twitter:image") {
+			if inHead && len(out.extraImages) < 7 && (property == "og:image" || name == "twitter:image") {
 				target, err := url.Parse(strings.TrimSpace(attrs["content"]))
 				if err == nil && (target.IsAbs() || !invalidBase && base != nil) {
 					if base != nil {
 						target = base.ResolveReference(target)
 					}
 					if url := target.String(); publicwebcontract.SafeImageURL(url) {
-						out.cover = url
+						if out.cover == "" {
+							out.cover = url
+						} else if url != out.cover && !slices.Contains(out.extraImages, url) {
+							out.extraImages = append(out.extraImages, url)
+						}
 					}
 				}
 			}

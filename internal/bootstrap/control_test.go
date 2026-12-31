@@ -73,19 +73,30 @@ func TestConfigDoesNotBorrowProviderCredentials(t *testing.T) {
 func TestConfigListenAddress(t *testing.T) {
 	t.Setenv("SPROUT_HOME", t.TempDir())
 	for _, tc := range []struct {
-		address string
-		valid   bool
+		address    string
+		valid      bool
+		directAuth bool
 	}{
-		{"192.168.1.6:8780", true},
-		{"[fd00::1234]:8780", true},
-		{"0.0.0.0:8780", false},
-		{"[::]:8780", false},
-		{"203.0.113.1:8780", false},
+		{"127.0.0.1:8780", true, false},
+		{"192.168.1.6:8780", true, true},
+		{"30.12.34.56:8780", true, true},
+		{"[fd00::1234]:8780", true, true},
+		{"0.0.0.0:8780", true, true},
+		{"[::]:8780", true, true},
+		{"203.0.113.1:8780", true, true},
+		{"169.254.1.2:8780", false, false},
+		{"224.0.0.1:8780", false, false},
+		{"[fe80::1]:8780", false, false},
+		{"example.com:8780", false, false},
 	} {
 		t.Setenv("SPROUT_LISTEN", tc.address)
 		cfg, err := settings.Load("", "", nil)
 		if (err == nil) != tc.valid || (tc.valid && cfg.Listen != tc.address) {
 			t.Errorf("listen %q: got %q, %v (valid=%t)", tc.address, cfg.Listen, err, tc.valid)
+			continue
+		}
+		if tc.valid && cfg.DirectAuthEnabled() != tc.directAuth {
+			t.Errorf("listen %q: DirectAuthEnabled = %t, want %t", tc.address, cfg.DirectAuthEnabled(), tc.directAuth)
 		}
 	}
 }

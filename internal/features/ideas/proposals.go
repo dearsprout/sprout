@@ -43,10 +43,10 @@ func ValidateProposals(proposals []ideasdata.Proposal) error {
 		if err := validateProposalContent(p.Detail, p.Sections, p.Build); err != nil {
 			return err
 		}
-		if (len(p.EvidenceMessageIDs) == 0 && p.EvidenceContext == nil && len(p.EvidenceConnectorIDs) == 0) || len(p.EvidenceMessageIDs) > 12 || len(p.EvidenceConnectorIDs) > 4 {
+		if (p.SceneDate == "" && len(p.EvidenceMessageIDs) == 0 && p.EvidenceContext == nil && len(p.EvidenceConnectorIDs) == 0) || len(p.EvidenceMessageIDs) > 12 || len(p.EvidenceConnectorIDs) > 4 {
 			return fmt.Errorf("%w: idea needs message or memory evidence", recorderr.ErrInvalid)
 		}
-		if e := p.EvidenceContext; e != nil && (!contextVersion.MatchString(e.Version) || !validText(e.Quote, 2048, true)) {
+		if e := p.EvidenceContext; e != nil && (e.SceneDate != "" || !contextVersion.MatchString(e.Version) || !validText(e.Quote, 2048, true)) {
 			return fmt.Errorf("%w: invalid idea memory evidence", recorderr.ErrInvalid)
 		}
 		seen := map[string]bool{}

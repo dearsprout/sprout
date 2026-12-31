@@ -23,6 +23,7 @@ import (
 	voiceapi "github.com/dearsprout/sprout/internal/features/voice/contract"
 	workdata "github.com/dearsprout/sprout/internal/features/work/contract"
 	workspacefs "github.com/dearsprout/sprout/internal/features/workspace/api"
+	localnet "github.com/dearsprout/sprout/internal/shared/network"
 	recorderr "github.com/dearsprout/sprout/internal/shared/record"
 	channel "github.com/dearsprout/sprout/internal/transport/channels"
 	"io/fs"
@@ -271,10 +272,13 @@ func allowedHost(host, listen string, secure bool) bool {
 	if err == nil {
 		ip := net.ParseIP(addr)
 		if ip != nil && !ip.IsLoopback() {
-			if !ip.IsPrivate() {
+			if !localnet.ListenIP(ip) {
 				return false
 			}
-			// Exact host validation prevents arbitrary host names from reaching a LAN listener.
+			if ip.IsUnspecified() {
+				return wildcardHost(host, port, secure, ip.To4() != nil)
+			}
+			// Exact host validation prevents arbitrary host names from reaching a non-loopback listener.
 			if host == listen {
 				return true
 			}
@@ -282,6 +286,35 @@ func allowedHost(host, listen string, secure bool) bool {
 		}
 	}
 	return loopbackHost(host)
+}
+
+func wildcardHost(host, port string, secure, ipv4Only bool) bool {
+	reqHost, reqPort, err := net.SplitHostPort(host)
+	if err != nil {
+		reqHost = host
+		if strings.HasPrefix(reqHost, "[") && strings.HasSuffix(reqHost, "]") {
+			reqHost = reqHost[1 : len(reqHost)-1]
+		}
+		if secure {
+			reqPort = "443"
+		} else {
+			reqPort = "80"
+		}
+	}
+	if reqPort != port {
+		return false
+	}
+	if strings.EqualFold(reqHost, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(reqHost)
+	if ip == nil {
+		return false
+	}
+	if ipv4Only && ip.To4() == nil {
+		return false
+	}
+	return localnet.IsLocalInterfaceIP(ip)
 }
 
 func loopbackHost(host string) bool {

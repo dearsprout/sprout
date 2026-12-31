@@ -62,7 +62,7 @@ export function ChatDetails({ session, messages, selection, select, mobile, scro
       {session && attachment && !picture && (
         <Dialog open onOpenChange={(open) => { if (!open) select({ attachment: undefined }); }}>
           <DialogContent showCloseButton={false} motion={!mobile} overlayProps={mobile ? { className: sheetOverlayMotion } : undefined}
-            className={mobile ? cn("inset-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none p-0 ring-0", sheetContentMotion) : "flex h-[min(82dvh,760px)] max-w-3xl flex-col gap-0 overflow-hidden rounded-[28px] p-0"}>
+            className={mobile ? cn("inset-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none p-0 ring-0", sheetContentMotion) : "flex h-[min(82dvh,760px)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0"}>
             <DialogTitle className="sr-only">{attachment.name}</DialogTitle>
             <DialogDescription className="sr-only">消息附件</DialogDescription>
             <FileDetail key={attachment.id} form="plain" desktop={!mobile} item={previewArtifact(session.id, attachment, attachment.mediaType === "video/mp4" ? async () => {

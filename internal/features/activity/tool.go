@@ -42,6 +42,47 @@ var connectors = map[string]string{
 	"apple_calendar": "日历", "apple_maps": "地图", "apple_reminders": "提醒事项", "zhihu": "知乎", "weread": "微信读书",
 	"ctrip": "携程", "netease_music": "网易云音乐", "github": "GitHub", "mail": "邮箱",
 }
+
+// Only display a short purpose or a known operation, never shell arguments.
+func commandTitle(a fields, fallback string) string {
+	cmd, _ := a["command"].(string)
+	purpose, _ := a["purpose"].(string)
+	purpose = strings.TrimSpace(purpose)
+	if purpose != "" && utf8.RuneCountInString(purpose) <= 40 && !strings.Contains(cmd, purpose) &&
+		!strings.ContainsAny(purpose, "\r\n/\\$|`<>=;&@[]:") && line(purpose, 40) == purpose {
+		return purpose
+	}
+	words := strings.Fields(cmd)
+	if len(words) > 0 {
+		switch path.Base(words[0]) {
+		case "df":
+			return "查看磁盘空间"
+		case "du":
+			return "统计存储占用"
+		case "ls":
+			return "查看目录内容"
+		case "find":
+			return "查找文件"
+		case "rg", "grep":
+			return "搜索文本"
+		case "python", "python3":
+			return "运行 Python"
+		case "git":
+			if len(words) > 1 {
+				switch words[1] {
+				case "status":
+					return "查看仓库状态"
+				case "diff":
+					return "对比代码改动"
+				case "log":
+					return "查看提交记录"
+				}
+			}
+		}
+	}
+	return fallback
+}
+
 var commands = map[string]string{
 	"list_events": "日程", "current_location": "当前位置", "search": "搜索结果", "query": "查询结果",
 	"notebooks": "笔记本", "shelf": "书架", "stats": "阅读统计", "followees": "关注列表", "hot_list": "热榜",
@@ -83,8 +124,8 @@ func describe(t data.Tool, a, out fields) (string, []string) {
 	case tooldata.Edit:
 		label = t.Display.Title + " " + first(name, "文件")
 	case tooldata.Command:
-		label = t.Display.Title
-		add("工作目录", first(value(out, "cwd"), value(a, "workdir")))
+		label = commandTitle(a, t.Display.Title)
+		add("用途", label)
 	case tooldata.WebSearch, tooldata.Search:
 		label = t.Display.Title
 		if query != "" {
@@ -235,6 +276,28 @@ func toolStep(t data.Tool, w data.Work, sec data.Section) (data.Step, string) {
 	}
 	report := strings.Join(facts, "\n") + "\n\n**结果**　" + first(result, subtitle)
 	step := newStep(t.ID, w, sec, t.Created, status, title, subtitle, report)
+	if t.Name == "tool.exec" && t.Status == "completed" && t.HasOutput {
+		if ops, ok := out["operations"].([]any); ok && len(ops) > 0 {
+			reads := 0
+			for _, op := range ops {
+				if name, _ := op.(string); strings.HasPrefix(name, "read ") {
+					reads++
+				}
+			}
+			label := "批量修改文件"
+			if reads == len(ops) {
+				label = "检索文件内容"
+			}
+			detail := fmt.Sprintf("读取 %d 次，修改 %d 次", reads, len(ops)-reads)
+			return newStep(t.ID, w, sec, t.Created, status, label, detail, detail), ""
+		}
+	}
+	if t.HasOutput && t.Display.Style == tooldata.Audit {
+		if conclusion, summary, detail := auditSummary(out); conclusion != "" {
+			return newStep(t.ID, w, sec, t.Created, status, conclusion, summary, detail), ""
+		}
+	}
+	step.IsCommand = t.Display.Style == tooldata.Command
 	step.Summarize = status != "running" && t.Status != "unknown" && t.HasOutput
 	var child string
 	switch t.Display.Style {

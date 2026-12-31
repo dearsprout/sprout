@@ -58,22 +58,22 @@ export function FeedSearchDialog({ search, close, age }: { search: Search; close
       <Input ref={field} value={query} autoFocus enterKeyHint="search" maxLength={200} aria-label={`搜索${term.feed}`}
         placeholder="搜索标题或正文" data-testid="feed-search-input" className="pe-10" onChange={(event) => setQuery(event.target.value)} />
       {query && <button type="button" aria-label="清除搜索" data-testid="feed-search-clear"
-        className="absolute inset-y-0 end-0 grid w-10 place-items-center text-[#676c6c] dark:text-[#adadad]"
+        className="absolute inset-y-0 end-0 grid w-10 place-items-center text-muted-foreground"
         onClick={() => { setQuery(""); field.current?.focus({ preventScroll: true }); }}>
         <Glyph name="close" size={18} />
       </button>}
     </form>
     {error && <Failure message={error} />}
     {result && result.query === text && <div className="flex flex-col" data-testid="feed-search-results">
-      {result.posts.length === 0 && <p role="status" className="text-[15px] text-[#676c6c] dark:text-[#adadad]">没有找到相关{term.feed}。</p>}
+      {result.posts.length === 0 && <p role="status" className="text-base text-muted-foreground">没有找到相关{term.feed}。</p>}
       {result.posts.map((post, index) => <article key={post.id} className="flex flex-col gap-1 py-3">
         {index > 0 && <div aria-hidden="true" className="-mt-3 mb-2 h-px bg-[#e6e6e6] dark:bg-[#2a2a2a]" />}
-        <h3 data-selectable="" className="text-[17px] leading-[22px] font-semibold wrap-anywhere">{post.title}</h3>
-        <MessageMarkdown data-selectable="" text={post.body} className="text-[16px] leading-[21px]" />
-        <span className="text-[15px] tabular-nums text-[#676c6c] dark:text-[#adadad]">{age(post.publishedAt)}</span>
+        <h3 data-selectable="" className="text-lg font-semibold wrap-anywhere">{post.title}</h3>
+        <MessageMarkdown data-selectable="" text={post.body} className="text-base leading-[21px]" />
+        <span className="text-base tabular-nums text-muted-foreground">{age(post.publishedAt)}</span>
       </article>)}
       {result.next && <button type="button" disabled={loading} onClick={() => void run(result.query, result.next)}
-        className="self-start text-[17px] text-[#0264d4] disabled:text-[#676c6c] dark:text-[#1493ff]">{loading ? "正在加载" : "更多结果"}</button>}
+        className="self-start text-lg text-link disabled:text-muted-foreground">{loading ? "正在加载" : "更多结果"}</button>}
     </div>}
     {loading && !result?.next && <Loading page />}
   </FormSheet>;

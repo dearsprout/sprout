@@ -80,7 +80,10 @@ func TestProactivityGuidanceReplacesClearsAndReschedules(t *testing.T) {
 		}
 		finish(next, current)
 	}
-	observationAt(t, s, at.Add(24*time.Hour), false)
+	scene, packet := observationAt(t, s, at.Add(24*time.Hour), true)
+	if scene.Kind != "ideas" || packet.NewFacts {
+		t.Fatal("calendar pass must stay silent")
+	}
 }
 
 func TestProactivityOldDecisionAndScheduledNoChange(t *testing.T) {
@@ -95,7 +98,11 @@ func TestProactivityOldDecisionAndScheduledNoChange(t *testing.T) {
 		t.Fatal("timer counted as new evidence")
 	}
 	sqltest.Require(t, s.FinishProactivity(ctx, w, p, data.Proposal{}, data.Selection{Reason: "quiet", NextCheckAt: at.Add(25 * time.Hour).Format(time.RFC3339Nano)}))
-	observationAt(t, s, at.Add(24*time.Hour), false)
+	scene, packet := observationAt(t, s, at.Add(24*time.Hour), true)
+	if scene.Kind != "ideas" || packet.NewFacts || packet.CheckDue {
+		t.Fatal("calendar work changed the followup")
+	}
+	sqltest.Require(t, s.FinishIdeas(ctx, scene, packet, data.Proposal{}, data.Selection{Reason: "no useful scene"}))
 	w, p = observationAt(t, s, at.Add(25*time.Hour), true)
 	if w.Kind != "proactivity" || p.NewFacts || admittedDay(t, s) != "" {
 		t.Fatal("unchanged timer generated new ideas")

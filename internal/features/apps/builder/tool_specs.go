@@ -55,8 +55,10 @@ func specs(optionalIcon bool) []spec {
 	}
 	return []spec{
 		{"file.read", "file-read", 3 * time.Minute, tooldata.Show(tooldata.Read, "读取", "正在读取文件", tooldata.NoActivity), []rttool.Field{rttool.Required("path"), {Name: "offset", Kind: "integer"}, {Name: "limit", Kind: "integer"}}},
+		{"file.apply_patch", "file-apply-patch", 3 * time.Minute, tooldata.Show(tooldata.Edit, "批量操作", "正在处理文件", tooldata.NoActivity), []rttool.Field{rttool.RequiredLiteral("patch")}},
+		{"tool.exec", "tool-exec", 3 * time.Minute, tooldata.Show(tooldata.Edit, "批量操作", "正在处理文件", tooldata.NoActivity), []rttool.Field{rttool.RequiredLiteral("code")}},
 		{"file.write", "file-write", 3 * time.Minute, tooldata.Show(tooldata.Write, "写入", "正在写入文件", tooldata.NoActivity), []rttool.Field{rttool.Required("path"), rttool.RequiredLiteral("content"), rttool.Optional("mode")}},
-		{"file.edit", "file-edit", 3 * time.Minute, tooldata.Show(tooldata.Edit, "修改", "正在修改文件", tooldata.NoActivity), []rttool.Field{rttool.Required("path"), rttool.RequiredLiteral("old_text"), rttool.RequiredLiteral("new_text")}},
+		{"file.edit", "file-edit", 3 * time.Minute, tooldata.Show(tooldata.Edit, "修改", "正在修改文件", tooldata.NoActivity), []rttool.Field{rttool.Required("path"), {Name: "old_text", Kind: "string", Literal: true, Required: true, Alias: "old_string"}, {Name: "new_text", Kind: "string", Literal: true, Required: true, Alias: "new_string"}, {Name: "start_line", Kind: "integer", Positive: true}, {Name: "end_line", Kind: "integer", Positive: true}, {Name: "replace_all", Kind: "boolean"}}},
 		{finalize, "app-builder-finalize-plan", 3 * time.Minute, tooldata.Show(tooldata.Plain, "保存搭建计划", "正在保存搭建计划", tooldata.NoActivity), []rttool.Field{icon, {Name: "data_plan", Kind: "object", Required: true, Schema: object(dataKeys)}, {Name: "design_brief", Kind: "object", Required: true, Schema: object(designKeys)}, capabilityField()}},
 		{audit, "app-builder-audit", auditTimeout, tooldata.Show(tooldata.Audit, "检查应用页面", "正在检查应用页面", tooldata.NoActivity), []rttool.Field{
 			{Name: "sample_state", Kind: "object", Schema: map[string]any{"type": "object", "description": "仅动态应用。用此 JSON 对象代替 state.json 试跑只读查询，补拍手机明暗两图。仅用于本次审计。"}},
@@ -130,6 +132,11 @@ func parseExit(raw string, b appsdata.Build) (appsdata.Exit, error) {
 	}
 	switch out.Status {
 	case "failure":
+		var audit Report
+		if b.Rejections == 1 && b.EditsSinceAudit == 0 && json.Unmarshal(b.Diagnostics, &audit) == nil &&
+			len(audit.Errors) == 0 && audit.Reviews != nil && !audit.Reviews.passed() && !audit.Reviews.incomplete() {
+			return out, errors.New("首次审查未通过且尚未修改源码，请先按 reviews 中的 [必须修复] 和 [需改进] 修复问题并重新调用 app_builder.audit")
+		}
 	case "needs_user_input":
 		if b.Question != nil || b.Answer != "" || b.Brief.AppID != "" {
 			return out, errors.New("只允许新建应用时提问一次")
@@ -209,6 +216,11 @@ func (x *run) validate(ctx context.Context, it agent.Item) (agent.Validation, er
 			return retry("文件已有变化，必须重新 audit")
 		}
 		if _, err := x.images(ctx); err != nil {
+			b := x.build
+			b.InvalidateAudit()
+			if err := x.save(ctx, b); err != nil {
+				return agent.Validation{}, err
+			}
 			return retry("截图不可用，请重新 audit")
 		}
 	}

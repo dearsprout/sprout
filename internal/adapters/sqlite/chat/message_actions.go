@@ -16,7 +16,7 @@ import (
 
 // ownVisibleMessage finds a message the session itself wrote (not a fork prefix) in an open session.
 const ownVisibleMessage = `SELECT m.event_seq, m.role FROM active_messages m` + ownMessageScope
-const deletableMessage = `SELECT m.event_seq, m.role FROM messages m` + ownMessageScope
+const deletableMessage = `SELECT m.event_seq, m.role,coalesce(e.payload_json->>'$.data.deliveryPart',0)=1 FROM messages m` + ownMessageScope
 const ownMessageScope = ` JOIN active_session_events se USING(event_seq)
 	JOIN chat_events e USING(event_seq)
 	JOIN active_sessions s ON s.session_id=se.session_id
@@ -65,21 +65,22 @@ func messageReactions(ctx context.Context, tx *common.Tx, sessionID string, seq 
 	})
 }
 
-// DeleteMessage hides one of the user's own messages from the transcript and later model context.
+// DeleteMessage hides a user message or an independently delivered result from the transcript and later model context.
 // Deleting the same message again succeeds without changing anything.
 func (s *ChatStore) DeleteMessage(ctx context.Context, sessionID, messageID string) error {
 	return s.Write(ctx, func(tx *common.Tx) error {
 		var seq int64
 		var role string
-		err := tx.QueryRowContext(ctx, deletableMessage, sessionID, messageID).Scan(&seq, &role)
+		var delivery bool
+		err := tx.QueryRowContext(ctx, deletableMessage, sessionID, messageID).Scan(&seq, &role, &delivery)
 		if errors.Is(err, sql.ErrNoRows) {
 			return recorderr.ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		if role != "user" {
-			return fmt.Errorf("%w: only your own messages can be deleted", recorderr.ErrInvalid)
+		if role != "user" && !delivery {
+			return fmt.Errorf("%w: message cannot be deleted", recorderr.ErrInvalid)
 		}
 		result, err := tx.ExecContext(ctx, `UPDATE messages SET deleted_at=utc_now() WHERE event_seq=? AND deleted_at IS NULL`, seq)
 		if err != nil || common.Affected(result) == 0 {

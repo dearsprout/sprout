@@ -176,3 +176,33 @@ func TestIndependentHostPendingRecoveryRemainsUnknown(t *testing.T) {
 		t.Fatal("pending operation replayed", string(got), err)
 	}
 }
+
+func TestFileProgrammingRegistry(t *testing.T) {
+	root := t.TempDir()
+	r, _ := independentHostRegistry(t, root, t.TempDir())
+	w := workdata.Work{Submission: workdata.Submission{ID: "work", SessionID: "s", Kind: "chat"}}
+	call := func(name, id string, args map[string]any) string {
+		out := independentHostCall(t, r, w, name, id, args)
+		if out.Outcome != toolresult.ToolCompleted {
+			t.Fatal(name, out.Content)
+		}
+		return out.Content
+	}
+	p := "workspace/notes.txt"
+	call("file.write", "write", map[string]any{"path": p, "content": "red\nred\n"})
+	call("file.read", "read", map[string]any{"path": p})
+	call("file.edit", "edit", map[string]any{"path": p, "old_string": "red", "new_string": "green", "start_line": 2})
+	call("file.apply_patch", "patch", map[string]any{"patch": "*** Begin Patch\n*** Update File: workspace/notes.txt\n@@\n-red\n+blue\n green\n*** End Patch"})
+	args := map[string]any{"code": `const p="workspace/notes.txt";const {text}=await tools.file.read({path:p});await tools.file.write({path:p,content:text+"end"});return text.length;`}
+	for range 2 {
+		call("tool.exec", "script", args)
+	}
+	if got := call("file.read", "after", map[string]any{"path": p}); got != "blue\ngreen\nend" {
+		t.Fatal(got)
+	}
+	for _, code := range []string{`return tools.file.read({path:"MEMORY.md"})`, `return tools.process.exec({command:"pwd"})`, `return tools.file.write({path:"apps/other/index.html",content:"x"})`} {
+		if out := independentHostCall(t, r, w, "tool.exec", code, map[string]any{"code": code}); out.Outcome == toolresult.ToolCompleted {
+			t.Fatal("unexpected access", out.Content)
+		}
+	}
+}

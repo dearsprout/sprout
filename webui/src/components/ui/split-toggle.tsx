@@ -9,7 +9,7 @@ export function SplitToggle({ split, toggle, className }: { split: boolean; togg
   const label = split ? "最大化" : "打开并排聊天";
   return (
     <Button type="button" variant="quiet" size="icon" aria-label={label} title={`${label} ⌘\\`} aria-pressed={split}
-      className={cn("size-9 rounded-full text-[#696a6d] hover:bg-black/5 dark:text-[#a5a5a8] dark:hover:bg-white/8", className)}
+      className={cn("size-9 rounded-full text-muted-foreground hover:bg-accent", className)}
       onClick={toggle}>
       <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6!">
         <rect x="2.3" y="4.3" width="19.4" height="15.4" rx="4.4" fill="none" stroke="currentColor" strokeWidth="1.65" />

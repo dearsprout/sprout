@@ -53,6 +53,9 @@ func Decode(job data.Observation, text string) (*data.Summary, error) {
 		out.Actions = batch.Actions
 		for i, a := range out.Actions {
 			a.Title = line(a.Title, 60)
+			if (a.Title == "执行本机命令" || a.Title == "运行本机命令") && job.Input.Steps[i].Title != "" {
+				a.Title = line(job.Input.Steps[i].Title, 60)
+			}
 			a.Subtitle = line(a.Subtitle, 80)
 			a.Report = Clean(a.Report, 300)
 			if a.Index != job.Input.Steps[i].Index || a.Title == "" || a.Title == "执行操作" || a.Subtitle == "" || a.Subtitle == "已返回结果" || a.Report == "" {

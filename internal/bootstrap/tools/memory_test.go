@@ -31,7 +31,7 @@ func TestMemoryNamespaceInventory(t *testing.T) {
 		first = append(first, s.Name)
 	}
 	slices.Sort(first)
-	if !slices.Equal(first, []string{"file.edit", "file.read", "file.write", "memory.get", "memory.search", "skill.open", "skill.read", discovery.LoadToolNamespace}) {
+	if !slices.Equal(first, []string{"file.apply_patch", "file.edit", "file.read", "file.write", "memory.get", "memory.search", "skill.open", "skill.read", "tool.exec", discovery.LoadToolNamespace}) {
 		t.Errorf("initial %v", first)
 	}
 	seen := map[string]bool{}

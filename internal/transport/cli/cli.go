@@ -165,7 +165,7 @@ func NewRootCmd(host control.Host) *cobra.Command {
 		}
 		return nil
 	}
-	token := command("access-token [rotate]", "Create or replace the external access token and display it once", cobra.MaximumNArgs(1), func(c *cobra.Command, args []string) error {
+	token := command("access-token [rotate]", "Create or replace the access token and display it once", cobra.MaximumNArgs(1), func(c *cobra.Command, args []string) error {
 		if len(args) == 1 && args[0] != "rotate" {
 			return exit(2, errors.New("expected access-token [rotate]"))
 		}

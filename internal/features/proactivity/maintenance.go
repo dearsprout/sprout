@@ -28,7 +28,7 @@ func MaintenanceCandidates(ctx context.Context, p data.Packet, items []data.Main
 		if !connectorHistoryCovered(item.Connectors, p.ConnectorSources) {
 			continue
 		}
-		if item.Context != nil && (p.UserContext == nil || p.UserContext.Unavailable || item.Context.Version != p.UserContext.Version) {
+		if item.Context != nil && item.Context.SceneDate == "" && (p.UserContext == nil || p.UserContext.Unavailable || item.Context.Version != p.UserContext.Version) {
 			continue
 		}
 		if err := checks.Skills(ctx, item.Capability); err != nil {

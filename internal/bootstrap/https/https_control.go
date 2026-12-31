@@ -11,6 +11,7 @@ import (
 	"github.com/dearsprout/sprout/internal/bootstrap/service"
 	"github.com/dearsprout/sprout/internal/config"
 	setup "github.com/dearsprout/sprout/internal/features/setup/contract"
+	localnet "github.com/dearsprout/sprout/internal/shared/network"
 	"github.com/dearsprout/sprout/internal/transport/cli/control"
 )
 
@@ -31,7 +32,7 @@ func (h *Server) Command(ctx context.Context, op string) control.HTTPSResult {
 	if err != nil {
 		return control.HTTPSResult{Error: err.Error()}
 	}
-	return control.HTTPSResult{HTTPSStatus: info.Absolute(h.address), Running: true}
+	return control.HTTPSResult{HTTPSStatus: info.Absolute(localnet.AdvertiseAddress(h.address)), Running: true}
 }
 
 func Command(ctx context.Context, cfg config.Config, op string, saveOffline func(bool) error) (control.HTTPSResult, error) {
@@ -76,7 +77,7 @@ func Command(ctx context.Context, cfg config.Config, op string, saveOffline func
 	if op == "enable" || op == "disable" {
 		enabled := op == "enable"
 		if enabled {
-			if _, err := openLocalCA(cfg.Home, false, false); err != nil {
+			if _, err := openLocalCA(cfg.Home, false, false, caTargetIPs(cfg.Listen)...); err != nil {
 				return result, fmt.Errorf("%w。请检查文件或用 sprout https reset 重建并重新信任", err)
 			}
 		}
@@ -86,11 +87,11 @@ func Command(ctx context.Context, cfg config.Config, op string, saveOffline func
 		result.Enabled = enabled
 		return result, nil
 	}
-	ca, err := openLocalCA(cfg.Home, false, op == "reset")
+	ca, err := openLocalCA(cfg.Home, false, op == "reset", caTargetIPs(cfg.Listen)...)
 	if err != nil {
 		return result, err
 	}
-	result.HTTPSStatus = caInfo(ca, cfg.Listen, cfg.HTTPS).Absolute(cfg.Listen)
+	result.HTTPSStatus = caInfo(ca, cfg.Listen, cfg.HTTPS).Absolute(localnet.AdvertiseAddress(cfg.Listen))
 	if strings.HasSuffix(cfg.Listen, ":0") {
 		result.URL, result.CertificateURL = "", ""
 	}

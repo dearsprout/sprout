@@ -15,7 +15,7 @@ import (
 )
 
 func (r *Dispatcher) RegisterNamespaces() {
-	r.Add(discovery.LoadToolNamespace, "tools/tool-load", tooldata.Use(tooldata.Serial, tooldata.Shared, tooldata.Always, tooldata.Standard, tooldata.Show(tooldata.Load, "加载工具", tooldata.Generic, tooldata.NoActivity)).WithReceipt(tooldata.TrustedReceipt), []rttool.Field{{Name: "paths", Kind: "string_array", Required: true}}, func(ctx context.Context, work assistantdata.Invocation, a rttool.Arguments) (any, error) {
+	entry := assistantdata.MakeEntry(discovery.LoadToolNamespace, "tools/tool-load", tooldata.Use(tooldata.Serial, tooldata.Shared, tooldata.Always, tooldata.Standard, tooldata.Show(tooldata.Load, "加载工具", tooldata.Generic, tooldata.NoActivity)).WithReceipt(tooldata.TrustedReceipt), []rttool.Field{{Name: "paths", Kind: "string_array", Required: true}}, func(ctx context.Context, work assistantdata.Invocation, a rttool.Arguments) (any, error) {
 		var paths []string
 		if json.Unmarshal(a["paths"], &paths) != nil || len(paths) == 0 || len(paths) > 16 {
 			return nil, rttool.InputError("provide 1 to 16 namespace paths")
@@ -45,6 +45,21 @@ func (r *Dispatcher) RegisterNamespaces() {
 		}
 		return result, nil
 	})
+	entry.Validate = namespaceArguments
+	r.Entries.Set(discovery.LoadToolNamespace, entry)
+}
+
+// Some providers serialize the paths array twice. Only unwrap this read-only
+// discovery argument, then run the same schema and namespace checks.
+func namespaceArguments(fields []rttool.Field, call rttool.Call) (rttool.Arguments, error) {
+	args, err := rttool.DecodeArguments(call.Arguments, rttool.MaxToolArguments)
+	if err != nil {
+		return nil, err
+	}
+	if encoded := args.Text("paths"); encoded != "" && json.Valid([]byte(encoded)) {
+		args["paths"] = json.RawMessage(encoded)
+	}
+	return rttool.ValidateArguments(fields, args)
 }
 
 func namespaceDescription(ctx context.Context, name string) string {

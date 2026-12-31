@@ -13,7 +13,7 @@ export function AssistantActivity({ snapshot, messages, className }: {
 
   return <span role="status" className={cn("min-w-0 wrap-anywhere", className)}>
     {origin ? <button type="button" aria-label={`${label}，定位发起消息`}
-      className="pointer-events-auto max-w-full rounded-sm focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400"
+      className="pointer-events-auto max-w-full rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
       onClick={() => {
         const message = document.getElementById(`message-${origin.id}`);
         message?.focus({ preventScroll: true });

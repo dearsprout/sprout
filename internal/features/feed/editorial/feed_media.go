@@ -28,18 +28,31 @@ func (r *Service) reviewDraft(ctx context.Context, d feeddata.Draft) error {
 	}
 	return nil
 }
-func (r *Service) cover(ctx context.Context, w workdata.Work, u FeedUnit, m material, d feeddata.Draft) string {
-	if r.FeedImageReader == nil || len(u.Media) == 0 || len(d.Sources) == 0 {
-		return ""
+func (r *Service) covers(ctx context.Context, w workdata.Work, u FeedUnit, m material, d feeddata.Draft) (string, []string) {
+	if r.FeedImageReader == nil || len(d.Sources) == 0 {
+		return "", nil
 	}
-	url := u.Media[0]
-	if !slices.Contains(m.Images, url) || !publicweb.SafeImageURL(url) {
-		return ""
+	var ids []string
+	seen := map[string]bool{}
+	for _, url := range u.Media {
+		if len(seen) >= 3 || ctx.Err() != nil {
+			break
+		}
+		if seen[url] || !slices.Contains(m.Images, url) || !publicweb.SafeImageURL(url) {
+			continue
+		}
+		seen[url] = true
+		image, err := r.FeedImageReader(ctx, url)
+		if err != nil {
+			continue
+		}
+		id, err := r.Store.SaveFeedImage(ctx, w, image)
+		if err == nil && id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
 	}
-	image, err := r.FeedImageReader(ctx, url)
-	if err != nil {
-		return ""
+	if len(ids) == 0 {
+		return "", nil
 	}
-	id, _ := r.Store.SaveFeedImage(ctx, w, image)
-	return id
+	return ids[0], ids[1:]
 }

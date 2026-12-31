@@ -1,4 +1,5 @@
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import type { ServiceModelSettings } from "@/client/api";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ModelSetupCard } from "./model-setup";
@@ -9,13 +10,14 @@ import type { OnboardingControl } from "./use-onboarding";
  * First-run controls under the primary chat. The welcome itself is ordinary assistant messages; these cover a service
  * without a model and a failed round. What to do next is offered by the assistant with its own quick replies.
  */
-export function OnboardingControls({ onboarding, assistant, mobile, keepFocus }: {
+export function OnboardingControls({ onboarding, assistant, mobile, keepFocus, onModelsUpdated }: {
   onboarding: OnboardingControl; assistant: string; mobile: boolean; keepFocus: (event: ReactMouseEvent) => void;
+  onModelsUpdated?: (snapshot: ServiceModelSettings) => void;
 }) {
   const { state, notice, changing } = onboarding;
   if (notice?.kind === "model_unavailable") return <div className="flex min-w-0 flex-col items-start gap-1.5" data-testid="onboarding-model">
     <Bubble mobile={mobile}>你好，我是 {assistant}，很高兴见到你。先给我接上一个模型，就能开始聊天。其他用途会自动配好，以后可以在设置里调整。</Bubble>
-    <ModelSetupCard done={onboarding.start} />
+    <ModelSetupCard done={(snapshot) => { if (snapshot) onModelsUpdated?.(snapshot); onboarding.start(); }} />
   </div>;
   const failed = notice?.kind === "failed" || onboardingFailedWork(state);
   if (!failed) return null;
@@ -31,6 +33,6 @@ export function OnboardingControls({ onboarding, assistant, mobile, keepFocus }:
 
 /** Looks like the assistant's own messages; it is not stored in the conversation. */
 function Bubble({ mobile, children }: { mobile: boolean; children: ReactNode }) {
-  return <p className={cn("w-fit rounded-[22px] px-[15px] py-[11px] leading-[22px] wrap-anywhere",
-    mobile ? "max-w-[calc(100%-21px)] bg-[#e8e8ea] text-[17px] dark:bg-[#2c2c2e]" : "max-w-[min(100%,560px)] bg-[#e9eaeb] text-[16px] dark:bg-[#343434]")}>{children}</p>;
+  return <p className={cn("w-fit rounded-2xl px-[15px] py-[11px] leading-[22px] wrap-anywhere",
+    mobile ? "max-w-[calc(100%-21px)] bg-secondary text-lg" : "max-w-[min(100%,560px)] bg-secondary text-base")}>{children}</p>;
 }

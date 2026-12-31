@@ -175,20 +175,20 @@ export function Tasks({ sessionID, edit, mobile = false, paused = false }: {
       {(!mobile || readError || (tasks && tasks.length > 0)) && <section aria-labelledby={`${idPrefix}-reminder-list-title`} className="min-w-0">
         {mobile ? <h3 ref={listHeading} tabIndex={-1} id={`${idPrefix}-reminder-list-title`} className="px-4 outline-none">
           <button type="button" aria-expanded={scheduledOpen} onClick={() => setScheduledOpen((open) => !open)}
-            className="flex min-h-[30px] w-full items-center justify-between gap-2 text-start text-[17px] leading-[22px] font-semibold">
+            className="flex min-h-[30px] w-full items-center justify-between gap-2 text-start text-lg font-semibold">
             {tasks ? `${tasks.length}项定时任务` : "定时任务"}
-            <Glyph name="chevron.down" size={18} className={cn("text-[#00040996] transition-transform duration-[170ms] dark:text-[#adadad]", !scheduledOpen && "rotate-180")} />
+            <Glyph name="chevron.down" size={18} className={cn("text-muted-foreground transition-transform duration-[170ms]", !scheduledOpen && "rotate-180")} />
           </button>
         </h3> : <div className="flex min-h-[38px] items-center justify-between gap-2 px-4 pt-2">
           <h3 ref={listHeading} tabIndex={-1} id={`${idPrefix}-reminder-list-title`}
-            className="min-w-0 text-[16px] leading-[22px] font-medium">定时任务</h3>
+            className="min-w-0 text-base font-medium">定时任务</h3>
           <Button type="button" variant="quiet" size="icon" className="size-7" title="添加提醒"
             aria-label="添加提醒" aria-expanded={formOpen} onClick={() => setFormOpen((open) => !open)}>
             <Glyph name="plus" size={18} />
           </Button>
         </div>}
         {!mobile && formOpen && (
-          <form onSubmit={(event) => void add(event)} className="mx-4 mb-2 flex min-w-0 flex-col gap-3 rounded-[18px] border border-black/10 dark:border-white/14 bg-white dark:bg-[#262626] p-3">
+          <form onSubmit={(event) => void add(event)} className="mx-4 mb-2 flex min-w-0 flex-col gap-3 rounded-2xl border border-black/10 dark:border-white/14 bg-card p-3">
             <FieldGroup className="gap-3">
               <Field>
                 <FieldLabel htmlFor={`${idPrefix}-task-mode`}>任务类型</FieldLabel>
@@ -197,7 +197,7 @@ export function Tasks({ sessionID, edit, mobile = false, paused = false }: {
                   value={mode}
                   aria-describedby={followup ? `${idPrefix}-task-mode-description` : undefined}
                   onChange={(event) => setMode(event.target.value === "followup" ? "followup" : "reminder")}
-                  className="h-9 w-full rounded-[12px] border border-black/10 dark:border-white/14 bg-white dark:bg-[#262626] px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:focus-visible:ring-sky-400"
+                  className="h-9 w-full rounded-xl border border-black/10 dark:border-white/14 bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="reminder">发送提醒</option>
                   <option value="followup">检查并跟进</option>
@@ -219,7 +219,7 @@ export function Tasks({ sessionID, edit, mobile = false, paused = false }: {
                   id={`${idPrefix}-task-schedule`}
                   value={schedule}
                   onChange={(event) => setSchedule(event.target.value as Schedule)}
-                  className="h-9 w-full rounded-[12px] border border-black/10 dark:border-white/14 bg-white dark:bg-[#262626] px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:focus-visible:ring-sky-400"
+                  className="h-9 w-full rounded-xl border border-black/10 dark:border-white/14 bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="once">只执行一次</option>
                   <option value="interval">按固定间隔</option>
@@ -257,12 +257,12 @@ export function Tasks({ sessionID, edit, mobile = false, paused = false }: {
           </Button>
         </div>}
         {(!mobile || scheduledOpen) && <>{!tasks ? !paused && !readError && <Loading /> : tasks.length === 0 ? !readError && (
-          <p className="px-4 py-2 text-[13px] leading-[18px] text-[#00040996] dark:text-[#adadad]">{mobile ? "暂无定时任务" : "还没有定时任务。"}</p>
+          <p className="px-4 py-2 text-sm text-muted-foreground">{mobile ? "暂无定时任务" : "还没有定时任务。"}</p>
         ) : (
           <TaskRows tasks={tasks.slice(0, 3)} mobile={mobile} select={setSelectedTask} />
         )}
         {tasks && tasks.length > 0 && <DialogTrigger asChild>
-          <Button type="button" variant="quiet" className={cn("mx-2 h-11 w-[calc(100%-16px)] px-2 text-[#111112] dark:text-[#f4f4f4]", mobile && "text-[15px] font-semibold")}>
+          <Button type="button" variant="quiet" className={cn("mx-2 h-11 w-[calc(100%-16px)] px-2 text-foreground", mobile && "text-base font-semibold")}>
             全部定时任务
           </Button>
         </DialogTrigger>}</>}
@@ -342,23 +342,23 @@ function TaskRows({ tasks, select, cadence, mobile = false }: { tasks: Task[]; s
       <button type="button" className={mobileRow} onClick={() => select(task)}>
         <ScheduledMark />
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <span className="line-clamp-2 text-[17px] leading-[22px] font-medium wrap-anywhere">{task.title}</span>
-          <time dateTime={task.dueAt} className="text-[13px] leading-[18px] text-[#9a9c9f] dark:text-[#7c7c80]">{mobileTime(task, cadence)}</time>
+          <span className="line-clamp-2 text-lg font-medium wrap-anywhere">{task.title}</span>
+          <time dateTime={task.dueAt} className="text-sm text-muted-foreground">{mobileTime(task, cadence)}</time>
         </span>
       </button>
     </li>)}
   </ul>;
   return <ul className="flex flex-col gap-px px-2">
     {tasks.map((task) => (
-      <li key={JSON.stringify([task.sessionId, task.id])} className="relative flex min-h-14 min-w-0 items-start gap-2 rounded-[10px] p-2 hover:bg-[#f3f4f5] dark:hover:bg-[#2c2c2e]">
-        <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-[#f3f4f5] text-[#00040996] dark:bg-[#2c2c2e] dark:text-[#adadad]">
+      <li key={JSON.stringify([task.sessionId, task.id])} className="relative flex min-h-14 min-w-0 items-start gap-2 rounded-lg p-2 hover:bg-muted">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
           {task.mode === "followup" ? <Search aria-hidden="true" className="size-[18px]" strokeWidth={1.65} /> : <Calendar aria-hidden="true" className="size-[18px]" strokeWidth={1.65} />}
         </span>
         <div className="min-w-0 flex-1">
-          <button type="button" className="line-clamp-2 block max-w-full text-start text-[14px] leading-5 font-medium wrap-anywhere text-[#111112] outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:ring-2 focus-visible:after:ring-sky-700 dark:text-[#f4f4f4]" onClick={() => select(task)}>
+          <button type="button" className="line-clamp-2 block max-w-full text-start text-base leading-5 font-medium wrap-anywhere text-foreground outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-sky-700" onClick={() => select(task)}>
             {task.title}
           </button>
-          <p className="text-[13px] leading-5 wrap-anywhere text-[#686a6d] dark:text-[#adadad]">
+          <p className="text-sm leading-5 wrap-anywhere text-muted-foreground">
             {task.mode === "followup" && "跟进 · "}
             {cadence ? scheduleInterval(task) ?? <time dateTime={task.dueAt}>{scheduleTime(task, cadence)}</time> : <>
               <time dateTime={task.dueAt}>{dayTime(task)}</time>
@@ -394,10 +394,10 @@ function TaskDirectory({ tasks, reading, readError, paused, mobile, retry, selec
   const detents = useDetents(mobile ? sheet : null, { rest: 0.52, grows: true, locked: false, close });
   return <DialogContent ref={setSheet} showCloseButton={false} onCloseAutoFocus={returnFocus} motion={!mobile} style={mobile ? detents.style : undefined}
     overlayProps={mobile ? { className: cn("bg-black/20 dark:bg-black/45", sheetOverlayMotion) } : cardOverlay}
-    className={cn("flex min-w-0 flex-col gap-0 overflow-hidden bg-[#f8f8f8] p-0 dark:bg-[#171717]",
+    className={cn("flex min-w-0 flex-col gap-0 overflow-hidden bg-background p-0",
       mobile ? cn(detents.className, sheetContentMotion) : cn(desktopCard, "max-h-[min(85dvh,760px)] max-w-[512px]"))}>
     <DialogHeader className={cn("flex-row items-center justify-between gap-3 px-4 pb-2", mobile ? "pt-[var(--bar-inset)]" : "ps-6 pt-4 pb-3")}>
-      <DialogTitle className={cn("m-0 pr-0", mobile ? "text-[22px] leading-tight" : "text-[18px] leading-[26px] font-semibold")}>定时任务</DialogTitle>
+      <DialogTitle className={cn("m-0 pr-0", mobile ? "text-2xl leading-tight" : "text-xl font-semibold")}>定时任务</DialogTitle>
       <DialogDescription className="sr-only">查看当前可读取的定时任务</DialogDescription>
       <DialogClose asChild>
         {mobile ? <Button type="button" variant="glass" size="icon-lg" aria-label="关闭定时任务" className="shrink-0 rounded-full"><Glyph name="close" size={24} /></Button>
@@ -414,13 +414,13 @@ function TaskDirectory({ tasks, reading, readError, paused, mobile, retry, selec
       {!tasks && !readError && (paused ? <p className="px-4 py-2 text-sm text-muted-foreground">连接恢复后可查看定时任务。</p> : <Loading page />)}
       {tasks?.length === 0 && !readError && <p className="px-4 py-2 text-sm text-muted-foreground">还没有定时任务。</p>}
       {!mobile && states.map(({ label: heading, rows }, index) => rows.length > 0 && <section key={heading} aria-labelledby={`${label}-${index}`} className="px-2 pb-2">
-        <h3 id={`${label}-${index}`} className="px-4 py-1.5 text-[13px] leading-[18px] font-medium text-[#686a6d] dark:text-[#adadad]">{heading}</h3>
+        <h3 id={`${label}-${index}`} className="px-4 py-1.5 text-sm font-medium text-muted-foreground">{heading}</h3>
         <TaskRows tasks={rows} select={select} />
       </section>)}
       {mobile && taskCadences.map(({ id, label: heading }) => {
         const rows = groups.get(id);
         return rows && <section key={id} aria-labelledby={`${label}-${id}`}>
-          <h3 id={`${label}-${id}`} className="px-4 pt-3 text-[17px] font-semibold">{heading}</h3>
+          <h3 id={`${label}-${id}`} className="px-4 pt-3 text-lg font-semibold">{heading}</h3>
           <TaskRows tasks={rows} cadence={id} mobile select={select} />
         </section>;
       })}

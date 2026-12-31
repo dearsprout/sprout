@@ -64,7 +64,7 @@ func managed(ctx context.Context, home string, cfg Config, rt http.RoundTripper,
 		m.item.State, m.item.Reason, m.item.Supported = "failed", "无法准备浏览器私有资料目录", false
 		return l
 	}
-	if system != "" && cfg.Executable != "" && cfg.Executable != "disabled" {
+	if system != "" && cfg.Executable != "disabled" {
 		m.active, m.item.State = system, "installed"
 	}
 	if _, err := os.Lstat(m.dir); err != nil {
@@ -182,12 +182,12 @@ func (l *Launcher) ApplySettings(mode, agent string) {
 	}
 	if m.system != "" {
 		m.item.Reason, m.repair = "", ""
-		if mode == "auto" || m.remembered {
+		if mode != "disabled" {
 			m.active = m.system
 			m.item.State = "installed"
 		} else {
 			m.active = ""
-			m.item.State = "detected"
+			m.item.State = "disabled"
 		}
 	}
 }

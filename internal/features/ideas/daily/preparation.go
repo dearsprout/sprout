@@ -3,6 +3,7 @@ package daily
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/dearsprout/sprout/internal/features/ideas"
 	ideasdata "github.com/dearsprout/sprout/internal/features/ideas/contract"
 	proactivitydata "github.com/dearsprout/sprout/internal/features/proactivity/contract"
@@ -12,7 +13,7 @@ import (
 )
 
 func ProactiveIdeaPreparePrompt(ctx context.Context) string {
-	return promptdata.Resolve(ctx, "proactivity/prepare") + promptdata.Resolve(ctx, "proactivity/ideas-contract")
+	return promptdata.Resolve(ctx, "proactivity/prepare") + promptdata.Resolve(ctx, "shared/scene-discovery") + promptdata.Resolve(ctx, "proactivity/ideas-contract")
 }
 
 func ProactiveDailySelectPrompt(ctx context.Context) string {
@@ -31,7 +32,12 @@ func FilterPreparation(p proactivitydata.Packet, raw json.RawMessage) (proactivi
 	out.Ideas, bad = observer.AdmittedCandidates(p, "prepare", "ideas", fields["ideas"], 3,
 		func(i ideasdata.Proposal) string { return i.Key }, func(i ideasdata.Proposal) proactivitydata.Proposal {
 			return proactivitydata.Proposal{Ideas: []ideasdata.Proposal{i}}
-		}, func(i ideasdata.Proposal) error { return ideas.ValidateProposals([]ideasdata.Proposal{i}) })
+		}, func(i ideasdata.Proposal) error {
+			if i.Detail.ExpiresAt == nil {
+				return errors.New("missing idea expiry")
+			}
+			return ideas.ValidateProposals([]ideasdata.Proposal{i})
+		})
 	rejected = append(rejected, bad...)
 	out.RetireIdeas, bad = observer.AdmittedCandidates(p, "prepare", "retireIdeas", fields["retireIdeas"], 8,
 		func(i proactivitydata.IdeaRetirement) string { return i.Key }, func(i proactivitydata.IdeaRetirement) proactivitydata.Proposal {

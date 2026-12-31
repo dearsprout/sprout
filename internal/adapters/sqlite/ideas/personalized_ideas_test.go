@@ -17,6 +17,8 @@ import (
 	sqltest "github.com/dearsprout/sprout/internal/bootstrap/testdata/sqlitetest"
 	chatdata "github.com/dearsprout/sprout/internal/features/chat/contract"
 	ideasdata "github.com/dearsprout/sprout/internal/features/ideas/contract"
+	"github.com/dearsprout/sprout/internal/features/ideas/daily"
+	data "github.com/dearsprout/sprout/internal/features/proactivity/contract"
 	recorderr "github.com/dearsprout/sprout/internal/shared/record"
 	server "github.com/dearsprout/sprout/internal/transport/http"
 )
@@ -134,7 +136,7 @@ func TestPersonalizedIdeasImmutableOwnedExecution(t *testing.T) {
 	}
 	messages, err := s.Messages(ctx, side.ID, 100)
 	sqltest.Require(t, err)
-	if len(messages) != 2 || strings.Contains(messages[1].Text, "阅读") {
+	if len(messages) != 3 || strings.Contains(messages[2].Text, "阅读") {
 		t.Fatalf("unexpected activation messages: %+v", messages)
 	}
 	conflict := input
@@ -252,4 +254,52 @@ func TestCatalogRanksSharedEvidenceAndHidesDownVote(t *testing.T) {
 	if got := list(); len(got) != 3 || got[0].ID != other || got[2].ID != related {
 		t.Fatal(got)
 	}
+}
+
+func TestCalendarIdeaExpiry(t *testing.T) {
+	s, ctx := sqltest.Database(t)
+	primary, err := s.EnsurePrimarySession(ctx)
+	sqltest.Require(t, err)
+	at := time.Now().UTC().Add(-48 * time.Hour)
+	p := sqltest.PersonalizedFixture()
+	p.EvidenceMessageIDs = nil
+	packet := data.Packet{SessionID: primary.ID, ObservedAt: at, LocalTime: at.Format(time.RFC3339)}
+	check := func() error { return packet.Validate(data.Proposal{Ideas: []ideasdata.Proposal{p}}) }
+	p.SceneDate = at.Format(time.DateOnly)
+	if check() == nil {
+		t.Fatal("missing expiry")
+	}
+	expiry := at.Add(time.Hour)
+	p.Detail.ExpiresAt = &expiry
+	sqltest.Require(t, check())
+	raw, err := json.Marshal(data.Proposal{Ideas: []ideasdata.Proposal{p}})
+	sqltest.Require(t, err)
+	prepared, rejected := daily.FilterPreparation(packet, raw)
+	if len(rejected) > 0 || len(prepared.Ideas) != 1 || prepared.Ideas[0].Detail.ExpiresAt == nil {
+		t.Fatal("calendar proposal rejected", rejected)
+	}
+	p.SceneDate = expiry.Add(24 * time.Hour).Format(time.DateOnly)
+	if check() == nil {
+		t.Fatal("wrong local date")
+	}
+	p.SceneDate = at.Format(time.DateOnly)
+	live := p
+	live.Key = "next-weekend"
+	future := time.Now().Add(48 * time.Hour)
+	live.Detail.ExpiresAt = &future
+	sqltest.Require(t, s.Write(ctx, func(tx *common.Tx) error {
+		return ideasstore.ApplyProactiveIdeasWithConnectors(ctx, tx, primary.ID, []ideasdata.Proposal{p, live}, at, packet)
+	}))
+	id := ideasstore.PersonalizedIdeaID(primary.ID, p.Key)
+	if _, err := s.IdeaDetail(ctx, id); err == nil {
+		t.Fatal("expired idea visible before sweep")
+	}
+	sqltest.Require(t, s.TickIdeasAt(ctx, nil, time.Now()))
+	var retired bool
+	sqltest.Require(t, s.Pool.QueryRowContext(ctx, `SELECT NOT is_active AND retired_at IS NOT NULL FROM ideas WHERE idea_id=?1`, id).Scan(&retired))
+	if !retired {
+		t.Fatal("not retired")
+	}
+	_, err = s.IdeaDetail(ctx, ideasstore.PersonalizedIdeaID(primary.ID, live.Key))
+	sqltest.Require(t, err)
 }

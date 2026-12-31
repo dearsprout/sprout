@@ -31,11 +31,11 @@ export function AssistantResetSection({ ready }: { ready: boolean }) {
 
   return <section aria-label="重置助理" className="mt-[23px]">
     <button type="button" disabled={!ready || busy} onClick={() => setConfirming(true)} data-testid="settings-reset-assistant"
-      className="flex min-h-14 w-full items-center justify-between gap-3 rounded-[21px] bg-white px-[19px] py-2 text-start text-[17px] text-[#e5484d] hover:bg-stone-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-700 dark:bg-[#262626] dark:text-[#ff6369] dark:hover:bg-[#303030] dark:focus-visible:outline-sky-400">
+      className="flex min-h-(--spacing-row) w-full items-center justify-between gap-3 settings-panel rounded-2xl bg-card px-[19px] py-2 text-start text-lg text-destructive hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
       <span>{busy ? "正在重置助理…" : "重置助理"}</span>
       {busy && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
     </button>
-    <p role={notice ? "status" : undefined} className="px-[19px] pt-2 text-[13px] leading-[18px] text-stone-500 dark:text-[#adadad]">{notice || "删除全部内容并恢复初始状态，保留服务配置和网站权限。"}</p>
+    <p role={notice ? "status" : undefined} className="px-[19px] pt-2 text-sm text-muted-foreground">{notice || "删除全部内容并恢复初始状态，保留服务配置和网站权限。"}</p>
     {confirming && <ConfirmSheet title="重置助理？" message={`聊天、文件、${term.feed}、${term.idea}、${term.goal}、${term.app}、表情包和进行中的任务都会被删除，头像、人设和记忆恢复默认。服务配置、模型连接和网站权限会保留。\n\n此操作无法撤销。`}
       action="重置" close={() => setConfirming(false)} confirm={() => void reset()} testID="settings-reset-assistant-confirm" />}
   </section>;

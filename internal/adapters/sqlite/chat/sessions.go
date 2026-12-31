@@ -111,6 +111,7 @@ const messageColumns = `
  CASE WHEN NOT se.inherited AND m.event_seq IS NOT NULL THEN (SELECT json_group_array(json_object('actor',r.actor,'emoji',r.emoji) ORDER BY r.actor DESC)
  FROM active_message_reactions r WHERE r.session_id=?1 AND r.event_seq=m.event_seq) END,
  m.deleted_at IS NOT NULL,se.inherited,
+ NOT se.inherited AND coalesce(original.payload_json->>'$.data.deliveryPart',0)=1,
  (SELECT metadata_json FROM voice_turns v WHERE v.message_id=m.message_id)`
 
 const messageJoins = `
@@ -120,6 +121,39 @@ const messageJoins = `
 
 const messageWindowProjection = " SELECT " + messageColumns +
 	" FROM message_window se JOIN message_history m USING(event_seq)" + messageJoins + " ORDER BY m.event_seq"
+
+// SessionEventCursor returns the highest safe event sequence for subscribing
+// right after reading the latest messages. Idle chats return the visible event
+// head so cold start skips historical replay; active or latest-failed chat
+// turns rewind to just before their earliest visible event.
+func (s *ChatStore) SessionEventCursor(ctx context.Context, sessionID string) (int64, error) {
+	var seq int64
+	err := s.Pool.QueryRowContext(ctx, `WITH needed AS (
+		SELECT work_id FROM active_work_items
+		WHERE session_id=?1 AND kind IN `+common.ChatKinds+` AND status IN ('queued','running')
+		UNION
+		SELECT work_id FROM (
+			SELECT work_id,status FROM active_work_items
+			WHERE session_id=?1 AND kind IN `+common.ChatKinds+`
+			ORDER BY updated_at DESC,work_id DESC LIMIT 1
+		) WHERE status='failed'
+	), head AS (
+		SELECT COALESCE((
+			SELECT se.event_seq FROM active_session_events se JOIN chat_events e USING(event_seq)
+			WHERE se.session_id=?1 AND e.visibility='visible' AND coalesce(e.payload_json->>'deferred',0)=0
+			ORDER BY se.event_seq DESC LIMIT 1
+		),0) AS seq
+	), rewind AS (
+		SELECT MIN(r.event_seq)-1 AS seq FROM needed n
+		JOIN run_events r ON r.work_id=n.work_id
+		JOIN active_session_events se ON se.session_id=?1 AND se.event_seq=r.event_seq
+		JOIN chat_events e ON e.event_seq=r.event_seq
+		WHERE e.visibility='visible' AND coalesce(e.payload_json->>'deferred',0)=0
+	)
+	SELECT CASE WHEN rewind.seq IS NOT NULL AND rewind.seq<head.seq THEN MAX(0,rewind.seq) ELSE head.seq END
+	FROM head,rewind`, sessionID).Scan(&seq)
+	return seq, err
+}
 
 func (s *ChatStore) Messages(ctx context.Context, sessionID string, limit int) ([]chatdata.Message, error) {
 	if limit < 1 || limit > 1000 {
@@ -179,7 +213,7 @@ func projectMessage(row common.Scanner, prefix ...any) (chatdata.Message, error)
 	var selected string
 	err := row.Scan(append(prefix, &m.ID, &m.Seq, &m.Role, &m.Text, common.TimeInto(&m.CreatedAt), &options, &selected,
 		common.JsonInto(&m.ReplyTo), common.JsonInto(&m.Cards), common.JsonInto(&m.Attachments), common.JsonInto(&m.Reactions),
-		&m.Deleted, &m.Inherited, common.JsonInto(&m.Voice))...)
+		&m.Deleted, &m.Inherited, &m.DeliveryPart, common.JsonInto(&m.Voice))...)
 	if err != nil {
 		return chatdata.Message{}, err
 	}

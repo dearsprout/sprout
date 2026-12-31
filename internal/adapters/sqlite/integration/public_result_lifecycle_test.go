@@ -106,13 +106,13 @@ func (f *r21PublicBuild) executeAndRead(t *testing.T) (ideasdata.ExecuteInput, i
 				user = user || ref.Kind == "idea" && ref.ID == f.cardID
 			}
 		}
-		if m.ID == execution.AssistantMessageID && m.Role == "assistant" {
+		if m.DeliveryPart && m.Role == "assistant" {
 			for _, ref := range m.Cards {
 				assistant = assistant || ref.Kind == "app" && ref.ID == execution.App.ID
 			}
 		}
 	}
-	if !user || !assistant || len(messages) != 3 {
+	if !user || !assistant || len(messages) != 4 || messages[3].ID != execution.AssistantMessageID {
 		t.Fatal("execution receipt message references missing or duplicated")
 	}
 	var completion ideasdata.IdeaCompletionReceipt

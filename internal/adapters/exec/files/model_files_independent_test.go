@@ -63,7 +63,7 @@ func TestIndependentModelObservationIsolationAndStaleMutation(t *testing.T) {
 			mutate := independentModelRequest(mode, "mutate")
 			mutate.OldText = "target"
 			mutate.NewText = "replacement"
-			if _, err := s.ModifyForModel(t.Context(), mutate); err != nil {
+			if _, err := s.ModifyForModel(t.Context(), mutate); mode == "edit" && !errors.Is(err, workspacefs.ErrReadRequired) || mode == "append" && err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.ModifyForModel(t.Context(), q); !errors.Is(err, workspacefs.ErrReadRequired) {
@@ -155,14 +155,23 @@ func TestIndependentModelExactEditAndNoSyntheticRead(t *testing.T) {
 	q := independentModelRequest("edit", "edit")
 	q.OldText = "target"
 	q.NewText = ""
+	if _, err := s.ModifyForModel(t.Context(), q); !errors.Is(err, workspacefs.ErrReadRequired) {
+		t.Fatal(err)
+	}
+	if _, err := s.ReadForModel(t.Context(), "session", q.Path, 1, 10); err != nil {
+		t.Fatal(err)
+	}
+	q.EndLine = 1
 	result, err := s.ModifyForModel(t.Context(), q)
-	if err != nil || !strings.Contains(result, "[2 3]") {
+	if err != nil {
 		t.Fatal(result, err)
 	}
 	got, e := os.ReadFile(filepath.Join(root, q.Path))
 	if e != nil || string(got) != "A \nB target\nC target" {
 		t.Fatal(string(got), e)
 	}
+	s.Close()
+	s = independentModelService(t, root, t.TempDir(), nil)
 	if _, err = s.ModifyForModel(t.Context(), independentModelRequest("overwrite", "overwrite")); !errors.Is(err, workspacefs.ErrReadRequired) {
 		t.Fatal("edit forged observation", err)
 	}

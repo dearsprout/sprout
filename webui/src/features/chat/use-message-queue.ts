@@ -14,7 +14,7 @@ export type ActiveConversation = RefObject<{ id?: string; refresh: () => Promise
 
 /** Sends messages one after another and keeps what is on its way, what was taken and what failed. */
 export function useMessageQueue({ session, messages, work, sessionWork, historical, hasTextModel, modelOverride, recovery, startSideChat,
-  onActivity, activeConversation, mounted, scrollPanel, scrollToLatest, restoreDraft, setError }: {
+  onActivity, activeConversation, mounted, scrollPanel, scrollToLatest, restoreDraft, setError, onboardingWorkID }: {
   session?: Session;
   messages: Message[];
   work: Work[];
@@ -31,6 +31,7 @@ export function useMessageQueue({ session, messages, work, sessionWork, historic
   scrollToLatest: () => void;
   restoreDraft: (submission: Submission, open?: string) => void;
   setError: (message: string) => void;
+  onboardingWorkID?: string;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
@@ -44,6 +45,13 @@ export function useMessageQueue({ session, messages, work, sessionWork, historic
   const targetSession = useRef(session);
   const announcedSession = useRef(session?.id);
   const pendingWork = useMemo(() => acceptedWork.filter((item) => isActiveWork(item.state) && !sessionWork.some((known) => known.id === item.id)), [acceptedWork, sessionWork]);
+  // Active non-onboarding chat turn on the current session that can accept mid-turn steering.
+  const activeSteerWork = useMemo(() => {
+    const candidates = [...sessionWork, ...pendingWork];
+    return candidates.find((item) => item.kind === "chat" && !item.parentId && isActiveWork(item.state) && item.id !== onboardingWorkID);
+  }, [sessionWork, pendingWork, onboardingWorkID]);
+  const steerWorkRef = useRef(activeSteerWork);
+  steerWorkRef.current = activeSteerWork;
 
   // Each message on its way pairs with the first newer stored user message, in send order.
   const { visibleOutgoing, deliveredOutgoing } = useMemo(() => {
@@ -124,7 +132,10 @@ export function useMessageQueue({ session, messages, work, sessionWork, historic
             if (!target) throw new Error("请先读取主聊天。");
             const { id: targetID } = target;
             targetSession.current = target;
-            accepted = await sendWithAttachments(media, (attachments) => api.send(targetID, {
+            const steerTarget = steerWorkRef.current;
+            const canSteer = Boolean(steerTarget && steerTarget.sessionId === targetID && !media?.length && (!payload.model || payload.model === steerTarget.model)
+              && !payload.goalCategory && !payload.feedPostId && !reply && !goal);
+            const sendNormal = () => sendWithAttachments(media, (attachments) => api.send(targetID, {
               ...payload,
               attachments,
               replyTo: reply && replyInput(reply),
@@ -132,8 +143,23 @@ export function useMessageQueue({ session, messages, work, sessionWork, historic
               goalReference: goal ? { sessionId: goal.sessionId, goalId: goal.goalId } : undefined,
               goalIntent: goal?.intent,
             }));
+            if (canSteer && steerTarget) {
+              try {
+                accepted = await api.send(targetID, { id: payload.id, text: payload.text, stickerId: sticker?.id, targetWorkId: steerTarget.id });
+              } catch (steerError) {
+                // Turn may have settled or stopped accepting input right as the user sent; fall back to a normal turn.
+                if (steerError instanceof APIError && (steerError.status === 409 || steerError.status === 404)) {
+                  accepted = await sendNormal();
+                } else {
+                  throw steerError;
+                }
+              }
+            } else {
+              accepted = await sendNormal();
+            }
           }
           targetSession.current = target;
+          if (accepted.kind === "chat" && isActiveWork(accepted.state) && accepted.id !== onboardingWorkID) steerWorkRef.current = accepted;
           rememberAccepted(accepted);
           const composerClosed = !mounted.current;
           onActivity(target, !composerClosed && announcedSession.current !== target.id, composerClosed);

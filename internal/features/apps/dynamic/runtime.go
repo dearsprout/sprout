@@ -5,57 +5,20 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
-	"sync"
 	"time"
 
+	"github.com/dearsprout/sprout/internal/capabilities/sandbox/quickjs"
+
 	dynamicdata "github.com/dearsprout/sprout/internal/features/apps/dynamic/contract"
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
-	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
 //go:embed execute.js
 var driver string
 
-//go:embed quickjs.wasm
-var quickJS []byte
-
-var compileWorker = sync.OnceValues(func() (*worker, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	vm := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-		WithMemoryLimitPages(384).WithCloseOnContextDone(true))
-	if _, err := wasi_snapshot_preview1.Instantiate(ctx, vm); err != nil {
-		_ = vm.Close(context.Background())
-		return nil, err
-	}
-	// The module declares the import for its C bridge, but Sprout installs no
-	// callable Go functions in the JavaScript context.
-	if _, err := vm.NewHostModuleBuilder("env").NewFunctionBuilder().
-		WithFunc(func(uint32, uint64, uint32, uint32) uint64 {
-			panic("app programs cannot call host function proxies")
-		}).Export("jsFunctionProxy").Instantiate(ctx); err != nil {
-		_ = vm.Close(context.Background())
-		return nil, err
-	}
-	module, err := vm.CompileModule(ctx, quickJS)
-	if err != nil {
-		_ = vm.Close(context.Background())
-		return nil, err
-	}
-	return &worker{runtime: vm, module: module}, nil
-})
-
 // The Mac can run a app operation without launching a browser or a separate
 // process. One worker at a time bounds aggregate WebAssembly memory.
 var runtimeSlot = make(chan struct{}, 1)
-
-type worker struct {
-	runtime wazero.Runtime
-	module  wazero.CompiledModule
-}
 
 type outcome struct {
 	dynamicdata.Definition
@@ -152,9 +115,9 @@ func execute(ctx context.Context, program string, input execution) (outcome, err
 	quotedProgram, _ := json.Marshal("\"use strict\";\n" + program)
 	script := driver + "(JSON.parse(" + string(quotedEnvelope) + ")," + string(quotedProgram) + ")"
 	var raw []byte
-	err = withWorker(ctx, func(ctx context.Context, w *worker) error {
+	err = withWorker(ctx, func(ctx context.Context, w *quickjs.Worker) error {
 		var err error
-		raw, err = w.eval(ctx, script, 0)
+		raw, err = w.Eval(ctx, script, 0, dynamicdata.MaxResult+dynamicdata.MaxState+(16<<10), nil)
 		if err != nil {
 			return errors.Join(dynamicdata.ErrOperationFailed, err)
 		}
@@ -170,8 +133,8 @@ func execute(ctx context.Context, program string, input execution) (outcome, err
 	return result, nil
 }
 
-func withWorker(ctx context.Context, run func(context.Context, *worker) error) error {
-	worker, err := compileWorker()
+func withWorker(ctx context.Context, run func(context.Context, *quickjs.Worker) error) error {
+	worker, err := quickjs.Compile()
 	if err != nil {
 		return errors.Join(dynamicdata.ErrOperationFailed, err)
 	}
@@ -187,84 +150,4 @@ func withWorker(ctx context.Context, run func(context.Context, *worker) error) e
 	defer cancel()
 
 	return run(ctx, worker)
-}
-
-func (w *worker) eval(ctx context.Context, source string, flags uint64) ([]byte, error) {
-	// The default module configuration has no preopened directories,
-	// environment, or inherited standard streams.
-	module, err := w.runtime.InstantiateModule(ctx, w.module, wazero.NewModuleConfig().
-		WithName("").WithStartFunctions().WithSysWalltime().WithSysNanotime())
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = module.Close(context.Background()) }()
-	memory := module.Memory()
-	js, err := wasmValue(ctx, module, "New_QJS", 16<<20, 256<<10, 0, 0)
-	if err != nil || js == 0 {
-		return nil, errors.Join(errors.New("create guest JavaScript runtime"), err)
-	}
-	jsContext, err := wasmValue(ctx, module, "QJS_GetContext", js)
-	if err != nil || jsContext == 0 {
-		return nil, errors.Join(errors.New("create guest JavaScript context"), err)
-	}
-	program, err := wasmValue(ctx, module, "malloc", uint64(len(source))+1)
-	if err != nil || program == 0 || !memory.Write(uint32(program), append([]byte(source), 0)) {
-		return nil, errors.Join(errors.New("copy guest script"), err)
-	}
-	option, err := wasmValue(ctx, module, "QJS_CreateEvalOption", program, 0, 0, 0, flags)
-	if err != nil || option == 0 {
-		return nil, errors.Join(errors.New("initialize guest script"), err)
-	}
-	value, err := wasmValue(ctx, module, "QJS_Eval", jsContext, option)
-	if err != nil {
-		return nil, err
-	}
-	if flags&jsCompileOnly != 0 {
-		return nil, compilationError(ctx, module, jsContext, source, flags)
-	}
-	promise, err := wasmValue(ctx, module, "QJS_IsPromise", jsContext, value)
-	if err != nil {
-		return nil, err
-	}
-	if promise != 0 {
-		value, err = wasmValue(ctx, module, "js_std_await", jsContext, value)
-		if err != nil {
-			return nil, err
-		}
-	}
-	isString, err := wasmValue(ctx, module, "QJS_IsString", value)
-	if err != nil || isString == 0 {
-		return nil, errors.Join(errors.New("guest did not produce JSON"), err)
-	}
-	return guestString(ctx, module, jsContext, value)
-}
-
-func guestString(ctx context.Context, module api.Module, jsContext, value uint64) ([]byte, error) {
-	memory := module.Memory()
-	descriptor, err := wasmValue(ctx, module, "QJS_ToCString", jsContext, value)
-	if err != nil || descriptor == 0 {
-		return nil, errors.Join(errors.New("read guest result"), err)
-	}
-	packed, ok := memory.ReadUint64Le(uint32(descriptor))
-	length := uint32(packed)
-	if !ok || length > dynamicdata.MaxResult+dynamicdata.MaxState+(16<<10) {
-		return nil, errors.New("guest result exceeds limit")
-	}
-	raw, ok := memory.Read(uint32(packed>>32), length)
-	if !ok {
-		return nil, errors.New("guest result is outside memory")
-	}
-	return slices.Clone(raw), nil
-}
-
-func wasmValue(ctx context.Context, module api.Module, name string, args ...uint64) (uint64, error) {
-	function := module.ExportedFunction(name)
-	if function == nil {
-		return 0, fmt.Errorf("missing guest export %s", name)
-	}
-	values, err := function.Call(ctx, args...)
-	if err != nil {
-		return 0, err
-	}
-	return values[0], nil
 }

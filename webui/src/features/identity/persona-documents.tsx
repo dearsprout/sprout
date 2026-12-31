@@ -54,11 +54,11 @@ export function PersonaDocuments({ identity, updateIdentity, connectionPaused, d
 
   if (desktop) return <div className="flex min-w-0 flex-col gap-5">
     {/* Desktop (1200 × 800): card #f3f4f5, 12 / 16 pt padding, the name 16 pt, then 编辑 as a 36 pt pill (#e7e8e9). */}
-    <section aria-label="角色设定" className="flex min-w-0 flex-col gap-3 rounded-[20px] bg-[#f3f4f5] px-4 pt-3 pb-4 dark:bg-[#232325]">
-      <h3 className="truncate text-[16px] leading-[22px] font-medium text-[#111112] dark:text-[#f4f4f4]">{identity.name}</h3>
-      {(identity.tagline || identity.description) && <p className="-mt-2 line-clamp-3 whitespace-pre-wrap wrap-anywhere text-[13px] leading-[18px] text-[#686a6d] dark:text-[#adadad]">{identity.tagline || identity.description}</p>}
+    <section aria-label="角色设定" className="flex min-w-0 flex-col gap-3 rounded-2xl bg-[#f3f4f5] px-4 pt-3 pb-4 dark:bg-[#232325]">
+      <h3 className="truncate text-base font-medium text-foreground">{identity.name}</h3>
+      {(identity.tagline || identity.description) && <p className="-mt-2 line-clamp-3 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">{identity.tagline || identity.description}</p>}
       <button type="button" aria-label="编辑角色设定" onClick={(event) => open("identity", event.currentTarget)}
-        className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#e7e8e9] text-[15px] leading-5 font-medium text-[#111112] outline-none hover:bg-[#dfe0e1] focus-visible:outline-2 focus-visible:outline-sky-700 dark:bg-[#323234] dark:text-[#f4f4f4] dark:hover:bg-[#3a3a3c]">
+        className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#e7e8e9] text-base leading-5 font-medium text-foreground outline-none hover:bg-[#dfe0e1] focus-visible:outline-2 focus-visible:outline-ring dark:bg-[#323234] dark:hover:bg-[#3a3a3c]">
         <DesktopIcon name="pencil" size={14.5} />编辑
       </button>
     </section>
@@ -66,13 +66,13 @@ export function PersonaDocuments({ identity, updateIdentity, connectionPaused, d
       {cards.map(({ id, name, icon: Icon, desktop: colors }) => (
         <button key={id} type="button" aria-label={`${name} 请谨慎访问${modified[id] ? ` ${modified[id]}` : ""}`}
           style={{ "--grain-a": colors[0], "--grain-b": colors[1], backgroundImage: `linear-gradient(160deg, ${colors[0]}, ${colors[1]} 55%, ${colors[2]})`, backgroundSize: "100% 100%", animation: "none" } as CSSProperties}
-          className={cn("sprout-grain relative isolate flex h-[140px] min-w-0 flex-col items-start overflow-hidden rounded-[20px] ps-[17px] pe-4 pt-[18px] pb-4 text-start text-white",
-            "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400")}
+          className={cn("sprout-grain relative isolate flex h-[140px] min-w-0 flex-col items-start overflow-hidden rounded-2xl ps-[17px] pe-4 pt-[18px] pb-4 text-start text-white",
+            "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
           onClick={(event) => open(id, event.currentTarget)}>
-          <span className="text-[16px] leading-5 font-medium">{name}</span>
-          <span className="mt-1 text-[10px] leading-3 text-white/65">请谨慎访问</span>
+          <span className="text-base leading-5 font-medium">{name}</span>
+          <span className="mt-1 text-xs text-white/80">请谨慎访问</span>
           <span className="mt-auto flex w-full items-end justify-between gap-1">
-            <span className="text-[11px] leading-[14px] text-white/75 tabular-nums">{modified[id]}</span>
+            <span className="text-xs leading-[14px] text-white/75 tabular-nums">{modified[id]}</span>
             <Icon aria-hidden="true" className="size-[17px] text-white/50" fill="currentColor" />
           </span>
         </button>
@@ -82,10 +82,10 @@ export function PersonaDocuments({ identity, updateIdentity, connectionPaused, d
   </div>;
 
   return <div className="flex min-w-0 flex-col gap-4">
-    <h3 className="truncate text-[17px] leading-6 font-semibold">{identity.name}</h3>
-    {identity.character && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-stone-600 dark:text-stone-300">{identity.character}</p>}
-    {identity.tagline && <p className="text-sm text-stone-600 dark:text-stone-300">{identity.tagline}</p>}
-    {identity.description && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-stone-600 dark:text-stone-300">{identity.description}</p>}
+    <h3 className="truncate text-lg leading-6 font-semibold">{identity.name}</h3>
+    {identity.character && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">{identity.character}</p>}
+    {identity.tagline && <p className="text-sm text-muted-foreground">{identity.tagline}</p>}
+    {identity.description && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">{identity.description}</p>}
     <Button type="button" variant="secondary" className="h-9 rounded-full" aria-label="编辑角色设定"
       onClick={(event) => open("identity", event.currentTarget)}>
       <Glyph name="edit" size={18} data-icon="inline-start" />编辑
@@ -94,9 +94,9 @@ export function PersonaDocuments({ identity, updateIdentity, connectionPaused, d
       {cards.map(({ id, name, icon: Icon, colors }) => (
         <button key={id} type="button" aria-label={name}
           style={{ "--grain-a": colors[0], "--grain-b": colors[1] } as CSSProperties}
-          className="sprout-grain relative isolate flex h-[149px] min-w-0 flex-col items-start overflow-hidden rounded-[22px] p-4 text-start text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400"
+          className="sprout-grain relative isolate flex h-[149px] min-w-0 flex-col items-start overflow-hidden rounded-2xl p-4 text-start text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onClick={(event) => open(id, event.currentTarget)}>
-          <span className="text-[22px] leading-7 font-bold">{name}</span>
+          <span className="text-2xl leading-7 font-bold">{name}</span>
           <span className="text-xs text-white/65">请谨慎访问</span>
           <span className="mt-auto flex w-full items-end justify-between gap-1">
             <span className="text-xs text-white/75 tabular-nums">{modified[id]}</span>

@@ -22,6 +22,7 @@ func kindList(include func(work.WorkMetadata) bool) string {
 func quoteKind(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 var (
+	ChatKinds             = kindList(func(m work.WorkMetadata) bool { return m.Chat })
 	SingleLaneKinds       = kindList(func(m work.WorkMetadata) bool { return m.SingleLane })
 	FeedControlledKinds   = kindList(func(m work.WorkMetadata) bool { return m.FeedControlled })
 	HiddenKinds           = kindList(func(m work.WorkMetadata) bool { return m.Hidden })

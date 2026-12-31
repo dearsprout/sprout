@@ -44,14 +44,14 @@ export function MessageReactionPicker({ selected, onReact }: {
 
   return <><Popover.Root open={open} onOpenChange={setOpen}>
     <Popover.Trigger asChild>
-      <Button type="button" variant="quiet" size="icon" className="size-7 rounded-full text-[#686a6d] hover:bg-black/5 dark:text-[#adadad]" aria-label="留下心情" title="留下心情">
+      <Button type="button" variant="quiet" size="icon" className="size-7 rounded-full text-muted-foreground hover:bg-black/5" aria-label="留下心情" title="留下心情">
         <SmilePlus aria-hidden="true" className="size-4" strokeWidth={1.65} />
       </Button>
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content side="top" align="start" sideOffset={6} collisionPadding={12} aria-label="消息表态"
         aria-busy={pending || undefined}
-        className="sprout-menu z-60 max-w-[calc(100vw-24px)] rounded-2xl border border-black/8 bg-white p-1 shadow-lg dark:border-white/14 dark:bg-[#262626]">
+        className="sprout-menu z-60 max-w-[calc(100vw-24px)] rounded-2xl border border-black/8 bg-card p-1 shadow-lg dark:border-white/14">
         <div className="flex flex-wrap">
           {choices.map((emoji) => <Button key={emoji} type="button" variant="quiet" size="icon"
             className={cn("size-9 rounded-full text-lg", emoji === selected && "bg-black/8 dark:bg-white/14")}

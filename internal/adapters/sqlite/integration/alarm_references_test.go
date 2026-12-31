@@ -134,11 +134,15 @@ func TestAlarmReferencesOrderReplayAndQuotes(t *testing.T) {
 	}
 	msgs, err := s.Messages(ctx, w.SessionID, 10)
 	sqltest.Require(t, err)
-	if len(msgs) != 2 || msgs[1].Text != text || len(msgs[1].Cards) != chat.MaxMessageCards {
+	if len(msgs) != 2+chat.MaxMessageCards || msgs[len(msgs)-1].Text != text || len(msgs[len(msgs)-1].Cards) != 0 {
 		t.Fatalf("messages: %+v", msgs)
 	}
 	msg := msgs[1]
-	for i, r := range msg.Cards {
+	for i, part := range msgs[1 : len(msgs)-1] {
+		if len(part.Cards) != 1 || !part.DeliveryPart || part.Text != "" {
+			t.Fatal(part)
+		}
+		r := part.Cards[0]
 		if r.Kind != "alarm" || r.ID != created[i].ID || r.Title != created[i].Title || r.AlarmReference == nil || !reflect.DeepEqual(r.Schedule, created[i].Schedule) {
 			t.Fatalf("card %d: %+v", i, r)
 		}
@@ -158,8 +162,13 @@ func TestAlarmReferencesOrderReplayAndQuotes(t *testing.T) {
 	sqltest.ReadMessageReplySSE(t, ctx, api, w.SessionID, msg)
 	hits, err := s.SearchMessages(ctx, "拉伸", 10)
 	sqltest.Require(t, err)
-	if len(hits) != 1 || hits[0].MessageID != msg.ID || hits[0].Snippet != "拉伸" || !reflect.DeepEqual(hits[0].Cards, msg.Cards) {
-		t.Fatalf("alarm search: %+v", hits)
+	if len(hits) != 2 || hits[0].MessageID == hits[1].MessageID {
+		t.Fatal(hits)
+	}
+	for _, hit := range hits {
+		if hit.Snippet != "[闹钟] 拉伸" || !(hit.MessageID == msgs[3].ID && reflect.DeepEqual(hit.Cards, msgs[3].Cards) || hit.MessageID == msgs[4].ID && reflect.DeepEqual(hit.Cards, msgs[4].Cards)) {
+			t.Fatal(hit)
+		}
 	}
 	sessions, err := s.Sessions(ctx, chat.SessionSideChat)
 	sqltest.Require(t, err)
@@ -177,13 +186,13 @@ func TestAlarmReferencesOrderReplayAndQuotes(t *testing.T) {
 	sqltest.Require(t, err)
 	quote, body, err := s.MessageReplyContext(ctx, next)
 	sqltest.Require(t, err)
-	if body != text || quote.Summary != text || !reflect.DeepEqual(quote.Alarms, msg.Cards) {
+	if body != "[闹钟] "+msg.Cards[0].Title || quote.Summary != body || !reflect.DeepEqual(quote.Alarms, msg.Cards) {
 		t.Fatalf("quote: %s %+v", body, quote)
 	}
 	history, err := s.HistoryForWork(ctx, next, 10)
 	sqltest.Require(t, err)
 	input := work.ConversationHistory(history)
-	if len(input) != 2 || !strings.Contains(input[1].Text(), created[0].ID) || !strings.Contains(input[1].Text(), `"weekdays":[1,7]`) {
+	if len(input) != len(msgs) || !strings.Contains(input[1].Text(), created[0].ID) || !strings.Contains(input[2].Text(), `"weekdays":[1,7]`) {
 		t.Fatal("missing alarms in model history")
 	}
 	cancel, err := s.CancelIOSAlarm(ctx, next, "cancel", created[0].ID, "")
@@ -193,7 +202,7 @@ func TestAlarmReferencesOrderReplayAndQuotes(t *testing.T) {
 	sqltest.Require(t, s.Finish(ctx, next, "已取消。", ""))
 	after, err := s.Messages(ctx, w.SessionID, 10)
 	sqltest.Require(t, err)
-	if len(after) != 4 || !reflect.DeepEqual(after[1].Cards, msg.Cards) || len(after[3].Cards) != 0 {
+	if len(after) != len(msgs)+2 || !reflect.DeepEqual(after[1].Cards, msg.Cards) || len(after[len(after)-1].Cards) != 0 {
 		t.Fatal("new turn changed or repeated an earlier alarm card")
 	}
 }
@@ -238,7 +247,7 @@ func TestScheduledAlarmReferenceAtDelivery(t *testing.T) {
 	}
 	msgs, err := s.Messages(ctx, session.ID, 10)
 	sqltest.Require(t, err)
-	if len(msgs) != 1 || msgs[0].Text != "出门倒计时。" || len(msgs[0].Cards) != 1 || msgs[0].Cards[0].ID != a.ID {
+	if len(msgs) != 2 || msgs[1].Text != "出门倒计时。" || len(msgs[0].Cards) != 1 || msgs[0].Cards[0].ID != a.ID {
 		t.Fatalf("scheduled delivery: %+v", msgs)
 	}
 }
@@ -280,7 +289,7 @@ func TestExternalAlarmReference(t *testing.T) {
 			sqltest.Require(t, err)
 			msgs, err := s.Messages(ctx, w.SessionID, 10)
 			sqltest.Require(t, err)
-			if len(msgs) != 2 || msgs[1].Text != "已安排。" || len(msgs[1].Cards) != 1 || msgs[1].Cards[0].Kind != "alarm" {
+			if len(msgs) != 3 || msgs[2].Text != "已安排。" || len(msgs[1].Cards) != 1 || msgs[1].Cards[0].Kind != "alarm" {
 				t.Fatalf("external reply: %+v", msgs)
 			}
 		})

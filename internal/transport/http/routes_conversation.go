@@ -18,6 +18,7 @@ type conversationPort interface {
 	IdeaIconNames(context.Context, []string) (map[string]string, error)
 	Messages(context.Context, string, int) ([]chatdata.Message, error)
 	MessagesAround(context.Context, string, string, int) ([]chatdata.Message, error)
+	SessionEventCursor(context.Context, string) (int64, error)
 	Sessions(context.Context, chatdata.SessionKind) ([]chatdata.Session, error)
 	AppIconNames(context.Context, []string) (map[string]string, error)
 	AppPages(context.Context, []string) (map[string]string, error)

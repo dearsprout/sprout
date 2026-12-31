@@ -259,7 +259,7 @@ export type FeedEvent = From<Server.FeedEvent, {
     | "post_deleted" | (string & {});
 }>;
 
-export interface IdeaSummary { id: string; icon: string; title: string; summary: string; category: string; kind: SessionKind }
+export interface IdeaSummary { expiresAt?: string; id: string; icon: string; title: string; summary: string; category: string; kind: SessionKind }
 
 export type IdeaDetail = From<Server.IdeaDetail, {
   preview: { title: string; description: string };

@@ -37,9 +37,9 @@ func TestIdeaCompletionRealReadbackAndSelection(t *testing.T) {
 			if receipt.Version != 1 || receipt.AppID != execution.App.ID || len(receipt.SelectedItemIDs) == 0 || len(receipt.Checks) < 4 {
 				t.Fatalf("missing actual completion proof: %+v", receipt)
 			}
-			wantMessages := 2
+			wantMessages := 3
 			if kind == ideas.DynamicBuild || kind == ideas.StaticBuild {
-				wantMessages = 3
+				wantMessages = 4
 				if receipt.AuditDigest != "reviewed fixture" {
 					t.Fatal("missing builder audit")
 				}

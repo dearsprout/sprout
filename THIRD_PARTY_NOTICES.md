@@ -2,7 +2,7 @@
 
 Sprout 随程序分发以下第三方组件。本文件由 `scripts/build-notices` 生成，更新依赖后重新运行。
 
-空间沙箱使用的 QuickJS 见 [quickjs-NOTICE.md](internal/features/spaces/dynamic/quickjs-NOTICE.md)。
+空间和工具沙箱使用的 QuickJS 见 [quickjs-NOTICE.md](internal/capabilities/sandbox/quickjs/quickjs-NOTICE.md)。
 
 | 来源 | 组件 | 版本 | 许可 |
 | --- | --- | --- | --- |

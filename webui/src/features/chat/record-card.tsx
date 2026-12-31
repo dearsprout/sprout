@@ -6,7 +6,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { scheduleSummary } from "@/features/tasks/task-time";
 import { cn } from "@/lib/utils";
 
-const tile = "grid size-10 shrink-0 place-items-center rounded-[10px] bg-white text-[#3c3e40] dark:bg-white/10 dark:text-[#e4e4e6]";
+const tile = "grid size-10 shrink-0 place-items-center rounded-lg bg-white text-foreground dark:bg-white/10";
 
 /**
  * One linked record under a reply, as iOS `RecordCard`: an icon, its name over what it is, and an arrow when it opens.
@@ -19,16 +19,16 @@ export function RecordCard({ icon, picture, title, detail, radius, fill, label, 
   const body = <>
     <span aria-hidden="true" className={picture ? "grid size-10 shrink-0 place-items-center" : tile}>{icon}</span>
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="line-clamp-2 text-[15px] leading-5 font-medium wrap-anywhere">{title}</span>
-      {detail && <span className="line-clamp-2 text-[13px] leading-[18px] wrap-anywhere text-[#676c6c] dark:text-[#adadad]">{detail}</span>}
+      <span className="line-clamp-2 text-base leading-5 font-medium wrap-anywhere">{title}</span>
+      {detail && <span className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">{detail}</span>}
     </span>
-    {open && <Glyph name="chevron.right" size={16} className="shrink-0 text-[#676c6c]/70 dark:text-[#adadad]/70" />}
+    {open && <Glyph name="chevron.right" size={16} className="shrink-0 text-muted-foreground/70" />}
   </>;
-  const shape = "flex w-full min-w-0 items-center gap-3 p-3 text-start text-[#111112] dark:text-[#f4f4f4]";
+  const shape = "flex w-full min-w-0 items-center gap-3 p-3 text-start text-foreground";
   return <div style={{ borderRadius: radius, backgroundColor: fill }} className={cn("w-[320px] max-w-full min-w-0 overflow-hidden", !fill && "bg-[#f0f0f2] dark:bg-[#2c2c2e]")}>
     {open ? <button type="button" aria-label={label} onClick={open} data-keep-composer-focused={keepComposerFocus ? true : undefined} onMouseDown={keepComposerFocus}
       style={{ borderRadius: radius }}
-      className={cn(shape, "transition-colors hover:bg-black/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-700 dark:hover:bg-white/5 dark:focus-visible:outline-sky-400")}>{body}</button>
+      className={cn(shape, "transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")}>{body}</button>
       : <div className={shape}>{body}</div>}
   </div>;
 }

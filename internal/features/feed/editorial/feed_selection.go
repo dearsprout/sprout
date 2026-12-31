@@ -93,7 +93,7 @@ func (r *Service) editEdition(ctx context.Context, model string, p feeddata.Plan
 	for i, c := range candidates {
 		reviews[i] = candidateReview{candidate: c, Audit: measureStyle(c.Unit)}
 	}
-	input := map[string]any{"stage": "select", "edition": p.Edition, "brief": p.Prompt, "taste": p.TasteNotes, "style": style, "recent": coverage(p, true), "candidates": reviews, "selection_file": selection.Path, "min": min(3, len(candidates)), "max": min(7, len(candidates))}
+	input := map[string]any{"stage": "select", "trigger": p.Trigger, "edition": p.Edition, "brief": p.Prompt, "taste": p.TasteNotes, "style": style, "recent": coverage(p, true), "candidates": reviews, "selection_file": selection.Path, "max": min(7, len(candidates))}
 	def := agent.Definition{
 		ID: "select", FilePath: selection.Path, Role: "editor", Model: model,
 		System: instructions(ctx, "editor", "select"), Input: encoded(input),
@@ -106,8 +106,9 @@ func (r *Service) editEdition(ctx context.Context, model string, p feeddata.Plan
 				return raw, err
 			}
 			order := FeedSelection{Selected: []int{}, Flags: []FeedSelectionFlag{}}
-			for i := range min(len(candidates), feeddata.MaxDrafts) {
-				order.Selected = append(order.Selected, i)
+			// Without an editorial decision, retain only the lead candidate.
+			if len(candidates) > 0 {
+				order.Selected = append(order.Selected, 0)
 			}
 			return encoded(order), nil
 		},

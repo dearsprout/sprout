@@ -3,8 +3,10 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"time"
 
+	"github.com/dearsprout/sprout/internal/shared/network"
 	"github.com/dearsprout/sprout/internal/transport/cli/control"
 	"github.com/spf13/cobra"
 )
@@ -19,6 +21,32 @@ func addMaintenance(root *cobra.Command, o *options) {
 	})
 	init.Hidden = true
 	root.AddCommand(init)
+	var port string
+	ifaces := command("interfaces", "List bindable local network interfaces (IPv4 first)", cobra.NoArgs, func(c *cobra.Command, _ []string) error {
+		list := network.LocalInterfaces()
+		if o.json {
+			return json.NewEncoder(c.OutOrStdout()).Encode(list)
+		}
+		out := c.OutOrStdout()
+		if _, err := fmt.Fprintf(out, "127.0.0.1:%s\t仅本机 (loopback)\n0.0.0.0:%s\t全部 IPv4 网口 (推荐)\n", port, port); err != nil {
+			return err
+		}
+		for _, item := range list {
+			addr := net.JoinHostPort(item.IP, port)
+			tag := item.Family
+			if item.DefaultRoute {
+				tag += ", 默认路由"
+			} else if item.Virtual {
+				tag += ", 虚拟网卡"
+			}
+			if _, err := fmt.Fprintf(out, "%s\t%s (%s)\n", addr, item.Interface, tag); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	ifaces.Flags().StringVar(&port, "port", "8780", "Port to display alongside each interface IP")
+	root.AddCommand(ifaces)
 	auto := &cobra.Command{Use: "autostart", Short: "Manage the user service"}
 	for _, op := range []string{"enable", "disable", "status"} {
 		auto.AddCommand(command(op, op+" autostart", cobra.NoArgs, func(c *cobra.Command, _ []string) error {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeMessageMenuPlacement, reactionBarHeight, reactionGap, menuGap, edgeMargin } from '../src/features/chat/message-menu-layout.ts';
+import { inlineActions, computeMessageMenuPlacement, reactionBarHeight, reactionGap, menuGap, edgeMargin } from '../src/features/chat/message-menu-layout.ts';
 import { copyPlainText } from '../src/features/chat/copy-text.ts';
 
 test('menu metrics: 48 pt bar, 12 pt above the bubble, actions 10 pt below', () => {
@@ -89,4 +89,17 @@ test('plain-HTTP fallback copies through a selected textarea and restores select
   assert.equal(doc.activeElement.focused, 1, 'focus restored');
   assert.equal(await copyPlainText('x', { document: fakeDocument(false) }), false, 'reports failure so the menu can explain');
   assert.equal(await copyPlainText('x', {}), false);
+});
+
+test("more omits only actions that have a visible button beside this message", () => {
+  const bar = (visible) => ({
+    querySelector: (selector) => {
+      const action = selector.match(/data-inline-action="(\w+)"/)[1];
+      return action in visible ? { getClientRects: () => visible[action] ? [{}] : [] } : null;
+    },
+  });
+  assert.deepEqual(inlineActions(bar({ copy: true, reply: true })), { copy: true, reply: true, react: false });
+  assert.deepEqual(inlineActions(bar({ react: true, reply: true })), { copy: false, reply: true, react: true });
+  assert.deepEqual(inlineActions(bar({ react: false, reply: true })), { copy: false, reply: true, react: false });
+  assert.deepEqual(inlineActions(bar({ copy: false, reply: false })), { copy: false, reply: false, react: false });
 });

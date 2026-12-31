@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"syscall"
 
 	resetadapter "github.com/dearsprout/sprout/internal/adapters/reset"
@@ -16,10 +17,10 @@ import (
 )
 
 func (cfg Options) accessPath() (string, error) {
-	if cfg.ExternalAccess == nil {
-		return "", errors.New("configure external_access first")
+	path := filepath.Join(cfg.Home, "access.sha256")
+	if cfg.ExternalAccess != nil && cfg.ExternalAccess.TokenDigestFile != "" {
+		path = cfg.ExternalAccess.TokenDigestFile
 	}
-	path := cfg.ExternalAccess.TokenDigestFile
 	files := resetadapter.Files{Home: cfg.Home, Workspace: cfg.WorkspaceDir, Instance: cfg.InstanceID}
 	if err := files.ValidateProtected(path, path+".session-key"); err != nil {
 		return "", err
@@ -29,7 +30,8 @@ func (cfg Options) accessPath() (string, error) {
 
 func (cfg Options) OpenExternalAccess() (*server.ExternalAccess, error) {
 	a := cfg.ExternalAccess
-	if a == nil {
+	direct := cfg.DirectAuthEnabled()
+	if a == nil && !direct {
 		return nil, nil
 	}
 	path, err := cfg.accessPath()
@@ -37,17 +39,27 @@ func (cfg Options) OpenExternalAccess() (*server.ExternalAccess, error) {
 		return nil, err
 	}
 	if _, err := readAccessDigest(path); err != nil {
+		if direct && a == nil && errors.Is(err, os.ErrNotExist) {
+			return nil, errors.New("非本机监听默认开启密钥登录，请先运行 sprout access-token 生成访问令牌（若确需免登，可在 config.yaml 中设置 settings.auth: off）")
+		}
 		return nil, err
 	}
 	key, err := persistentAccessKey(path + ".session-key")
 	if err != nil {
 		return nil, err
 	}
-	return &server.ExternalAccess{
-		PublicOrigin: a.PublicOrigin, LANOrigin: a.LANOrigin,
-		TrustedProxies: a.TrustedProxies, LANCIDRs: a.LANCIDRs, SessionKey: key,
+	out := &server.ExternalAccess{
+		DirectAuth: direct,
+		SessionKey: key,
 		ReadDigest: func() ([32]byte, error) { return readAccessDigest(path) },
-	}, nil
+	}
+	if a != nil {
+		out.PublicOrigin = a.PublicOrigin
+		out.LANOrigin = a.LANOrigin
+		out.TrustedProxies = a.TrustedProxies
+		out.LANCIDRs = a.LANCIDRs
+	}
+	return out, nil
 }
 
 func readAccessFile(path string, limit int64) ([]byte, error) {

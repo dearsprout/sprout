@@ -78,7 +78,7 @@ func (r *Service) GenerateFeedWire(ctx context.Context, w workdata.Work, p feedd
 		if seen.duplicate(d) || slices.Contains(p.PriorBodies[key], digest) {
 			return `{"error":"duplicate_story"}`, nil
 		}
-		d.CoverID = r.cover(ctx, w, u, b.state.Material, d)
+		d.CoverID, d.ExtraImageIDs = r.covers(ctx, w, u, b.state.Material, d)
 		published := feeddata.WireDraft{Draft: d, SourceKey: key, BodyDigest: digest}
 		if storeErr = emit(published); storeErr != nil {
 			return "", storeErr

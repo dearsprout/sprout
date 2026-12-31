@@ -17,3 +17,8 @@ export function feedImageSource(value: string | null | undefined, origin: string
   if (url.origin !== base.origin || url.username || url.password || url.hash || !url.pathname || url.pathname === "/") return undefined;
   return url.pathname + url.search;
 }
+
+export function feedPictures(post: { imageUrls?: string[]; imageUrl?: string }, origin: string) {
+  const urls = (post.imageUrls ?? [post.imageUrl]).map((value) => feedImageSource(value, origin));
+  return [...new Set(urls.filter((url): url is string => Boolean(url)))].slice(0, 3);
+}

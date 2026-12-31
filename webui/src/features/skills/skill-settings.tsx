@@ -250,7 +250,7 @@ export default function SkillSettings({ serviceStatus, sessionID, showTitle = fa
           ))}
         </ul>
       ) : readState === "ready" && (
-        <p className="text-sm text-stone-600 dark:text-[#adadad]">{query ? "未找到匹配的技能。" : "当前没有已加载的技能。"}</p>
+        <p className="text-sm text-muted-foreground">{query ? "未找到匹配的技能。" : "当前没有已加载的技能。"}</p>
       )}
     </section>
   );
@@ -261,20 +261,20 @@ function SkillRow({ skill, pending, refreshing, failure }: { skill: Skill; pendi
   const editable = policy !== undefined && canEdit(policy);
   const disabled = pending || refreshing;
   return (
-    <li className="flex min-w-0 flex-col gap-3 border-b border-stone-200 dark:border-[#484848] py-3 first:pt-0 last:border-0 last:pb-0">
+    <li className="flex min-w-0 flex-col gap-3 border-b border-border py-3 first:pt-0 last:border-0 last:pb-0">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h3 className="min-w-0 wrap-anywhere text-sm font-semibold">{skill.name}</h3>
         {editable && (
           <Switch.Root checked={policy.enabled} disabled={disabled} aria-label={`${skill.name} 启用`}
             onCheckedChange={(enabled) => { void saveSkill(policy, { enabled }); }}
-            className="group grid h-11 w-12 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-50">
+            className="group grid h-11 w-12 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50">
             <span className="flex h-6 w-11 items-center rounded-full bg-stone-500 group-data-[state=checked]:bg-[#111112] dark:bg-[#adadad] dark:group-data-[state=checked]:bg-[#f4f4f4]">
-              <Switch.Thumb className="block size-4 translate-x-1 rounded-full bg-white dark:bg-[#262626] shadow-sm motion-safe:transition-transform data-[state=checked]:translate-x-6 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-6" />
+              <Switch.Thumb className="block size-4 translate-x-1 rounded-full bg-card shadow-sm motion-safe:transition-transform data-[state=checked]:translate-x-6 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-6" />
             </span>
           </Switch.Root>
         )}
       </div>
-      {skill.description && <p className="wrap-anywhere text-sm text-stone-600 dark:text-[#adadad]">{skill.description}</p>}
+      {skill.description && <p className="wrap-anywhere text-sm text-muted-foreground">{skill.description}</p>}
       <div className="flex flex-wrap gap-1.5">
         {policy && <Badge variant="outline">{policy.enabled ? "已启用" : "已停用"}</Badge>}
         {typeof skill.available === "boolean" && <Badge variant={skill.available ? "secondary" : "outline"}>{skill.available ? "可用" : "不可用"}</Badge>}
@@ -282,14 +282,14 @@ function SkillRow({ skill, pending, refreshing, failure }: { skill: Skill; pendi
       {policy ? (
         <>
           {!policy.available && policy.reason && (
-            <p className="text-sm text-stone-600 dark:text-[#adadad]">{unavailableReason(policy.reason)}</p>
+            <p className="text-sm text-muted-foreground">{unavailableReason(policy.reason)}</p>
           )}
           {policy.requiredCapabilities.length === 0 ? (
-            <p className="text-sm text-stone-600 dark:text-[#adadad]">{policy.reason && failureReasons.has(policy.reason) ? "技能恢复可用后再核对所需权限。" : "此技能无需附加权限。"}</p>
+            <p className="text-sm text-muted-foreground">{policy.reason && failureReasons.has(policy.reason) ? "技能恢复可用后再核对所需权限。" : "此技能无需附加权限。"}</p>
           ) : (
-            <div className="flex flex-col gap-2 rounded-lg border border-stone-200 dark:border-[#484848] p-3">
+            <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
               <h4 className="text-sm font-medium">所需权限</h4>
-              <p className="text-xs text-stone-600 dark:text-[#adadad]">授权适用于此实例的当前技能版本。</p>
+              <p className="text-xs text-muted-foreground">授权适用于此实例的当前技能版本。</p>
               <ul className="flex flex-col gap-2">
                 {policy.requiredCapabilities.map((capability) => (
                   <CapabilityRow key={capability.id} capability={capability} editable={Boolean(editable)} disabled={disabled}
@@ -300,9 +300,9 @@ function SkillRow({ skill, pending, refreshing, failure }: { skill: Skill; pendi
           )}
         </>
       ) : (
-        <p className="text-sm text-stone-600 dark:text-[#adadad]">当前服务仅提供此技能的目录信息。</p>
+        <p className="text-sm text-muted-foreground">当前服务仅提供此技能的目录信息。</p>
       )}
-      {pending && <p role="status" className="text-sm text-stone-600 dark:text-[#adadad]">正在保存</p>}
+      {pending && <p role="status" className="text-sm text-muted-foreground">正在保存</p>}
       {failure && <Failure message={failure} />}
     </li>
   );
@@ -317,10 +317,10 @@ function CapabilityRow({ capability, editable, disabled, change }: {
   const granted = capability.status === "granted";
   const nameID = useId();
   return (
-    <li className="flex min-w-0 flex-wrap items-start justify-between gap-2 border-t border-stone-200 dark:border-[#484848] pt-2">
+    <li className="flex min-w-0 flex-wrap items-start justify-between gap-2 border-t border-border pt-2">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span id={nameID} className="wrap-anywhere text-sm font-medium">{capability.name}</span>
-        {capability.description && <p className="wrap-anywhere text-xs text-stone-600 dark:text-[#adadad]">{capability.description}</p>}
+        {capability.description && <p className="wrap-anywhere text-xs text-muted-foreground">{capability.description}</p>}
         <Badge variant={granted ? "secondary" : "outline"}>{granted ? "已授权" : "未授权"}</Badge>
       </div>
       {editable && (

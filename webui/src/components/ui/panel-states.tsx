@@ -7,8 +7,8 @@ import { Bone, Shimmer } from "./skeleton";
 export function PanelCenteredEmpty({ title, detail, testID }: { title: string; detail: string; testID?: string }) {
   return <div role="status" data-testid={testID}
     className="pointer-events-none absolute inset-x-0 top-0 bottom-[60px] flex min-h-[120px] flex-col items-center justify-center gap-1 px-8 text-center">
-    <p className="text-[15px] leading-5 font-semibold text-[#101010] dark:text-[#f4f4f4]">{title}</p>
-    <p className="text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]">{detail}</p>
+    <p className="text-base leading-5 font-semibold text-foreground">{title}</p>
+    <p className="text-sm text-muted-foreground">{detail}</p>
   </div>;
 }
 

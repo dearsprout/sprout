@@ -42,10 +42,10 @@ const categoryGlyphs: Record<GoalCategory, GlyphName> = {
 };
 
 // iOS colours: Color.secondary, .tertiary, Token.accent and Token.tracking.
-const secondary = "text-[#676c6c] dark:text-[#adadad]";
-const tertiary = "text-[#101010]/30 dark:text-[#f4f4f4]/30";
-const accent = "text-[#0264d4] dark:text-[#1493ff]";
-const trackingColor = "text-[#34a853] dark:text-[#4cc764]";
+const secondary = "text-muted-foreground";
+const tertiary = "text-foreground/30";
+const accent = "text-link";
+const trackingColor = "text-success";
 
 type GoalConversationAction = (goal: OwnedGoal, intent?: GoalIntent) => void;
 
@@ -81,7 +81,7 @@ export function GoalReferenceDetails({ target, title, inventoryRevision, close, 
   if (!phone) return <CardDialog close={close} className="max-w-[600px]">{detail}</CardDialog>;
   return <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
     <DialogContent showCloseButton={false} motion={false} overlayProps={{ className: "bg-transparent dark:bg-transparent" }}
-      className={cn("inset-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-[#f8f8f8] p-0 shadow-[-8px_0_24px_#0000000f] ring-0 dark:bg-[#1a1a1a]", pageContentMotion)}>
+      className={cn("inset-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-background p-0 shadow-[-8px_0_24px_#0000000f] ring-0", pageContentMotion)}>
       {detail}
     </DialogContent>
   </Dialog>;
@@ -96,7 +96,7 @@ function PulseDot({ className }: { className: string }) {
 }
 
 function SectionTag({ title, tracking }: { title: string; tracking: boolean }) {
-  return <h2 className={cn("flex items-center gap-[9px] text-[17px] leading-[22px] font-semibold group-data-[desktop]/goals:gap-3 group-data-[desktop]/goals:text-[18px] group-data-[desktop]/goals:leading-[26px]", tracking ? trackingColor : accent)}>
+  return <h2 className={cn("flex items-center gap-[9px] text-lg font-semibold group-data-[desktop]/goals:gap-3", tracking ? trackingColor : accent)}>
     <PulseDot className="-my-0.5" />{title}
   </h2>;
 }
@@ -108,7 +108,7 @@ function GroupDivider() {
 }
 
 function EmptyLine({ children }: { children: ReactNode }) {
-  return <p className={cn("py-3 text-[15px] leading-5", secondary)}>{children}</p>;
+  return <p className={cn("py-3 text-base leading-5", secondary)}>{children}</p>;
 }
 
 function GoalCreation({ showIntroduction, canStart, startGoal, desktop = false }: {
@@ -124,21 +124,21 @@ function GoalCreation({ showIntroduction, canStart, startGoal, desktop = false }
   }
   return <>
     <section className="flex flex-col" aria-labelledby="goal-creation-title">
-      <h2 id="goal-creation-title" className={desktop ? "text-[18px] leading-[26px] font-semibold" : "pb-[3px] text-[17px] font-semibold"}>创建{term.goal}</h2>
-      {showIntroduction ? <p className={cn(desktop ? "pt-1 pb-2 text-[16px] leading-[22px]" : "pb-3 text-[17px] leading-[22px]", secondary)}>请选择一个类别，告诉我你想要的{term.goal}，我将为你制定一套可以动态调整的个性化方案。</p>
+      <h2 id="goal-creation-title" className={desktop ? "text-xl font-semibold" : "pb-[3px] text-lg font-semibold"}>创建{term.goal}</h2>
+      {showIntroduction ? <p className={cn(desktop ? "pt-1 pb-2 text-base" : "pb-3 text-lg", secondary)}>请选择一个类别，告诉我你想要的{term.goal}，我将为你制定一套可以动态调整的个性化方案。</p>
         : <span aria-hidden="true" className={desktop ? "h-2.5" : "h-3"} />}
       {(Object.keys(goalCategories) as GoalCategory[]).map((value) => desktop
         // Desktop: 48 pt rows 8 pt wider than the column, a grey 20 pt symbol, 16 pt name and a
         // grey chevron; the row tints on hover.
         ? <button key={value} type="button" onClick={() => setCategory(value)} aria-label={`创建${names[value]}${term.goal}`}
-          className="-mx-2 flex h-12 items-center gap-3 rounded-[12px] px-2 text-start text-[16px] outline-none hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-sky-700 dark:hover:bg-white/5">
-          <Glyph name={categoryGlyphs[value]} size={22} className="text-[#686a6d] dark:text-[#a5a5a8]" />
+          className="-mx-2 flex h-12 items-center gap-3 rounded-xl px-2 text-start text-base outline-none hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-ring dark:hover:bg-white/5">
+          <Glyph name={categoryGlyphs[value]} size={22} className="text-muted-foreground" />
           <span className="flex-1">{names[value]}</span>
-          <ChevronRight aria-hidden="true" className="size-4 text-[#a0a2a5] dark:text-[#6e6e72]" strokeWidth={2} />
+          <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" strokeWidth={2} />
         </button>
         : <button key={value} type="button" onClick={() => setCategory(value)}
         aria-label={`创建${goalCategories[value]}${term.goal}`}
-        className="flex min-h-14 items-center gap-[6.5px] text-start text-[17px] focus-visible:outline-2 focus-visible:outline-offset-2">
+        className="flex min-h-14 items-center gap-[6.5px] text-start text-lg focus-visible:outline-2 focus-visible:outline-offset-2">
         <Glyph name={categoryGlyphs[value]} size={26} className={secondary} />
         <span className="flex-1">{goalCategories[value]}</span>
         <Glyph name="plus" size={26} className={cn("-me-[4.5px]", tertiary)} />
@@ -147,18 +147,18 @@ function GoalCreation({ showIntroduction, canStart, startGoal, desktop = false }
     {category && desktop && <DesktopCard title={`创建${names[category]}${term.goal}`} description={`在聊天里完善${term.goal}`} className="max-w-[420px]" close={() => setCategory(undefined)}>
       <div className={cn("flex flex-col gap-3", secondary)}>
         <p>我们会先在聊天里一起完善你的{term.goal}。</p><p>设置好之后，你可以在这里查看进度。</p>
-        {!canStart && <p role="status" className="text-[13px]">请先配置可用的聊天模型。</p>}
+        {!canStart && <p role="status" className="text-sm">请先配置可用的聊天模型。</p>}
         <button type="button" disabled={!canStart} onClick={begin} className={cn(cardAction, "mt-3")}><WandSparkles aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />立即开始</button>
       </div>
     </DesktopCard>}
     {category && !desktop && <BottomSheet title={`创建${names[category]}${term.goal}`} description={`我们会先在聊天里一起完善你的${term.goal}。设置好之后，你可以在这里查看进度。`} grabber={false} close={() => setCategory(undefined)}>
       <div className="flex flex-col gap-3.5 pb-3">
-        <p aria-hidden="true" className="text-[22px] leading-7 font-semibold">创建{names[category]}{term.goal}</p>
-        <div aria-hidden="true" className="flex flex-col gap-3 text-[17px] leading-[22px]">
+        <p aria-hidden="true" className="text-2xl leading-7 font-semibold">创建{names[category]}{term.goal}</p>
+        <div aria-hidden="true" className="flex flex-col gap-3 text-lg">
           <p>我们会先在聊天里一起完善你的{term.goal}。</p><p>设置好之后，你可以在这里查看进度。</p>
         </div>
-        {!canStart && <p role="status" className={cn("text-[13px]", secondary)}>请先配置可用的聊天模型。</p>}
-        <button type="button" disabled={!canStart} onClick={begin} className="min-h-12 w-full rounded-full bg-[#0069d1] text-[17px] font-semibold text-white disabled:bg-[#e5e5e5] disabled:text-[#676c6c] dark:disabled:bg-[#3a3a3a] dark:disabled:text-[#adadad]">立即开始</button>
+        {!canStart && <p role="status" className={cn("text-sm", secondary)}>请先配置可用的聊天模型。</p>}
+        <button type="button" disabled={!canStart} onClick={begin} className="min-h-12 w-full rounded-full bg-[#0069d1] text-lg font-semibold text-white disabled:bg-secondary disabled:text-muted-foreground">立即开始</button>
       </div>
     </BottomSheet>}
   </>;
@@ -397,7 +397,7 @@ function GoalCollection({ sessionID, creationSessionID, inventoryRevision, start
   const firstRead = !currentSnapshot && reading && !shownError;
   const feedback = <>
     {shownError && <button type="button" onClick={refresh} disabled={reading} title={shownError} aria-description={shownError}
-      className={cn("flex min-h-11 items-center gap-2 self-start text-[15px] disabled:opacity-50", accent)} data-testid="goals-retry">
+      className={cn("flex min-h-11 items-center gap-2 self-start text-base disabled:opacity-50", accent)} data-testid="goals-retry">
       <RotateCw aria-hidden="true" className="size-4" strokeWidth={2} />
       {historyDetails && shownError === `原${term.goal}已不存在或不可查看。` ? `原${term.goal}已不存在或不可查看 · 重试` : `无法刷新${term.goal} · 重试`}
     </button>}
@@ -423,7 +423,7 @@ function GoalCollection({ sessionID, creationSessionID, inventoryRevision, start
       {desktop ? <CardHeader title={historyTitle} back={back} /> : <DetailBar back={back} />}
       <div className={cn("flex min-w-0 flex-col gap-[13px] overflow-y-auto", desktop ? "px-6 pb-6" : "px-[15px] pt-5 pb-4")}>
         <DialogDescription className="sr-only">{term.goal}详情</DialogDescription>
-        {!desktop && <h2 className="text-[22px] leading-7 font-semibold wrap-anywhere">{historyTitle}</h2>}
+        {!desktop && <h2 className="text-2xl leading-7 font-semibold wrap-anywhere">{historyTitle}</h2>}
         {firstRead ? <Loading page label={`正在加载${term.goal}`} /> : <>
           {feedback}
           {!shownError && <EmptyLine>原{term.goal}已不存在或不可查看。</EmptyLine>}
@@ -431,7 +431,7 @@ function GoalCollection({ sessionID, creationSessionID, inventoryRevision, start
       </div>
     </>;
   }
-  const pageTitle = (text: string, spacing: string) => showTitle && <h1 className={cn("text-[25px] leading-[30px] font-bold", spacing)}>{text}</h1>;
+  const pageTitle = (text: string, spacing: string) => showTitle && <h1 className={cn("text-3xl leading-[30px] font-bold", spacing)}>{text}</h1>;
   if (view.completed) {
     const months = completedGoalMonths(completedRows());
     return <><section aria-label={`已完成${term.goal}列表`} className="flex min-w-0 flex-col">
@@ -439,7 +439,7 @@ function GoalCollection({ sessionID, creationSessionID, inventoryRevision, start
       {feedback}
       {firstRead ? <Loading page label={`正在加载${term.goal}`} /> : !shownError && months.length === 0 && <EmptyLine>尚无已完成的{term.goal}。</EmptyLine>}
       {months.map((month) => <section key={month.key} aria-label={month.label} className="flex min-w-0 flex-col pb-1">
-        <h2 className="pb-1.5 text-[15px] font-medium">{month.label}</h2>
+        <h2 className="pb-1.5 text-base font-medium">{month.label}</h2>
         {month.items.map(({ goal, date }) => card(goal, { type: "completed", visit: view.completedVisit, date }))}
       </section>)}
     </section>{mutationDialog}{relatedDialog}</>;
@@ -465,8 +465,8 @@ function GoalCollection({ sessionID, creationSessionID, inventoryRevision, start
       // The desktop shows no empty tracking group.
       if (!showTitle) return null;
       return <section key={name} aria-label={`${term.tracking}列表`} className="flex flex-col gap-1">
-        <h2 className="text-[17px] font-semibold">{title}</h2>
-        <p className={cn("text-[17px] leading-[22px]", secondary)}>暂无{term.tracking}</p>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <p className={cn("text-lg", secondary)}>暂无{term.tracking}</p>
       </section>;
     }
     return <section key={name} aria-label={isTracking ? `${term.tracking}列表` : `${term.goal}列表`} className="flex min-w-0 flex-col">
@@ -519,7 +519,7 @@ function goalMenuItems({ Item, Separator }: typeof ContextMenu | typeof Dropdown
     <Item className={pressMenuRow} disabled={updating || statusDisabled} onSelect={changeStatus}><SquareCheck {...icon} />{goalCompletionAction(goal.status)}</Item>
     {addSubgoal && <Item className={pressMenuRow} disabled={updating} onSelect={addSubgoal}><SquarePlus {...icon} />添加子{term.goal}</Item>}
     <Item className={pressMenuRow} disabled={updating} onSelect={() => rename(trigger?.() ?? null)}><Pencil {...icon} />重命名</Item>
-    <Separator className="mx-2 my-1 h-px bg-stone-200 dark:bg-[#3a3a3a]" />
+    <Separator className="mx-2 my-1 h-px bg-secondary" />
     <Item className={cn(pressMenuRow, pressMenuDestructive)} disabled={updating} onSelect={() => remove(trigger?.() ?? null)}><Trash2 {...icon} />删除</Item>
   </>;
 }
@@ -535,9 +535,9 @@ function GoalActions({ inHeader = false, desktop = false, ...commands }: GoalCom
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild>
       <button ref={trigger} type="button" aria-label={`${term.goal}操作`} title={`${term.goal}操作`}
-        className={desktop && inHeader ? cardControl : inHeader ? cn("grid shrink-0 place-items-center text-[#101010] dark:text-[#f4f4f4]", detailControl)
+        className={desktop && inHeader ? cardControl : inHeader ? cn("grid shrink-0 place-items-center text-foreground", detailControl)
           // The desktop's rows show it, turned level, while the pointer is on them.
-          : cn("-me-2 grid h-11 w-[35px] shrink-0 place-items-center", tertiary, "group-data-[desktop]/goals:size-8 group-data-[desktop]/goals:rotate-90 group-data-[desktop]/goals:rounded-full group-data-[desktop]/goals:text-[#111112] group-data-[desktop]/goals:opacity-0 group-hover/goal:opacity-100 hover:group-data-[desktop]/goals:bg-black/5 focus-visible:opacity-100 data-[state=open]:opacity-100 dark:group-data-[desktop]/goals:text-[#f2f2f4]")}>
+          : cn("-me-2 grid h-11 w-[35px] shrink-0 place-items-center", tertiary, "group-data-[desktop]/goals:size-8 group-data-[desktop]/goals:rotate-90 group-data-[desktop]/goals:rounded-full group-data-[desktop]/goals:text-foreground group-data-[desktop]/goals:opacity-0 group-hover/goal:opacity-100 hover:group-data-[desktop]/goals:bg-black/5 focus-visible:opacity-100 data-[state=open]:opacity-100")}>
         {inHeader ? <Ellipsis aria-hidden="true" className={desktop ? "size-[21px]" : "size-[26px]"} /> : <EllipsisVertical aria-hidden="true" className="size-4" strokeWidth={2.4} />}
       </button>
     </DropdownMenu.Trigger>
@@ -569,7 +569,7 @@ function GoalRow({ goal, subtitles, indented, compact, pending, queued, disabled
   const heading = goalHeading(goal);
   const subtitle = compact ? undefined : goalRowSubtitle(goal, subtitles);
   const size = compact ? 18 : 20;
-  const row = <article data-goal={goal.id} className={cn("group/goal relative isolate flex min-w-0 flex-col", pressable, "group-data-[desktop]/goals:before:absolute group-data-[desktop]/goals:before:-inset-x-3 group-data-[desktop]/goals:before:inset-y-0 group-data-[desktop]/goals:before:-z-10 group-data-[desktop]/goals:before:rounded-[14px] group-data-[desktop]/goals:hover:before:bg-black/[0.03] dark:group-data-[desktop]/goals:hover:before:bg-white/5", compact ? "" : "py-[9px]", indented && "ms-[29px]")}>
+  const row = <article data-goal={goal.id} className={cn("group/goal relative isolate flex min-w-0 flex-col", pressable, "group-data-[desktop]/goals:before:absolute group-data-[desktop]/goals:before:-inset-x-3 group-data-[desktop]/goals:before:inset-y-0 group-data-[desktop]/goals:before:-z-10 group-data-[desktop]/goals:before:rounded-xl group-data-[desktop]/goals:hover:before:bg-black/[0.03] dark:group-data-[desktop]/goals:hover:before:bg-white/5", compact ? "" : "py-[9px]", indented && "ms-[29px]")}>
     <div className={cn("flex min-w-0 gap-[9px]", compact ? "items-center" : "items-start")}>
       <button type="button" role="checkbox" aria-checked={finished} aria-busy={Boolean(pending)} aria-label={label} title={label}
         data-slot="goal-status" disabled={disabled} data-queued={queued || undefined}
@@ -582,14 +582,14 @@ function GoalRow({ goal, subtitles, indented, compact, pending, queued, disabled
       </button>
       <button type="button" onClick={open} className={cn("flex min-h-11 min-w-0 flex-1 flex-col gap-1 text-start focus-visible:outline-2 focus-visible:outline-offset-2",
         compact ? "justify-center" : "justify-start")}>
-        <span className={cn("wrap-anywhere", compact ? "line-clamp-1 text-[15px]" : "line-clamp-2 text-[17px] leading-[22px] font-medium group-data-[desktop]/goals:text-[16px]",
+        <span className={cn("wrap-anywhere", compact ? "line-clamp-1 text-base" : "line-clamp-2 text-base font-medium",
           finished || pending ? secondary : undefined)}>{heading}</span>
-        {subtitle && <span className={cn("line-clamp-2 text-[15px] leading-5 wrap-anywhere group-data-[desktop]/goals:text-[14px]", secondary)}>{subtitle}</span>}
+        {subtitle && <span className={cn("line-clamp-2 text-base wrap-anywhere", secondary)}>{subtitle}</span>}
         {!compact && <TrackingStatus goal={goal} />}
       </button>
       <GoalActions desktop={desktop} {...commands} />
     </div>
-    {notice && <p role="status" className={cn("ps-[29px] text-[15px]", secondary)}>{notice}</p>}
+    {notice && <p role="status" className={cn("ps-[29px] text-base", secondary)}>{notice}</p>}
   </article>;
   const menuLabel = `${heading}：${term.goal}操作`;
   if (!desktop) return <PressMenu label={menuLabel} items={goalMenuItems(ContextMenu, commands)}>{row}</PressMenu>;
@@ -603,9 +603,9 @@ function TrackingStatus({ goal }: { goal: OwnedGoal }) {
   if (goal.source !== "assistant_tracking" || goal.status === "completed" || goal.status === "archived") return null;
   const followUp = reviewTime(goal.followUpAt);
   const due = reviewTime(goal.nextDueAt);
-  return <span className={cn("flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] leading-5", secondary)}>
+  return <span className={cn("flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm leading-5", secondary)}>
     <span className={cn("inline-flex items-center gap-1.5 font-medium",
-      goal.attentionKind === "user_action_required" && "text-[#a04d05] dark:text-[#ffbe76]",
+      goal.attentionKind === "user_action_required" && "text-warning",
       goal.attentionKind === "new_information" && accent)}>
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{attentionLabel(goal.attentionKind)}
     </span>
@@ -623,7 +623,7 @@ function DetailBar({ back, actions }: { back?: () => void; actions?: ReactNode }
     {back ? <button type="button" aria-label="返回" title="返回" onClick={back} className={cn("grid place-items-center", detailControl)}>
       <ChevronLeft aria-hidden="true" className="size-6" strokeWidth={2.2} />
     </button> : <span />}
-    <DialogTitle className="m-0 truncate text-center text-[17px] leading-[22px] font-semibold">{term.goal}详情</DialogTitle>
+    <DialogTitle className="m-0 truncate text-center text-lg font-semibold">{term.goal}详情</DialogTitle>
     {actions ?? <span />}
   </div>;
 }
@@ -644,18 +644,18 @@ function GoalDetail({ goal, actions, notice, back, desktop, children, openChild,
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className={cn("mx-auto flex w-full min-w-0 flex-col gap-[13px]", desktop ? "px-6 pb-7" : "max-w-[660px] px-[15px] pt-5 pb-[max(16px,env(safe-area-inset-bottom))]")}>
         <DialogDescription className="sr-only">{term.goal}详情</DialogDescription>
-        {!desktop && <h2 className="text-[22px] leading-7 font-semibold wrap-anywhere">{heading}</h2>}
+        {!desktop && <h2 className="text-2xl leading-7 font-semibold wrap-anywhere">{heading}</h2>}
         {goal.source === "assistant_tracking" && <>
-          {goal.summary && goal.summary !== detail && goal.summary !== heading && <p className={cn("leading-[22px] wrap-anywhere", desktop ? "text-[15px]" : "text-[17px]")}>{goal.summary}</p>}
+          {goal.summary && goal.summary !== detail && goal.summary !== heading && <p className={cn("leading-[22px] wrap-anywhere", desktop ? "text-base" : "text-lg")}>{goal.summary}</p>}
           <TrackingStatus goal={goal} />
         </>}
-        {detail && <p className={cn("leading-[22px]", desktop ? "text-[15px]" : "text-[17px]", "whitespace-pre-wrap wrap-anywhere", secondary)}>{detail}</p>}
-        {status && <p className={cn("text-[15px]", secondary)}>{status}</p>}
-        {notice && <p role="status" className={cn("text-[15px]", secondary)}>{notice}</p>}
+        {detail && <p className={cn("leading-[22px]", desktop ? "text-base" : "text-lg", "whitespace-pre-wrap wrap-anywhere", secondary)}>{detail}</p>}
+        {status && <p className={cn("text-base", secondary)}>{status}</p>}
+        {notice && <p role="status" className={cn("text-base", secondary)}>{notice}</p>}
         {children.length > 0 && <section aria-labelledby={`goal-children-${goal.id}`} className="flex flex-col">
-          <h3 id={`goal-children-${goal.id}`} className={cn("pb-1 font-semibold", desktop ? "mt-2.5 text-[18px] leading-[26px]" : "text-[17px]")}>子{term.goal}</h3>
+          <h3 id={`goal-children-${goal.id}`} className={cn("pb-1 font-semibold", desktop ? "mt-2.5 text-xl" : "text-lg")}>子{term.goal}</h3>
           {children.map((child) => <button key={goalKey(child.sessionId, child.id)} type="button" onClick={() => openChild(child)}
-            className={cn("flex min-h-10 items-center gap-[9px] text-start", desktop ? "-mx-2 rounded-[10px] px-2 text-[15px] hover:bg-black/[0.03] dark:hover:bg-white/5" : "text-[17px]")}>
+            className={cn("flex min-h-10 items-center gap-[9px] text-start", desktop ? "-mx-2 rounded-lg px-2 text-base hover:bg-black/[0.03] dark:hover:bg-white/5" : "text-lg")}>
             {child.status === "completed" ? <SquareCheck aria-hidden="true" className={cn("size-5 shrink-0", secondary)} strokeWidth={1.8} />
               : <Square aria-hidden="true" className={cn("size-5 shrink-0", secondary)} strokeWidth={1.8} />}
             <span className="min-w-0 flex-1 wrap-anywhere">{goalHeading(child)}</span>
@@ -749,7 +749,7 @@ function GoalMutationDialog({ target, current, hasChildren, reading, readError, 
         onKeyDown={(event) => {
           if (event.key === "Enter" && (composing.current || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault();
         }} />
-      {validationError && <p id={`${id}-error`} role="alert" className="text-sm text-rose-700 dark:text-rose-300">{validationError}</p>}
+      {validationError && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{validationError}</p>}
     </Field>}
     {error && <Failure message={error} />}
     {unavailable ? <Failure message={`原${term.goal}已不存在或不可查看。`} /> : needsReview && <div className="flex flex-col items-start gap-2 text-sm">
@@ -825,20 +825,20 @@ function GoalTimeline({ desktop, sessionID, id, tracking, refreshVersion }: { de
 
   // iOS `GoalDetailScreen`: the goal's “动态” — a timeline of entries with a mark, title, two-line detail and date.
   return <section className="flex min-w-0 flex-col gap-[13px]" aria-labelledby={`goal-timeline-${id}`}>
-    <h3 id={`goal-timeline-${id}`} className={cn("font-semibold", desktop ? "mt-2.5 text-[18px] leading-[26px]" : "text-[17px]")}>动态</h3>
+    <h3 id={`goal-timeline-${id}`} className={cn("font-semibold", desktop ? "mt-2.5 text-xl" : "text-lg")}>动态</h3>
     {entries.map((entry, index) => {
       const text = goalEntryText(entry, tracking);
       const day = entryDay(entry);
       const known = day !== undefined;
       // The desktop card groups the entries by day; an entry is a check, its title and what it says.
       if (desktop) return <Fragment key={entry.id}>
-        {(index === 0 || day !== entryDay(entries[index - 1])) && <p className={cn("text-[13px] leading-[18px] font-medium", index > 0 && "mt-2", secondary)}>
+        {(index === 0 || day !== entryDay(entries[index - 1])) && <p className={cn("text-sm font-medium", index > 0 && "mt-2", secondary)}>
           {!known ? "时间未知" : day === entryDate.format(Date.now()) ? "今天" : day}</p>}
         <article className="relative flex min-w-0 items-start gap-3">
           {/* A dotted line leads to the next entry of the same day. */}
           {index < entries.length - 1 && day === entryDay(entries[index + 1]) && <span aria-hidden="true" className="absolute start-[8.5px] top-[23px] -bottom-[11px] border-s border-dotted border-black/30 dark:border-white/30" />}
-          <CircleCheck aria-hidden="true" className="mt-px size-[18px] shrink-0 text-[#2e9444] dark:text-[#4cc764]" strokeWidth={1.7} />
-          <div className="flex min-w-0 flex-col gap-0.5 text-[14px] leading-5">
+          <CircleCheck aria-hidden="true" className="mt-px size-[18px] shrink-0 text-success" strokeWidth={1.7} />
+          <div className="flex min-w-0 flex-col gap-0.5 text-base leading-5">
             <p className={cn("font-medium wrap-anywhere", secondary)}>{text.title}</p>
             {text.detail && <p className={cn("whitespace-pre-wrap wrap-anywhere", secondary)}>{text.detail}</p>}
           </div>
@@ -847,20 +847,20 @@ function GoalTimeline({ desktop, sessionID, id, tracking, refreshVersion }: { de
       return <article key={entry.id} className="relative flex min-w-0 items-start gap-[9px]">
         <TimelineMark connects={index < entries.length - 1} />
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-[15px] font-semibold wrap-anywhere">{text.title}</p>
-          {text.detail && <p className={cn("line-clamp-2 text-[15px] whitespace-pre-wrap wrap-anywhere", secondary)}>{text.detail}</p>}
-          {known ? <time dateTime={entry.createdAt} className={cn("text-[13px]", tertiary)}>{day}</time>
-            : <span className={cn("text-[13px]", tertiary)}>时间未知</span>}
+          <p className="text-base font-semibold wrap-anywhere">{text.title}</p>
+          {text.detail && <p className={cn("line-clamp-2 text-base whitespace-pre-wrap wrap-anywhere", secondary)}>{text.detail}</p>}
+          {known ? <time dateTime={entry.createdAt} className={cn("text-sm", tertiary)}>{day}</time>
+            : <span className={cn("text-sm", tertiary)}>时间未知</span>}
         </div>
       </article>;
     })}
     {loading ? <p role="status" aria-label="正在加载动态" className="grid place-items-center py-[11px]">
       <span aria-hidden="true" className={cn("size-5 rounded-full border-2 border-current/25 border-t-current motion-safe:animate-spin", secondary)} />
     </p> : error ? <button type="button" title={error} aria-description={error} onClick={() => void load(retryCursor)}
-      className={cn("flex min-h-11 items-center gap-2 self-start text-[17px]", accent)}>
+      className={cn("flex min-h-11 items-center gap-2 self-start text-lg", accent)}>
       <RotateCw aria-hidden="true" className="size-4" strokeWidth={2} />无法加载动态 · 重试
-    </button> : next ? <button type="button" onClick={() => void load(next)} className={cn("min-h-11 self-start text-[17px]", accent)}>加载更多动态</button>
-      : entries.length === 0 && <p className={cn("text-[15px]", secondary)}>还没有动态。</p>}
+    </button> : next ? <button type="button" onClick={() => void load(next)} className={cn("min-h-11 self-start text-lg", accent)}>加载更多动态</button>
+      : entries.length === 0 && <p className={cn("text-base", secondary)}>还没有动态。</p>}
   </section>;
 }
 

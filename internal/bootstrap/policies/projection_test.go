@@ -41,6 +41,8 @@ func TestActivityToolFallback(t *testing.T) {
 		{"connector.invoke", `{"connector_id":"weread","command":"shelf","arguments":{"api_key":"private-key"}}`, `{"items":[{"id":"a"}]}`, "查看微信读书书架"},
 		{"connector.invoke", `{"connector_id":"github","argv":["pr","list","-R","o/r"]}`, `{"exitCode":0,"stdout":[]}`, "查看GitHub数据"},
 		{"tool.load", `{"paths":["skill","browser"]}`, "Loaded 2 namespaces. Full schemas:\n[{\"key\":\"private-schema\"}]", "加载工具 skill、browser"},
+		{"process.exec", `{"command":"python3 private-file","purpose":"汇总日报数据"}`, `{"exitCode":0,"cwd":"/private-path"}`, "汇总日报数据"},
+		{"process.exec", `{"command":"df -h /private-dir","purpose":"df -h /private-dir"}`, `{"exitCode":0}`, "查看磁盘空间"},
 		{"process.exec", `{"command":"echo private-command"}`, `{"exitCode":0,"stdout":"private-output"}`, "运行本机命令"},
 		{"widget.create", `{"display_text":"行程","html":"\u003cbody\u003eprivate-content"}`, `{"embed_token":"private-token"}`, "创建卡片 行程"},
 		{"widget.read", `{"widget_id":"private-id"}`, `{"display_text":"行程","html":"private-content","state":{"a":"private-data"}}`, "读取卡片 行程"},
@@ -89,5 +91,19 @@ func TestActivityFlatDelegationMarkers(t *testing.T) {
 	raw, _ := json.Marshal(v)
 	if strings.Contains(string(raw), "depth") || strings.Contains(string(raw), "parent_section") || !strings.Contains(string(raw), `"subtitle":"站点未响应"`) {
 		t.Fatal(string(raw))
+	}
+}
+
+func TestAuditActivityKeepsVerdicts(t *testing.T) {
+	for _, tc := range []struct{ reviews, title, why string }{
+		{`{"content":{"status":"rejected","issues":["[建议] 调色","[必须修复] 手机卡片粘连。"]},"security":{"status":"passed"}}`, "审查未通过", "手机卡片粘连"},
+		{`{"content":{"status":"passed"},"security":{"status":"incomplete"},"unavailable":{"安全":"超时"}}`, "审查未完成", "安全审查未完成，超时"},
+		{`{"content":{"status":"improve"},"security":{"status":"passed"},"releasedWithImprovements":true}`, "复审放行，保留改进建议", "内容审查需改进"},
+		{`{"content":{"status":"passed"},"security":{"status":"passed"}}`, "内容和安全审查通过", "安全审查通过"},
+	} {
+		s := step(data.Tool{Name: "app_builder.audit", Output: `{"reviews":` + tc.reviews + `}`, HasOutput: true, Status: "completed"})
+		if s.Title != tc.title || !strings.Contains(s.Report, tc.why) || s.Summarize {
+			t.Fatal(s)
+		}
 	}
 }

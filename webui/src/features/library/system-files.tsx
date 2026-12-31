@@ -28,7 +28,7 @@ import {
 type Sort = "name" | "kind" | "date";
 const sortTitles: Record<Sort, string> = { name: "名称", kind: "类型", date: "日期" };
 const sortKey = "sprout.system-files.sort.v1";
-const muted = "text-[#00040996] dark:text-[#adadad]";
+const muted = "text-muted-foreground";
 
 function readSort(): Sort {
   try {
@@ -267,16 +267,16 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
       <header className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-[#fcfcfc]/95 px-4 pt-[42px] pb-4 backdrop-blur-[36px] md:px-16 dark:bg-[#171717]/95">
         <div className="flex min-w-0 items-center gap-1">
           {path && <Button ref={back} type="button" variant="quiet" size="icon" aria-label="返回上一级" onClick={goBack}
-            className="-ms-10 size-9 rounded-full text-[#111112] dark:text-[#f4f4f4]"><ChevronLeft aria-hidden="true" className="size-5!" /></Button>}
-          <h1 title={title} className="truncate text-[34px] leading-[40px] font-medium">{title}</h1>
+            className="-ms-10 size-9 rounded-full text-foreground"><ChevronLeft aria-hidden="true" className="size-5!" /></Button>}
+          <h1 title={title} className="truncate text-4xl leading-[40px] font-medium">{title}</h1>
         </div>
         <div className="flex items-center gap-2">
-          {uploading > 0 && <p role="status" className={cn("flex items-center gap-1.5 text-[13px]", muted)}>
+          {uploading > 0 && <p role="status" className={cn("flex items-center gap-1.5 text-sm", muted)}>
             <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />正在上传…</p>}
           <DropdownMenu.Root modal={false}>
             <DropdownMenu.Trigger asChild>
               <Button type="button" variant="quiet" size="icon" aria-label="更多" title="更多" data-testid="system-files-more"
-                className="size-9 rounded-full bg-[#efefef] text-[#111112] hover:bg-[#e8e8e8] dark:bg-white/10 dark:text-[#f2f2f4] dark:hover:bg-white/15">
+                className="size-9 rounded-full bg-[#efefef] text-foreground hover:bg-[#e8e8e8] dark:bg-white/10 dark:hover:bg-white/15">
                 <DesktopIcon name="ellipsis" size={20} />
               </Button>
             </DropdownMenu.Trigger>
@@ -292,12 +292,12 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
       </header>
       <div className="px-1 md:px-[54px]">
         {page ? <>
-          {notice && <div className="px-3 pb-2">{notice.failed ? <Failure message={notice.message} /> : <p role="status" className={cn("text-[13px]", muted)}>{notice.message}</p>}</div>}
-          <div className={cn(fileColumns, "h-[56px] items-end pb-[7px] text-[13px] leading-[18px] text-[#686a6d] dark:text-[#adadad]")}>
+          {notice && <div className="px-3 pb-2">{notice.failed ? <Failure message={notice.message} /> : <p role="status" className={cn("text-sm", muted)}>{notice.message}</p>}</div>}
+          <div className={cn(fileColumns, "h-[56px] items-end pb-[7px] text-sm text-muted-foreground")}>
             {([["name", "名称"], ["kind", "类型"], ["date", "上次修改"]] as const).map(([option, label]) => (
               <button key={option} type="button" aria-pressed={sort === option} title={`按${label}排序`} onClick={() => chooseSort(option)}
-                className={cn("justify-self-start rounded outline-none hover:text-[#111112] focus-visible:ring-2 focus-visible:ring-sky-700 dark:hover:text-[#f4f4f4]",
-                  sort === option && "font-medium text-[#111112] dark:text-[#f4f4f4]")}>{label}</button>
+                className={cn("justify-self-start rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  sort === option && "font-medium text-foreground")}>{label}</button>
             ))}
             <span>大小</span>
           </div>
@@ -306,9 +306,9 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
             {rows.map(({ entry }) => <li key={entry.path} className="group relative">
               <button type="button" data-testid={`system-files-row-${entry.path}`}
                 onClick={() => entry.kind === "directory" ? openFolder(entry) : openFile(entry)}
-                className={cn(fileColumns, "h-12 w-full rounded-[10px] text-start text-[14px] leading-5 text-[#111112] outline-none hover:bg-[#f3f4f5] focus-visible:ring-2 focus-visible:ring-sky-700 dark:text-[#f4f4f4] dark:hover:bg-white/[0.06]")}>
+                className={cn(fileColumns, "h-12 w-full rounded-lg text-start text-base leading-5 text-foreground outline-none hover:bg-[#f3f4f5] focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.06]")}>
                 <span className="-ms-2.5 flex min-w-0 items-center gap-2.5">
-                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-[#ededee] text-[#111112] dark:bg-white/10 dark:text-[#f4f4f4]">
+                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#ededee] text-foreground dark:bg-white/10">
                     <DesktopIcon name={entry.kind === "directory" ? "folder" : "document"} size={17} />
                   </span>
                   <span className="truncate">{entry.name}</span>
@@ -320,7 +320,7 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
               {fsCanChange(entry) && entry.kind !== "directory" && <DropdownMenu.Root modal={false}>
                 <DropdownMenu.Trigger asChild>
                   <button type="button" aria-label={`${entry.name}操作`} data-testid={`system-files-actions-${entry.path}`}
-                    className="absolute end-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-[#111112] opacity-0 outline-none group-hover:opacity-100 hover:bg-black/5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sky-700 data-[state=open]:opacity-100 dark:text-[#f4f4f4]">
+                    className="absolute end-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-foreground opacity-0 outline-none group-hover:opacity-100 hover:bg-black/5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100">
                     <DesktopIcon name="ellipsis" size={18} />
                   </button>
                 </DropdownMenu.Trigger>
@@ -333,7 +333,7 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
               </DropdownMenu.Root>}
             </li>)}
           </ul>
-          {page.nextCursor && <p className={cn("px-3 py-3 text-[13px]", muted)}>文件较多，仅显示前 {page.entries.length} 项。</p>}
+          {page.nextCursor && <p className={cn("px-3 py-3 text-sm", muted)}>文件较多，仅显示前 {page.entries.length} 项。</p>}
         </> : failure ? <div className="flex flex-col items-start gap-3 px-3 pt-8">
           <Failure message={failure} />
           <Button type="button" variant="outline" onClick={refresh}>重试</Button>
@@ -353,7 +353,7 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <Button type="button" variant="glass" size="icon-lg" aria-label="更多" data-testid="system-files-more">
-            <Glyph name="more" size={26} className="text-[#111112] dark:text-[#f4f4f4]" />
+            <Glyph name="more" size={26} className="text-foreground" />
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -369,8 +369,8 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
       <div className="mx-auto w-full max-w-3xl">
         {page ? <>
           <div className="flex items-center gap-2 ps-[15px] pe-1.5 pt-1 pb-2">
-            <h2 className="text-[17px] font-semibold">{sortTitles[sort]}</h2>
-            {uploading > 0 && <p role="status" className={cn("flex items-center gap-1.5 text-[13px]", muted)}>
+            <h2 className="text-lg font-semibold">{sortTitles[sort]}</h2>
+            {uploading > 0 && <p role="status" className={cn("flex items-center gap-1.5 text-sm", muted)}>
               <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />正在上传…</p>}
             <DropdownMenu.Root modal={false}>
               <DropdownMenu.Trigger asChild>
@@ -387,19 +387,19 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
           </div>
-          {notice && <div className="px-[15px] pb-2">{notice.failed ? <Failure message={notice.message} /> : <p role="status" className={cn("text-[13px]", muted)}>{notice.message}</p>}</div>}
+          {notice && <div className="px-[15px] pb-2">{notice.failed ? <Failure message={notice.message} /> : <p role="status" className={cn("text-sm", muted)}>{notice.message}</p>}</div>}
           {page.entries.length === 0 && <p className={cn("px-[15px] pt-16 text-center text-sm", muted)}>文件夹为空。</p>}
           <ul aria-label={`${title}中的文件`}>
             {rows.map(({ entry, depth }) => <PressMenu key={entry.path} label={`${entry.name}操作`} disabled={!fsCanChange(entry)} items={<>
               <ContextMenu.Item className={pressMenuRow} onSelect={() => setRenaming(entry)}><Pencil aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />重命名</ContextMenu.Item>
               <ContextMenu.Item className={cn(pressMenuRow, pressMenuDestructive)} onSelect={() => setDeleting(entry)}><Glyph name="trash" size={18} />删除</ContextMenu.Item>
             </>}><li className={cn("flex min-h-[62px] items-center pe-1.5", pressable)} style={{ paddingInlineStart: 13 + depth * 16 }}>
-              <button type="button" className="flex min-h-[62px] min-w-0 flex-1 items-center gap-2.5 text-start outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-sky-700"
+              <button type="button" className="flex min-h-[62px] min-w-0 flex-1 items-center gap-2.5 text-start outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
                 data-testid={`system-files-row-${entry.path}`} onClick={() => entry.kind === "directory" ? openFolder(entry) : openFile(entry)}>
                 <FileIcon entry={entry} />
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[17px] leading-[22px] font-medium">{entry.name}</span>
-                  <span className={cn("truncate text-[15px] leading-5", muted)}>
+                  <span className="truncate text-lg font-medium">{entry.name}</span>
+                  <span className={cn("truncate text-base leading-5", muted)}>
                     {entry.kind === "directory" ? expanded[entry.path] ? `${expanded[entry.path].entries.length}${expanded[entry.path].nextCursor ? "+" : ""}项` : "文件夹" : fsSubtitle(entry)}
                   </span>
                 </span>
@@ -407,10 +407,10 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
               {entry.kind === "directory" ? (
                 <button type="button" aria-label={expanded[entry.path] ? `收起${entry.name}` : `展开${entry.name}`} aria-expanded={Boolean(expanded[entry.path])}
                   data-testid={`system-files-expand-${entry.path}`} onClick={() => void toggle(entry)}
-                  className="grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-sky-700">
+                  className="grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {expanding === entry.path ? <LoaderCircle aria-hidden="true" className={cn("size-4 motion-safe:animate-spin", muted)} />
                     : <span aria-hidden="true" className={cn("grid size-[19px] place-items-center rounded-full text-white",
-                      expanded[entry.path] ? "bg-[#0264d4] dark:bg-[#1493ff]" : "bg-[#a9a9ae] dark:bg-[#6a6a70]")}>
+                      expanded[entry.path] ? "bg-primary" : "bg-[#a9a9ae] dark:bg-[#6a6a70]")}>
                       <ChevronLeft className={cn("size-3.5! stroke-[3]", expanded[entry.path] ? "-rotate-90" : "rotate-180")} />
                     </span>}
                 </button>
@@ -418,7 +418,7 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
                 <DropdownMenu.Root modal={false}>
                   <DropdownMenu.Trigger asChild>
                     <button type="button" aria-label={`${entry.name}操作`} data-testid={`system-files-actions-${entry.path}`}
-                      className={cn("grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-sky-700", muted)}>
+                      className={cn("grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring", muted)}>
                       <EllipsisVertical aria-hidden="true" className="size-4" />
                     </button>
                   </DropdownMenu.Trigger>
@@ -432,7 +432,7 @@ function Folder({ desktop, path, title, goBack, covered, openFolder, openFile }:
               ) : <span className="size-11 shrink-0" />}
             </li></PressMenu>)}
           </ul>
-          {page.nextCursor && <p className={cn("px-[15px] py-3 text-[13px]", muted)}>文件较多，仅显示前 {page.entries.length} 项。</p>}
+          {page.nextCursor && <p className={cn("px-[15px] py-3 text-sm", muted)}>文件较多，仅显示前 {page.entries.length} 项。</p>}
         </> : failure ? <div className="flex flex-col items-start gap-3 px-5 pt-8">
           <Failure message={failure} />
           <Button type="button" variant="outline" onClick={refresh}>重试</Button>
@@ -645,7 +645,7 @@ function SystemFile({ entry: initial, close, desktop, lead }: { entry: FsEntry; 
       else if (draft === undefined) close();
     }}>
     {desktop ? <DesktopBar lead={lead} title={entry.name} close={close} closeRef={back} closeLabel="关闭文件" locked={draft !== undefined}>
-      {draft !== undefined && <Button type="button" variant="quiet" className="h-9 rounded-full px-3 text-[14px]" disabled={saving} onClick={cancel}>取消</Button>}
+      {draft !== undefined && <Button type="button" variant="quiet" className="h-9 rounded-full px-3 text-base" disabled={saving} onClick={cancel}>取消</Button>}
       {tools}
     </DesktopBar> : <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 pt-[var(--bar-inset)] md:px-6">
       {draft !== undefined ? <Button type="button" variant="glass" disabled={saving} onClick={cancel}>取消</Button>
@@ -668,7 +668,7 @@ function SystemFile({ entry: initial, close, desktop, lead }: { entry: FsEntry; 
           {saveError && <Failure message={saveError} />}
           <textarea aria-label={`${entry.name} 原文`} value={draft} disabled={saving} spellCheck={false} autoFocus
             onChange={(event) => setDraft(event.target.value)}
-            className="min-h-0 flex-1 resize-none rounded-xl border border-black/10 bg-white p-3 font-mono text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:border-white/14 dark:bg-[#1f1f1f]" />
+            className="min-h-0 flex-1 resize-none rounded-xl border border-black/10 bg-card p-3 font-mono text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/14" />
         </div>
         : text ? <FileText text={text.text} markdown={/^(md|markdown)$/.test(ext)} reading={reading} input={queryInput}
             search={search} setSearch={setSearch} closeSearch={() => { setSearch(undefined); actions.current?.focus({ preventScroll: true }); }}

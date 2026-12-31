@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/dearsprout/sprout/internal/runtime/agent"
 	"github.com/dearsprout/sprout/internal/runtime/hook"
@@ -96,5 +97,56 @@ func TestRunRestoresPendingAndGatesOutput(t *testing.T) {
 		if deny && (!errors.Is(err, agent.ErrReview) || emitted != "") || !deny && (err != nil || emitted != "one.two." || res.Status != "completed") {
 			t.Fatal(res, err, emitted)
 		}
+	}
+}
+
+type interruptInbox struct{ ready chan struct{} }
+
+func (i interruptInbox) WaitForInput(ctx context.Context, after int64) bool {
+	if after > 0 {
+		return false
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-i.ready:
+		return true
+	}
+}
+
+func (i interruptInbox) Since(ctx context.Context, id string, after int64) ([]agent.Item, int64, error) {
+	select {
+	case <-i.ready:
+		if after == 0 {
+			return []agent.Item{agent.Text("user", "new direction")}, 1, nil
+		}
+	default:
+	}
+	return nil, after, nil
+}
+
+func TestInterruptPrivateInference(t *testing.T) {
+	inbox := interruptInbox{make(chan struct{})}
+	a := agent.Agent{ID: "test", Model: agent.Model{Ref: "p/m"}, Registry: tool.NewRegistry(), Sources: []agent.Inbox{inbox}, Budget: agent.Budget{MaxSteps: 3}}
+	calls := 0
+	model := provider(func(ctx context.Context, q llm.Request, _ llm.StreamSink) (llm.Response, error) {
+		calls++
+		if calls == 1 {
+			close(inbox.ready)
+			select {
+			case <-ctx.Done():
+			case <-time.After(2 * time.Second):
+				t.Fatal("inference did not stop")
+			}
+			return llm.Response{Message: llm.Assistant("obsolete")}, nil
+		}
+		if len(q.Messages) == 0 || q.Messages[len(q.Messages)-1].Text() != "new direction" {
+			t.Fatal(q.Messages)
+		}
+		return llm.Response{Message: llm.Assistant("updated")}, nil
+	})
+	result, err := NewRunner(Deps{LLM: model, Log: &agent.MemoryLog{}}).Run(t.Context(), &a, agent.RunInput{RunID: "job"}, nil)
+	if err != nil || calls != 2 || len(result.Final) != 1 || result.Final[0].Text() != "updated" {
+		t.Fatal(calls, result, err)
 	}
 }

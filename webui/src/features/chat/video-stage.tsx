@@ -172,7 +172,7 @@ export function FrameStrip({ frames, selected, select, marks, edit }: {
   return <div className={cn("relative mb-4", marks.length > 0 && "pt-[34px]")}>
     {marks.map((mark, index) => <button key={mark.id} type="button" aria-label={`第 ${index + 1} 条评论：${mark.text.trim()}`} onClick={() => edit(mark.id)}
       style={{ left: `${(mark.frame + 0.5) / frameCount * 100}%` }} className="absolute top-0 grid h-8 w-9 -translate-x-1/2 place-items-center">
-      <span className="grid size-6 place-items-center rounded-full border-2 border-white bg-black text-[13px] leading-none font-semibold text-white">{index + 1}</span>
+      <span className="grid size-6 place-items-center rounded-full border-2 border-white bg-black text-sm leading-none font-semibold text-white">{index + 1}</span>
     </button>)}
     <div role="slider" tabIndex={0} aria-label="关键帧" aria-valuemin={1} aria-valuemax={frameCount} aria-valuenow={selected + 1} className="relative flex h-14 touch-none"
       onKeyDown={(event) => {
@@ -181,11 +181,11 @@ export function FrameStrip({ frames, selected, select, marks, edit }: {
       }}
       onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); choose(event); }}
       onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) choose(event); }}>
-      {Array.from({ length: frameCount }, (_, index) => <span key={index} className="h-full min-w-0 flex-1 overflow-hidden bg-[#292929] first:rounded-s-[6px] last:rounded-e-[6px]">
+      {Array.from({ length: frameCount }, (_, index) => <span key={index} className="h-full min-w-0 flex-1 overflow-hidden bg-[#292929] first:rounded-s-md last:rounded-e-md">
         {frames[index] && <img src={frames[index]} alt="" draggable={false} className="size-full object-cover" />}
       </span>)}
       <span aria-hidden="true" style={{ left: `calc(${selected / frameCount * 100}% - 2px)`, width: `calc(${100 / frameCount}% + 4px)` }}
-        className="pointer-events-none absolute -inset-y-0.5 rounded-[5px] border-[3px] border-[#ffc93c]" />
+        className="pointer-events-none absolute -inset-y-0.5 rounded-md border-[3px] border-[#ffc93c]" />
     </div>
   </div>;
 }

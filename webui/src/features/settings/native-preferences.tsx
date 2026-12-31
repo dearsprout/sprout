@@ -39,16 +39,15 @@ export function useNativePrefs() {
   return prefs;
 }
 
-const card = "overflow-hidden rounded-[16px] bg-[#efefef] px-[14px] py-1.5 dark:bg-[#2a2a2c]";
-const rowClass = "flex min-h-[52px] items-center justify-between gap-4 py-[9px]";
-// The desktop settings rows: 14/18 title, 12/16 detail.
-const rowDetail = "text-[12px] leading-4 text-[#646568] dark:text-[#adadad]";
-const secondary = "text-[13px] leading-[18px] text-[#00040996] dark:text-[#adadad]";
+const card = "settings-panel overflow-hidden rounded-xl bg-secondary px-[14px] py-1.5";
+const rowClass = "flex min-h-(--spacing-row) items-center justify-between gap-4 py-[9px]";
+const rowDetail = "text-sm text-muted-foreground";
+const secondary = "text-sm text-muted-foreground";
 
 function Section({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <h2 className="text-[14px] leading-5 font-semibold text-[#696a6d] dark:text-[#adadad]">{title}</h2>
+      <h2 className="settings-heading text-base leading-5 font-semibold text-muted-foreground">{title}</h2>
       <div className={card}>{children}</div>
       {footer && <p className={cn("px-1", secondary)}>{footer}</p>}
     </section>
@@ -59,7 +58,7 @@ function Toggle({ label, detail, value, change }: { label: string; detail?: stri
   return (
     <div className={rowClass}>
       <div className="min-w-0">
-        <p className="text-[14px] leading-[18px]">{label}</p>
+        <p className="text-base">{label}</p>
         {detail && <p className={rowDetail}>{detail}</p>}
       </div>
       <button type="button" role="switch" aria-checked={value} aria-label={label} onClick={() => change(!value)}
@@ -79,16 +78,6 @@ export function NativeGeneralSettings() {
   const set = (key: string, value: unknown) => postNative({ type: "prefs.set", key, value });
   return (
     <>
-      <Section title="服务">
-        <div className={rowClass}>
-          <div className="min-w-0">
-            <p className="text-[14px] leading-[18px]">Sprout 服务</p>
-            <p className={cn(rowDetail, "truncate")}>{prefs.serviceAddress}</p>
-          </div>
-          <button type="button" onClick={() => postNative({ type: "service.change" })}
-            className="shrink-0 text-[14px] font-medium text-[#0064d4] hover:underline dark:text-[#1793ff]">更换服务…</button>
-        </div>
-      </Section>
       <Section title="应用行为">
         <Toggle label="开机运行" detail="登录这台 Mac 后自动打开 Sprout" value={prefs.launchAtLogin} change={(value) => set("launchAtLogin", value)} />
         <Toggle label="在菜单栏中显示" detail="在屏幕顶部显示 Sprout 图标" value={prefs.menuBarExtra} change={(value) => set("menuBarExtra", value)} />
@@ -96,15 +85,15 @@ export function NativeGeneralSettings() {
       </Section>
       <Section title="快捷键" footer={prefs.hotKeyState === "conflict" ? "这个组合已被其他应用占用，请换一个。" : undefined}>
         <div className={rowClass}>
-          <p className="text-[14px] leading-[18px]">快速聊天</p>
+          <p className="text-base">快速聊天</p>
           <select aria-label="快速聊天快捷键" value={prefs.hotKey} onChange={(event) => set("hotKey", event.target.value)}
-            className="rounded-[8px] bg-transparent py-1 ps-2 pe-1 text-end text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-sky-700/60">
+            className="rounded-lg bg-transparent py-1 ps-2 pe-1 text-end text-base outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
             {prefs.hotKeys.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
           </select>
         </div>
       </Section>
       <Section title="关于">
-        <div className={rowClass}><p className="text-[14px] leading-[18px]">版本 {prefs.version}</p></div>
+        <div className={rowClass}><p className="text-base">版本 {prefs.version}</p></div>
       </Section>
     </>
   );
@@ -146,13 +135,13 @@ function PermissionRow({ kind, label, detail, state }: { kind: NativePermission;
   return (
     <div className={rowClass}>
       <div className="min-w-0">
-        <p className="text-[14px] leading-[18px]">{label}</p>
+        <p className="text-base">{label}</p>
         <p className={rowDetail}>{detail}</p>
       </div>
       {state === "granted"
-        ? <span className="flex items-center gap-1 text-[13px] text-[#00a919]"><Check aria-hidden="true" className="size-4" />已允许</span>
+        ? <span className="flex items-center gap-1 text-sm text-success"><Check aria-hidden="true" className="size-4" />已允许</span>
         : <button type="button" onClick={() => postNative({ type: "permission.request", kind })}
-          className="shrink-0 text-[14px] font-medium text-[#0064d4] hover:underline dark:text-[#1793ff]">打开系统设置</button>}
+          className="shrink-0 text-base font-medium text-link hover:underline">打开系统设置</button>}
     </div>
   );
 }

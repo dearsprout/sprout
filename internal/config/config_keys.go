@@ -23,6 +23,7 @@ var configurationKeys = map[string]string{
 	"SPROUT_CONNECTORS_TOKEN":                   "connectors_token",
 	"SPROUT_SENTINEL_ORIGIN":                    "sentinel_origin",
 	"SPROUT_SENTINEL_TOKEN":                     "sentinel_token",
+	"SPROUT_AUTH":                               "auth",
 	"SPROUT_HTTPS":                              "https",
 	"SPROUT_LISTEN":                             "listen",
 	"SPROUT_NETWORK_DNS":                        "network_dns",

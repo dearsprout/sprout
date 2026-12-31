@@ -29,7 +29,7 @@ func TestModelStaleReadIsNotRenewedByAppendOrEdit(t *testing.T) {
 			}
 			q := modelWrite("s", "change", "note.txt", "append", mode)
 			q.OldText, q.NewText = "target", "edited"
-			if _, err := s.ModifyForModel(t.Context(), q); err != nil {
+			if _, err := s.ModifyForModel(t.Context(), q); mode == "edit" && !errors.Is(err, workspacefs.ErrReadRequired) || mode == "append" && err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.ModifyForModel(t.Context(), modelWrite("s", "erase", "note.txt", "replacement", "overwrite")); !errors.Is(err, workspacefs.ErrReadRequired) {
@@ -113,12 +113,19 @@ func TestModelAppendReplayAfterDeleteAndRestart(t *testing.T) {
 	}
 }
 
-func TestModelEditFirstExactMatchAndLocations(t *testing.T) {
+func TestModelEditUniqueAndLocations(t *testing.T) {
 	s, root, _ := testService(t)
 	put(t, s, "note.md", "one target\ntwo target\nthree target\n")
 	q := workspacefs.ModelFileRequest{SessionID: "s", OperationID: "edit", Path: "note.md", Mode: "edit", OldText: "target", NewText: "changed"}
+	if _, err := s.ReadForModel(t.Context(), "s", q.Path, 1, 10); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ModifyForModel(t.Context(), q); err == nil || !strings.Contains(err.Error(), "ambiguous_match") {
+		t.Fatal(err)
+	}
+	q.EndLine = 1
 	result, err := s.ModifyForModel(t.Context(), q)
-	if err != nil || !strings.Contains(result, "[2 3]") {
+	if err != nil {
 		t.Fatal(result, err)
 	}
 	data, _ := os.ReadFile(filepath.Join(root, "note.md"))

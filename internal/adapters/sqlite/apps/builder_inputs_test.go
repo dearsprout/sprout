@@ -501,7 +501,7 @@ func TestBuildUpdateDuringReviewReachesNextStepAndFencesPublication(t *testing.T
 			if err != nil || !strings.Contains(receipt, "已追加到运行中的任务") || !found || recovered != receipt {
 				t.Errorf("receipt %s, recovery %s, err %v", receipt, recovered, err)
 			}
-			return "[必须修复] 旧要求\nVERDICT: reject", nil
+			return "[必须修复] 旧要求\nVERDICT: block", nil
 		}
 		return "VERDICT: pass", nil
 	}

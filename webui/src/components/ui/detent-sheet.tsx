@@ -20,7 +20,7 @@ export function Grabber() {
   return <span aria-hidden="true" className="pointer-events-none absolute start-1/2 top-[6px] z-10 h-[5px] w-9 -translate-x-1/2 rounded-full bg-black/20 dark:bg-white/25" />;
 }
 
-const canvas = "bg-[#fcfcfc] dark:bg-[#1c1c1e]";
+const canvas = "bg-popover";
 /** iOS `Token.grouped`: the grey under white cards. */
 export const groupedCanvas = "bg-[#f2f2f4] dark:bg-[#1c1c1e]";
 const scroller = "min-h-0 flex-1 overflow-y-auto overscroll-contain";
@@ -79,7 +79,7 @@ export function DetentSheet({ title, description, close, closeLabel, rest: wante
         const content = event.currentTarget;
         if (content instanceof HTMLElement && !content.contains(document.activeElement)) content.focus({ preventScroll: true });
       }}
-      style={detents.style} className={cn(detents.className, "block text-[#101010] dark:text-[#f4f4f4]", grouped ? groupedCanvas : canvas, sheetContentMotion)}>
+      style={detents.style} className={cn(detents.className, "block text-foreground", grouped ? groupedCanvas : canvas, sheetContentMotion)}>
       <DialogTitle className="sr-only">{title}</DialogTitle>
       <DialogDescription className="sr-only">{description}</DialogDescription>
       <div inert={pushed} className={cn(slide, pushed && "-translate-x-1/4 opacity-60")}>

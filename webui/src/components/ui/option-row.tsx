@@ -7,16 +7,16 @@ export function OptionRow({ label, detail, text, value, disabled, id, choose, cl
   label: string; detail?: string; text?: string; value: string; disabled?: boolean; id?: string;
   choose: (value: string) => void; className?: string; children: ReactNode;
 }) {
-  return <label className={cn("relative flex min-h-[54px] w-full items-center justify-between gap-3 py-2 text-[17px]", disabled && "opacity-50", className)}>
+  return <label className={cn("relative flex min-h-[54px] w-full items-center justify-between gap-3 py-2 text-lg", disabled && "opacity-50", className)}>
     <span className="shrink-0">
       <span className="block">{label}</span>
-      {detail && <span className="block text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]">{detail}</span>}
+      {detail && <span className="block text-sm text-muted-foreground">{detail}</span>}
     </span>
-    <span className="flex min-w-0 items-center gap-1.5 text-[#676c6c] dark:text-[#adadad]" aria-hidden="true">
+    <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground" aria-hidden="true">
       <span className="truncate">{text}</span><ChevronsUpDown className="size-3.5 shrink-0" />
     </span>
     <select id={id} aria-label={label} value={value} disabled={disabled} onChange={(event) => choose(event.target.value)}
-      className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-[21px] opacity-0 focus-visible:bg-white focus-visible:px-[19px] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-sky-600 disabled:cursor-not-allowed dark:focus-visible:bg-[#323232]">
+      className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-2xl opacity-0 focus-visible:bg-popover focus-visible:px-[19px] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-sky-600 disabled:cursor-not-allowed">
       {children}
     </select>
   </label>;

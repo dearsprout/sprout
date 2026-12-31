@@ -13,6 +13,7 @@ import (
 	"time"
 
 	setup "github.com/dearsprout/sprout/internal/features/setup/contract"
+	localnet "github.com/dearsprout/sprout/internal/shared/network"
 )
 
 // The listener, CA and public endpoints survive assistant resets. Only the
@@ -44,10 +45,25 @@ func Open(home, address string, enabled bool) (*Server, error) {
 	return h, nil
 }
 
+func caTargetIPs(address string) []net.IP {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return nil
+	}
+	if ip.IsUnspecified() {
+		return localnet.LocalInterfaceIPs(ip.To4() != nil)
+	}
+	return []net.IP{ip}
+}
+
 func (h *Server) prepare(enabled, reset bool) (*httpsState, error) {
 	previous := h.state.Load()
 	create := enabled && (previous == nil || len(previous.public) == 0)
-	ca, err := openLocalCA(h.home, create, reset)
+	ca, err := openLocalCA(h.home, create, reset, caTargetIPs(h.address)...)
 	if err != nil {
 		return nil, fmt.Errorf("%w。请检查文件或用 sprout https reset 重建并重新信任", err)
 	}
@@ -70,7 +86,21 @@ func (h *Server) prepare(enabled, reset bool) (*httpsState, error) {
 		host, _, _ := net.SplitHostPort(h.address)
 		ip := net.ParseIP(host)
 		issuer := &leafIssuer{ca: ca}
-		get := func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return issuer.certificate(ip, time.Now()) }
+		get := func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+			if ip != nil && ip.IsUnspecified() {
+				var permitted []net.IP
+				for _, candidate := range localnet.LocalInterfaceIPs(ip.To4() != nil) {
+					for _, r := range ca.cert.PermittedIPRanges {
+						if r.Contains(candidate) {
+							permitted = append(permitted, candidate)
+							break
+						}
+					}
+				}
+				return issuer.certificateFor(permitted, time.Now())
+			}
+			return issuer.certificate(ip, time.Now())
+		}
 		if _, err := get(nil); err != nil {
 			return nil, err
 		}
@@ -87,7 +117,7 @@ func Fingerprint(der []byte) string {
 func caInfo(ca *localCA, address string, enabled bool) setup.HTTPSStatus {
 	info := setup.HTTPSStatus{Enabled: enabled}
 	if enabled {
-		info.URL = "https://" + address
+		info.URL = "https://" + localnet.AdvertiseAddress(address)
 	}
 	if ca != nil {
 		info.CertificateURL = setup.CertificatePath
@@ -134,7 +164,7 @@ func (h *Server) SetHTTPS(ctx context.Context, enabled bool) (setup.HTTPSStatus,
 	if err != nil {
 		return setup.HTTPSStatus{}, errors.New("无法保存 settings.https，请检查配置文件、版本和权限")
 	}
-	return next.info.Absolute(h.address), nil
+	return next.info.Absolute(localnet.AdvertiseAddress(h.address)), nil
 }
 
 func (h *Server) resetCA() (setup.HTTPSStatus, error) {
@@ -145,5 +175,5 @@ func (h *Server) resetCA() (setup.HTTPSStatus, error) {
 		return setup.HTTPSStatus{}, err
 	}
 	h.state.Store(next)
-	return next.info.Absolute(h.address), nil
+	return next.info.Absolute(localnet.AdvertiseAddress(h.address)), nil
 }

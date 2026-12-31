@@ -91,7 +91,7 @@ export function MobileDrawer({ title, slots, activeSlot, selectSlot, placeSlot, 
   const listed = (item: Session) => item.kind !== "app" || (!slots.includes(`app:${item.id}`) && !libraryOnly.has(item.id));
   const displaced = displacedTabs(slots);
   const draggable = !sessionFeedback;
-  const rowClass = "h-11 min-w-0 justify-start gap-3.5 px-3.5 text-[17px] text-[#101010] [-webkit-touch-callout:none] select-none aria-current:bg-[#efeff1] dark:text-[#f4f4f4] dark:aria-current:bg-[#3a3a3a]";
+  const rowClass = "h-11 min-w-0 justify-start gap-3.5 px-3.5 text-lg text-foreground [-webkit-touch-callout:none] select-none aria-current:bg-[#efeff1] dark:aria-current:bg-[#3a3a3a]";
   const dropRing = (slot: TabSlot) => rowDrag.target === slot && rowDrag.lifted !== slot
     && "outline-2 -outline-offset-2 outline-[#0264d4] dark:outline-[#1493ff]";
 
@@ -105,14 +105,14 @@ export function MobileDrawer({ title, slots, activeSlot, selectSlot, placeSlot, 
   return (
     <aside ref={panel} data-testid="sprout-mobile-drawer" aria-label="侧边栏" aria-hidden={!open || undefined} inert={!open} tabIndex={-1} style={style}
       data-search-active={searching || undefined}
-      className={cn("absolute inset-y-0 start-0 flex w-[79%] min-w-0 flex-col bg-[#f8f8f8] outline-none dark:bg-[#171717] pt-[var(--bar-inset)] pb-[max(20px,env(safe-area-inset-bottom))]", className)}>
-      <h2 className="truncate px-5 pt-2.5 pb-8 text-[22px] leading-7 font-bold">{title || "Sprout"}</h2>
+      className={cn("absolute inset-y-0 start-0 flex w-[79%] min-w-0 flex-col bg-background outline-none pt-[var(--bar-inset)] pb-[max(20px,env(safe-area-inset-bottom))]", className)}>
+      <h2 className="truncate px-5 pt-2.5 pb-8 text-2xl leading-7 font-bold">{title || "Sprout"}</h2>
       <div ref={lists} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {searching && search.notice && <div className="px-5 pb-3"><Failure message={search.notice} /></div>}
         {searching && <MessageSearchResults mobile search={search.search} opening={search.opening} open={(hit) => search.open(hit, close)} />}
         {!searching && (
           <>
-            <p className="px-5 pb-2 text-[13px] leading-[18px] font-semibold text-[#949999] dark:text-[#adadad]">导航</p>
+            <p className="px-5 pb-2 text-sm font-semibold text-muted-foreground">导航</p>
             <nav ref={tabRows} aria-label="侧栏导航" className="flex flex-col px-2.5">
               {slots.map((slot) => {
                 const tab = slotTab(slot);
@@ -142,7 +142,7 @@ export function MobileDrawer({ title, slots, activeSlot, selectSlot, placeSlot, 
           return (
             <section key={kind} aria-label={label} className="mb-4">
               {kind === "side_chat" && <div aria-hidden="true" className="mx-5 mb-4 h-px bg-[#e1e1e1] dark:bg-[#484848]" />}
-              <h3 className="px-5 pb-2 text-[13px] leading-[18px] font-semibold text-[#949999] dark:text-[#adadad]">{label}</h3>
+              <h3 className="px-5 pb-2 text-sm font-semibold text-muted-foreground">{label}</h3>
               <ul className="flex min-w-0 flex-col px-2.5">
                 {group.filter(listed).map((item) => {
                   const row = (
@@ -168,18 +168,18 @@ export function MobileDrawer({ title, slots, activeSlot, selectSlot, placeSlot, 
                 const { label } = mobileTabs.find((item) => item.id === tab)!;
                 return <Button key={tab} type="button" variant="quiet" data-testid={`sidebar-displaced-${tab}`}
                   title="已从导航移出。点按放回导航。" data-lifted={rowDrag.lifted === `tab:${tab}` || undefined}
-                  className={cn(rowClass, "mx-2.5 text-[#676c6c] dark:text-[#adadad] data-[lifted]:opacity-40")}
+                  className={cn(rowClass, "mx-2.5 text-muted-foreground data-[lifted]:opacity-40")}
                   onClick={() => restoreTab(tab)} {...rowDrag.bind(`tab:${tab}`, label, draggable)}>
                   <TabIcon tab={tab} className="opacity-60" /> {label}
                 </Button>;
               })}
               {kind === "app" && <Button type="button" variant="quiet" data-testid="sidebar-create-app" disabled={!createApp}
-                className="mx-2.5 h-11 justify-start gap-3.5 px-3.5 text-[17px] text-[#676c6c] dark:text-[#adadad]" onClick={createApp}>
+                className="mx-2.5 h-11 justify-start gap-3.5 px-3.5 text-lg text-muted-foreground" onClick={createApp}>
                 <Glyph name="app.new" size={26} /> 创建{term.app}
               </Button>}
               {kind === "app" && displaced.length === 0 && !group.some(listed) &&
-                <p className="px-5 pt-1 pb-2 text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]">说出想法，助理帮你做成{term.app}。长按可调整顺序。</p>}
-              {group.length === 0 && kind === "side_chat" && <p className="px-5 text-[15px] text-[#676c6c] dark:text-[#adadad]">{empty}</p>}
+                <p className="px-5 pt-1 pb-2 text-sm text-muted-foreground">说出想法，助理帮你做成{term.app}。长按可调整顺序。</p>}
+              {group.length === 0 && kind === "side_chat" && <p className="px-5 text-base text-muted-foreground">{empty}</p>}
             </section>
           );
         })}
@@ -200,11 +200,11 @@ export function MobileDrawer({ title, slots, activeSlot, selectSlot, placeSlot, 
         {searching ? (
           <Button type="button" variant="glass" size="icon-lg" aria-label="取消搜索" data-testid="sidebar-search-cancel"
             // Keep the field focused until the click lands, so the button does not swap under the finger.
-            onMouseDown={(event) => event.preventDefault()} onClick={cancelSearch} className="bg-white/60 dark:bg-[#262626]/60 p-0">
+            onMouseDown={(event) => event.preventDefault()} onClick={cancelSearch} className="bg-card/60 p-0">
             <Glyph name="close" size={26} />
           </Button>
         ) : (
-          <Button type="button" variant="glass" size="icon-lg" aria-label="发起旁聊" data-testid="sidebar-new" disabled={Boolean(sessionFeedback)} onClick={() => create({ kind: "side_chat", mode: "fresh" })} className="bg-white/60 dark:bg-[#262626]/60 p-0">
+          <Button type="button" variant="glass" size="icon-lg" aria-label="发起旁聊" data-testid="sidebar-new" disabled={Boolean(sessionFeedback)} onClick={() => create({ kind: "side_chat", mode: "fresh" })} className="bg-card/60 p-0">
             <Glyph name="compose" size={26} />
           </Button>
         )}

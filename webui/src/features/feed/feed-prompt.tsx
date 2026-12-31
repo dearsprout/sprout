@@ -113,23 +113,23 @@ export function FeedPromptPanel({ open, close, saved, reveal }: {
     }
   }
 
-  const capsule = "flex h-12 flex-1 items-center justify-center rounded-full bg-[#1f1f1f] text-[17px] text-white active:bg-[#1f1f1f]/60 disabled:text-white/28";
+  const capsule = "flex h-12 flex-1 items-center justify-center rounded-full bg-[#1f1f1f] text-lg text-white active:bg-[#1f1f1f]/60 disabled:text-white/28";
   return <section aria-label={`${term.feed}版块说明`} data-testid="feed-prompt-panel" inert={!open}
     className={cn("absolute inset-x-0 top-0 flex flex-col gap-2.5 px-2.5 pt-[var(--top-inset)] text-white",
       "motion-safe:transition-opacity motion-safe:duration-300", open ? "opacity-100" : "opacity-0")}>
     <div ref={card} style={{ height }} data-testid="feed-prompt-card"
-      className="flex flex-col overflow-hidden rounded-[30px] bg-[#1f1f1f] motion-safe:transition-[height] motion-safe:duration-300 motion-safe:ease-out">
+      className="flex flex-col overflow-hidden rounded-4xl bg-[#1f1f1f] motion-safe:transition-[height] motion-safe:duration-300 motion-safe:ease-out">
       <div className="flex flex-col gap-[17px] px-5 pt-[22px] pb-[26px]">
-        <h2 className="text-[20px] leading-6 font-semibold">{term.feed}版块说明</h2>
-        <p className="text-[15px] leading-5 text-white/60">助理按下面的说明挑选{term.feed}内容，修改后对新发布的内容生效。</p>
+        <h2 className="text-2xl leading-6 font-semibold">{term.feed}版块说明</h2>
+        <p className="text-base leading-5 text-white/60">助理按下面的说明挑选{term.feed}内容，修改后对新发布的内容生效。</p>
       </div>
       <div aria-hidden="true" className="h-px bg-white/8" />
       {preference ? <textarea ref={field} aria-label={`${term.feed}版块指示`} value={prompt} maxLength={4000} onChange={(event) => setPrompt(event.target.value)}
         onFocus={() => { tapHaptic(); setEditing(true); }} onBlur={() => setEditing(false)}
-        className="min-h-0 flex-1 resize-none bg-transparent px-5 pt-3 text-[17px] leading-6 text-white outline-none" />
+        className="min-h-0 flex-1 resize-none bg-transparent px-5 pt-3 text-lg leading-6 text-white outline-none" />
         : !notice ? <Loading className="flex-1 text-white/60 dark:text-white/60" />
-        : <button type="button" className="mx-5 mt-3 self-start text-[17px] text-[#1493ff]" onClick={() => setAttempt((value) => value + 1)}>重试</button>}
-      {notice && <p role="alert" className="px-5 pb-4 text-[13px] text-white/60">{notice}</p>}
+        : <button type="button" className="mx-5 mt-3 self-start text-lg text-[#1493ff]" onClick={() => setAttempt((value) => value + 1)}>重试</button>}
+      {notice && <p role="alert" className="px-5 pb-4 text-sm text-white/60">{notice}</p>}
     </div>
     <div className="flex gap-2.5">
       <button type="button" className={capsule} onClick={close} disabled={saving}>取消</button>

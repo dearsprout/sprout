@@ -222,7 +222,7 @@ function FileDetailPage({ item, close, backLabel = "返回文件列表", pin, cl
       </header>}
     <div data-testid="library-file-body" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {actionStatus && !unavailable && <div className="mx-auto w-full max-w-3xl shrink-0 px-5 pb-2 sm:px-8">
-        {actionStatus.failed ? <Failure message={actionStatus.message} /> : <p role="status" className="text-sm text-stone-600 dark:text-[#adadad]">{actionStatus.message}</p>}
+        {actionStatus.failed ? <Failure message={actionStatus.message} /> : <p role="status" className="text-sm text-muted-foreground">{actionStatus.message}</p>}
       </div>}
       {pdf.status && <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-wrap items-center gap-2 px-5 pb-2 sm:px-8">
         {pdf.status.kind === "pending" ? <>
@@ -233,7 +233,7 @@ function FileDetailPage({ item, close, backLabel = "返回文件列表", pin, cl
           <Button type="button" variant="outline" size="sm" disabled={!pdf.allowed} onClick={startPDF}>重试下载 PDF</Button>
         </>}
       </div>}
-      {unavailable ? <p role="status" className="mx-auto mt-8 text-sm text-stone-600 dark:text-[#adadad]">文件已删除。</p> : error ? <div className="mx-auto flex w-full max-w-3xl flex-col items-start gap-3 px-5 pt-8">
+      {unavailable ? <p role="status" className="mx-auto mt-8 text-sm text-muted-foreground">文件已删除。</p> : error ? <div className="mx-auto flex w-full max-w-3xl flex-col items-start gap-3 px-5 pt-8">
         <Failure message={error} />
         <Button type="button" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>重试</Button>
       </div> : !document ? <Opening /> : document.text !== undefined ? (
@@ -248,7 +248,7 @@ function FileDetailPage({ item, close, backLabel = "返回文件列表", pin, cl
               controls playsInline preload="metadata" onError={() => setError("无法在此浏览器播放该视频。可下载原文件。" )} />
               : document.audio && artifact && sessionID ? <div className="flex justify-center"><AudioBar item={artifact} sessionID={sessionID} radius="20px" /></div>
               : document.image ? <img src={document.url} alt={filename} className="mx-auto max-w-full object-contain" /> : (
-              <p className="text-sm text-stone-600 dark:text-[#adadad]">可下载文件并在设备上打开。</p>
+              <p className="text-sm text-muted-foreground">可下载文件并在设备上打开。</p>
             )}
           </div>
         </div>
@@ -318,7 +318,7 @@ export function FileActions({ kind, trigger, canShare = true, pin, search, share
   return <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
     <DropdownMenu.Trigger asChild disabled={disabled}>
       <Button ref={trigger} type="button" variant={grouped || desktop ? "quiet" : "glass"} size="icon-lg" aria-label={desktop ? "更多操作" : "文件操作"}
-        className={desktop ? "h-[37px] w-9 rounded-full text-[#111112] hover:bg-[#f3f4f5] dark:text-[#f4f4f4] dark:hover:bg-[#2c2c2e]" : undefined}
+        className={desktop ? "h-[37px] w-9 rounded-full text-foreground hover:bg-muted" : undefined}
         onPointerDown={(event) => {
           touch.current = event.pointerType === "touch";
           if (touch.current) event.preventDefault();
@@ -327,7 +327,7 @@ export function FileActions({ kind, trigger, canShare = true, pin, search, share
           if (!touch.current) return;
           touch.current = false;
           setOpen((previous) => !previous);
-        }}>{desktop ? <DesktopIcon name="ellipsis" size={20} /> : <Glyph name="more" size={grouped ? 22 : 26} className="text-[#111112] dark:text-[#f4f4f4]" />}</Button>
+        }}>{desktop ? <DesktopIcon name="ellipsis" size={20} /> : <Glyph name="more" size={grouped ? 22 : 26} className="text-foreground" />}</Button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content aria-label="文件操作" align="end" sideOffset={5} collisionPadding={12}
@@ -398,7 +398,7 @@ export function FileText({ text, markdown, reading, input, search, setSearch, cl
           event.preventDefault();
           move(event.shiftKey ? -1 : 1);
         }} />
-      {term && <output aria-live="polite" className="shrink-0 whitespace-nowrap px-1 text-xs text-stone-600 dark:text-[#adadad]">
+      {term && <output aria-live="polite" className="shrink-0 whitespace-nowrap px-1 text-xs text-muted-foreground">
         {index === undefined ? "无结果" : `${index + 1}/${matches.length}`}
       </output>}
       <Button type="button" variant="quiet" size="icon-lg" aria-label="上一个结果" disabled={matches.length < 2} onClick={() => move(-1)}><ChevronUp aria-hidden="true" /></Button>
@@ -411,8 +411,8 @@ export function FileText({ text, markdown, reading, input, search, setSearch, cl
     <div className={page ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-[81px] pb-20" : "sprout-arrive min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 pb-[calc(20px+var(--sprout-dock,0px))] sm:p-8 sm:pb-[calc(32px+var(--sprout-dock,0px))]"}>
       {intro && <div className={page ? "mx-auto mb-[38px] max-w-[720px]" : "mx-auto mb-6 max-w-3xl"}>{intro}</div>}
       <div ref={reading} data-selectable="" className={cn(page ? "mx-auto max-w-[720px]" : "mx-auto max-w-3xl", "[&_[data-file-search-match]]:bg-amber-200/70 dark:[&_[data-file-search-match]]:bg-amber-800/65")}>
-        {text === "" ? <p className="text-sm text-stone-600 dark:text-[#adadad]">文件为空。</p> : markdown ? (
-          <div className={page ? "flex min-w-0 flex-col gap-[18px] text-[16px] leading-[23px] text-[#111112] wrap-anywhere dark:text-[#f4f4f4] [&_a]:underline [&_blockquote]:border-s-[3px] [&_blockquote]:border-[#e5e5e5] [&_blockquote]:ps-[22px] [&_blockquote]:text-[#686a6d] dark:[&_blockquote]:border-[#3a3a3c] dark:[&_blockquote]:text-[#adadad] [&_h1]:text-[30px] [&_h1]:leading-9 [&_h1]:font-semibold [&_h2]:text-[24px] [&_h2]:leading-8 [&_h2]:font-semibold [&_h3]:text-[20px] [&_h3]:leading-7 [&_h3]:font-semibold [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:ps-6 [&_pre]:overflow-auto [&_pre]:rounded-xl [&_pre]:bg-[#f3f4f5] dark:[&_pre]:bg-[#2c2c2e] [&_pre]:p-3 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:ps-6" : "flex min-w-0 flex-col gap-4 text-base leading-relaxed wrap-anywhere [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:ps-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:text-xl [&_h3]:font-semibold [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:ps-6 [&_pre]:overflow-auto [&_pre]:rounded-xl [&_pre]:bg-stone-200/70 dark:[&_pre]:bg-[#2c2c2e] [&_pre]:p-3 [&_ul]:list-disc [&_ul]:ps-6"}>
+        {text === "" ? <p className="text-sm text-muted-foreground">文件为空。</p> : markdown ? (
+          <div className={page ? "flex min-w-0 flex-col gap-[18px] text-base leading-[23px] text-foreground wrap-anywhere [&_a]:underline [&_blockquote]:border-s-[3px] [&_blockquote]:border-[#e5e5e5] [&_blockquote]:ps-[22px] [&_blockquote]:text-muted-foreground dark:[&_blockquote]:border-[#3a3a3c] [&_h1]:text-3xl [&_h1]:leading-9 [&_h1]:font-semibold [&_h2]:text-3xl [&_h2]:leading-8 [&_h2]:font-semibold [&_h3]:text-2xl [&_h3]:leading-7 [&_h3]:font-semibold [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:ps-6 [&_pre]:overflow-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:p-3 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:ps-6" : "flex min-w-0 flex-col gap-4 text-base leading-relaxed wrap-anywhere [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:ps-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:text-xl [&_h3]:font-semibold [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:ps-6 [&_pre]:overflow-auto [&_pre]:rounded-xl [&_pre]:bg-stone-200/70 dark:[&_pre]:bg-[#2c2c2e] [&_pre]:p-3 [&_ul]:list-disc [&_ul]:ps-6"}>
             {markup}
           </div>
         ) : <pre className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{lines ? lines.map((line, index) => (

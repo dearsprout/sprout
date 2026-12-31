@@ -4,7 +4,7 @@ package apischema
 // All variants carry kind, id and title. A trailing ? marks an optional field.
 var CardFields = map[string][]string{
 	"app":               {"icon?"},
-	"idea":              {"summary?", "iconName?"},
+	"idea":              {"summary?", "iconName?", "selectedItemIds?"},
 	"feed_post":         {"summary?", "iconName?"},
 	"goal":              {"sessionId", "summary?"},
 	"task":              {},

@@ -75,6 +75,7 @@ type VoiceMessage struct {
 }
 
 type Message struct {
+	DeliveryPart bool                     `json:"deliveryPart,omitempty"`
 	OriginRun    string                   `json:"-"`
 	Voice        *VoiceMessage            `json:"voice,omitempty"`
 	ID           string                   `json:"id"`

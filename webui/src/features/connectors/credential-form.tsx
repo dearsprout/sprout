@@ -12,15 +12,15 @@ type Props<T extends "credential" | "sign_in"> = {
   refresh: () => void;
 };
 
-const secondary = "text-[13px] leading-[18px] text-[#676c6c] dark:text-[#adadad]";
-const problem = "text-[13px] leading-[18px] text-[#c02038] dark:text-[#ff5a66]";
-const box = "rounded-[16px] bg-[#ececec] dark:bg-[#3b3b3b]";
-const link = "flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[#ececec] px-5 text-[17px] text-[#0264d4] dark:bg-[#3b3b3b] dark:text-[#1493ff]";
+const secondary = "text-sm text-muted-foreground";
+const problem = "text-sm text-destructive";
+const box = "rounded-xl bg-secondary";
+const link = "flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full bg-secondary px-5 text-lg text-link";
 
 function Steps({ steps }: { steps: string[] }) {
   return steps.length > 0 && <ol className="flex flex-col gap-2.5">
     {steps.map((step, index) => <li key={step} className="flex gap-2.5">
-      <span aria-hidden="true" className="grid size-[22px] shrink-0 place-items-center rounded-full bg-[#0264d4]/12 text-[13px] font-semibold tabular-nums text-[#0264d4] dark:bg-[#1493ff]/12 dark:text-[#1493ff]">{index + 1}</span>
+      <span aria-hidden="true" className="grid size-[22px] shrink-0 place-items-center rounded-full bg-[#0264d4]/12 text-sm font-semibold tabular-nums text-link dark:bg-[#1493ff]/12">{index + 1}</span>
       <span className="min-w-0 flex-1 wrap-anywhere">{step}</span>
     </li>)}
   </ol>;
@@ -98,12 +98,12 @@ export function CredentialForm({ id, connection, refresh, disabled = false, onPe
     onInput={() => { setFailure(""); setComplete(filled()); }}>
     {connection.variants?.length ? <label className={`relative flex min-h-[52px] items-center ${box}`}>
       <span className="sr-only">选择你使用的服务</span>
-      <select required disabled={locked} className="size-full min-h-[52px] appearance-none rounded-[16px] bg-transparent ps-3.5 pe-10 text-[17px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400"
+      <select required disabled={locked} className="size-full min-h-[52px] appearance-none rounded-xl bg-transparent ps-3.5 pe-10 text-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
         value={variant} onChange={event => { setFailure(""); setComplete(false); setVariant(event.target.value); }}>
         <option value="" disabled>选择你使用的服务</option>
         {connection.variants.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
-      <ChevronsUpDown aria-hidden="true" className="pointer-events-none absolute end-3.5 size-4 text-[#676c6c] dark:text-[#adadad]" />
+      <ChevronsUpDown aria-hidden="true" className="pointer-events-none absolute end-3.5 size-4 text-muted-foreground" />
     </label> : null}
     {form && <fieldset key={variant} className="flex min-w-0 flex-col gap-[18px]" disabled={locked}>
       <Steps steps={form.steps} />
@@ -113,7 +113,7 @@ export function CredentialForm({ id, connection, refresh, disabled = false, onPe
       {form.fields?.map(field => {
         const attrs = { name: field.id, id: prefix + field.id, placeholder: field.placeholder, required: true,
           autoComplete: "off", spellCheck: false, autoCapitalize: "none",
-          className: "min-w-0 flex-1 resize-none bg-transparent py-3 text-[17px] leading-6 outline-none placeholder:text-[#8a8f8f] dark:placeholder:text-[#8e8e93]" };
+          className: "min-w-0 flex-1 resize-none bg-transparent py-3 text-lg leading-6 outline-none placeholder:text-muted-foreground" };
         const single = form.fields!.length === 1;
         return <div key={field.id} className="flex flex-col gap-1.5">
           <label htmlFor={attrs.id} className={single ? "sr-only" : secondary}>{field.label}</label>
@@ -123,7 +123,7 @@ export function CredentialForm({ id, connection, refresh, disabled = false, onPe
               : <input {...attrs} type={field.kind === "secret" ? "password" : field.kind} />}
             {field.kind !== "email" && typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function" &&
               <button type="button" aria-label={`粘贴${field.label}`} onClick={() => void paste(field.id)}
-                className="min-h-9 shrink-0 rounded-full bg-[#0264d4] px-3.5 text-[15px] font-medium text-white disabled:opacity-50 dark:bg-[#1477dc]">粘贴</button>}
+                className="min-h-9 shrink-0 rounded-full bg-[#0264d4] px-3.5 text-base font-medium text-white disabled:opacity-50 dark:bg-[#1477dc]">粘贴</button>}
           </div>
         </div>;
       })}
@@ -210,11 +210,11 @@ export function SignInForm({ id, name, connection, refresh }: Props<"sign_in"> &
     {attempt?.code ? <DeviceCode name={name} code={attempt.code} url={attempt.url} connected={state === "connected"} /> : attempt ? <>
       <a href={attempt.url} target="_blank" rel="noopener noreferrer" className={sheetAction}>{connection.label || "去登录"}</a>
       {connection.signInType === "url" ? <p role="status" className={secondary}>{state === "connected" ? "已连接" : "在打开的页面里确认后，这里会自动完成连接。"}</p> : <div className="flex flex-col items-center gap-2.5">
-        <span className="rounded-[16px] bg-white p-3"><QRCodeSVG value={attempt.url} size={180} title={`${name}登录二维码`} /></span>
+        <span className="rounded-xl bg-white p-3"><QRCodeSVG value={attempt.url} size={180} title={`${name}登录二维码`} /></span>
         <p role="status" className={secondary}>{state === "scanned" ? "已扫码，请在手机上确认。" : state === "connected" ? "已连接" : "也可以用另一台手机扫码。"}</p>
       </div>}
     </> : failure ? <div className="flex flex-col gap-[18px]">
-      <p role="alert" className={cn(secondary, "py-2 text-center text-[15px]")}>{failure}</p>
+      <p role="alert" className={cn(secondary, "py-2 text-center text-base")}>{failure}</p>
       <button type="button" onClick={retry} className={sheetAction}>重试</button>
     </div> : <Loading label="正在准备登录…" />}
   </div>;
@@ -224,11 +224,11 @@ function DeviceCode({ name, code, url, connected }: { name: string; code: string
   const [copied, setCopied] = useState(false);
   const copy = () => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => setCopied(false));
   return <div className="flex flex-col gap-[18px]">
-    <div className="flex flex-col items-center gap-2 rounded-[16px] bg-black/5 px-4 py-5 dark:bg-white/8">
+    <div className="flex flex-col items-center gap-2 rounded-xl bg-accent px-4 py-5">
       <span className={secondary}>验证码</span>
       <strong aria-label={`验证码 ${code.split("").join(" ")}`} data-testid="connector-device-code"
-        className="font-mono text-[28px] leading-9 font-semibold tracking-[0.08em] select-all wrap-anywhere">{code}</strong>
-      <button type="button" onClick={copy} className="min-h-9 rounded-full px-3.5 text-[15px] text-[#0264d4] dark:text-[#1493ff]">{copied ? "已复制" : "复制"}</button>
+        className="font-mono text-3xl leading-9 font-semibold tracking-[0.08em] select-all wrap-anywhere">{code}</strong>
+      <button type="button" onClick={copy} className="min-h-9 rounded-full px-3.5 text-base text-link">{copied ? "已复制" : "复制"}</button>
     </div>
     <a href={url} target="_blank" rel="noopener noreferrer" onClick={copy} className={sheetAction}>复制并打开登录页</a>
     <p role="status" className={secondary}>{connected ? "已连接" : `在打开的页面里粘贴验证码并确认，这里会自动连接${name}。`}</p>

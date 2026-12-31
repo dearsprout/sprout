@@ -113,3 +113,9 @@ export function computeMessageMenuPlacement({
     menuTop,
   };
 }
+
+/** The dropdown portal is outside the message container. Read the actual inline buttons at open time. */
+export function inlineActions(bar: HTMLElement | null) {
+  const shown = (action: string) => Boolean(bar?.querySelector(`[data-inline-action="${action}"] button`)?.getClientRects().length);
+  return { copy: shown("copy"), reply: shown("reply"), react: shown("react") };
+}

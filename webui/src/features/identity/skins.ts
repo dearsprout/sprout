@@ -104,13 +104,15 @@ function draw(directory: SkinDirectory, files?: SkinFiles) {
   applySkin(selectedSkin(directory), files, directory.selection.bubbleSource as BubbleSource);
 }
 
-async function accept(next: SkinDirectory) {
-  const outdated = () => state.directory !== undefined && state.directory.revision > next.revision;
-  if (outdated()) return;
+// The latest read or saved choice wins, not the higher revision: a reset or reinstalled service counts from the start again.
+let latest = 0;
+
+async function accept(next: SkinDirectory, request: number) {
+  if (request !== latest) return;
   const skin = selectedSkin(next);
   // A failed download keeps the skin that is drawn now; the next event or connection tries again.
   const files = skin && await download(skin);
-  if (outdated()) return;
+  if (request !== latest) return;
   change({ directory: next });
   draw(next, files);
   write(directoryKey, next);
@@ -118,7 +120,8 @@ async function accept(next: SkinDirectory) {
 }
 
 async function refresh() {
-  await accept(await api.skins());
+  const request = ++latest;
+  await accept(await api.skins(), request);
 }
 
 async function save(input: { skinId?: string; bubbleSource?: BubbleSource }) {
@@ -130,7 +133,8 @@ async function save(input: { skinId?: string; bubbleSource?: BubbleSource }) {
   try {
     // First the files: a skin that cannot be fetched is not selected for the other devices either.
     if (skin) await download(skin);
-    await accept(await api.selectSkin({ revision: directory.revision, ...input }));
+    const saved = await api.selectSkin({ revision: directory.revision, ...input });
+    await accept(saved, ++latest);
     if (!hasMultiplexedStreams()) notifySharedChange("skins");
   } catch (failure) {
     if (failure instanceof APIError && failure.status === 409) {
@@ -171,7 +175,7 @@ export function useSkinSync(paused: boolean) {
   useEffect(() => {
     if (paused) return;
     const again = () => { void refreshSkins(); };
-    if (hasMultiplexedStreams()) return streamSkins((revision) => { if (revision > (state.directory?.revision ?? -1)) again(); }, again);
+    if (hasMultiplexedStreams()) return streamSkins((revision) => { if (revision !== state.directory?.revision) again(); }, again);
     again();
     return refreshSharedState("skins", again);
   }, [paused]);

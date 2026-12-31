@@ -20,6 +20,7 @@ import { SettingsAppearance } from "@/features/identity/settings-appearance";
 import { SettingsSkins } from "@/features/identity/settings-skins";
 import { PermissionSettings, permissionLabels } from "@/features/permissions/permission-settings";
 import { Skills } from "@/features/skills/skills";
+import { nativeShell } from "@/lib/native-shell";
 import { changePage } from "@/lib/page-transition";
 import { useDetents } from "@/components/ui/use-detents";
 import { openIssues, repository } from "@/lib/repository";
@@ -95,7 +96,8 @@ const groups = [
   ],
 ] as const;
 
-const groupRow = "flex min-h-14 w-full items-center gap-3 border-b border-black/8 dark:border-white/12 px-0.5 py-2 text-start text-[17px] last:border-0 hover:bg-stone-50 dark:hover:bg-[#303030] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400";
+const headerControl = "absolute top-4 grid size-7 place-items-center rounded-full bg-popover text-foreground shadow-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring";
+const groupRow = "flex min-h-(--spacing-row) w-full items-center gap-3 border-b border-border px-0.5 py-2 text-start text-base last:border-0 hover:bg-muted focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
 
 const modelPages: readonly SettingsTab[] = ["serviceModels", "modelRole", "runtimes", "modelAccount", "newModelAccount"] satisfies ModelPage[];
 const isModelPage = (page: SettingsTab): page is ModelPage => modelPages.includes(page);
@@ -114,8 +116,14 @@ function slide(element: HTMLElement | null, forward: boolean) {
 }
 
 export function SettingsPages({ initial, initialConnector, desktop = false, returnFocus, openArchived, ...props }: SettingsProps) {
-  const [pages, setPages] = useState<SettingsTab[]>(() => initialConnector && initial === "connections"
-    ? ["root", "connections", "connector"] : initial === "root" ? ["root"] : ["root", initial]);
+  const [pages, setPages] = useState<SettingsTab[]>(() => {
+    if (desktop) {
+      if (initialConnector && initial === "connections") return ["connections", "connector"];
+      return initial === "root" ? ["connection"] : [initial];
+    }
+    return initialConnector && initial === "connections"
+      ? ["root", "connections", "connector"] : initial === "root" ? ["root"] : ["root", initial];
+  });
   const page = pages[pages.length - 1];
   const parentPage = pages[pages.length - 2];
   const [compact, setCompact] = useState(false);
@@ -140,9 +148,10 @@ export function SettingsPages({ initial, initialConnector, desktop = false, retu
   const detents = useDetents(desktop ? null : sheet, { rest: 1, grows: false, locked: false, close: props.close });
   const service = useServiceConnection();
   const root = page === "root";
-  // Desktop: a page of the section list closes the sheet; one opened from such a page goes back to it.
-  const section = desktop && pages.length <= 2 && page !== "skins";
+  const desktopControls = desktop || nativeShell;
   const connectorSearch = connectorView.query.trim().length > 0;
+  const inDirectory = page === "connections" && (connectorSearch || Boolean(connectorView.category));
+  const canGoBack = pages.length > 1 || inDirectory;
 
   /** iOS navigation: the new page slides over the old one, and back out again. */
   function turn(kind: "push" | "pop", update: () => void) {
@@ -204,7 +213,7 @@ export function SettingsPages({ initial, initialConnector, desktop = false, retu
     : page === "permissionInventory" && permissionCategory ? permissionLabels[permissionCategory]
     : page === "connections" ? (connectorSearch ? "搜索连接器" : connectorView.category?.title ?? titles.connections)
     : titles[page];
-  const backTitle = page === "connections" && (connectorSearch || connectorView.category)
+  const backTitle = inDirectory
     ? "返回连接器目录" : `返回${titles[parentPage ?? "root"]}`;
 
   return (
@@ -227,73 +236,72 @@ export function SettingsPages({ initial, initialConnector, desktop = false, retu
           else opener.current?.focus({ preventScroll: true });
         }}
         onEscapeKeyDown={(event) => {
-          if (root) return;
+          if (desktopControls ? !canGoBack : root) return;
           event.preventDefault();
           back();
         }}
-        className={cn("flex min-h-0 flex-col gap-0 overflow-hidden bg-[#f0f0f2] dark:bg-[#1e1e1e] p-0 text-[#101010] dark:text-[#f4f4f4]",
-          desktop ? "h-[min(600px,calc(100dvh-48px))] w-[min(800px,calc(100%-32px))] max-w-none flex-row rounded-[28px] bg-[#fcfcfc] dark:bg-[#1e1e1e]"
+        className={cn("flex min-h-0 flex-col gap-0 overflow-hidden bg-[#f0f0f2] dark:bg-[#1e1e1e] p-0 text-foreground",
+          desktop ? "h-[min(600px,calc(100dvh-48px))] w-[min(800px,calc(100%-32px))] max-w-none flex-row rounded-3xl bg-[#fcfcfc] dark:bg-[#1e1e1e]"
             : cn(detents.className, sheetContentMotion))}>
         <DialogDescription className="sr-only">管理本地服务、模型和助理偏好</DialogDescription>
         {/* Desktop: an 800×600 in-window sheet with the sections listed on the left. */}
-        {desktop && <DesktopSettingsNav current={pages[1] ?? "root"} open={(next) => setPages(next === "root" ? ["root"] : ["root", next])} />}
+        {desktop && <DesktopSettingsNav current={page} open={(next) => setPages([next])} />}
         <div className={desktop ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"}>
         <DialogHeader className={cn("relative grid shrink-0 place-items-center border-b border-transparent px-16", desktop ? "h-[60px] items-start pt-[17px]" : "grid-rows-[44px] pt-[var(--bar-inset)] pb-[9px]",
-          section && "ps-6",
+          desktop && !canGoBack && "ps-6",
           root && compact && !desktop && "border-black/6 dark:border-white/12")}>
-          {section
-            // Desktop: a 28 pt white circle 16 pt from the top and right.
-            ? <button type="button" aria-label="关闭设置" title="关闭设置" onClick={props.close}
-              className="absolute end-4 top-4 grid size-7 place-items-center rounded-full bg-white text-[#111112] shadow-[0_1px_4px_#0000001f,0_0_0_0.5px_#0000000f] hover:bg-[#f6f6f6] dark:bg-[#3a3a3c] dark:text-[#f2f2f4]">
+          {desktopControls ? <>
+            {canGoBack && <button type="button" aria-label={backTitle} title={backTitle} onClick={back}
+              className={cn(headerControl, "start-4")}>
+              <ArrowLeft aria-hidden="true" className="size-3.5 rtl:rotate-180" strokeWidth={2} />
+            </button>}
+            <button type="button" aria-label="关闭设置" title="关闭设置" onClick={props.close}
+              className={cn(headerControl, "end-4")}>
               <X aria-hidden="true" className="size-3.5" strokeWidth={2} />
             </button>
-            : root
+          </> : root
             ? <GlassIcon label="关闭设置" glyph="close" glyphSize={24} action={props.close} className="absolute end-4 bottom-[9px]" />
-            : <GlassIcon label={backTitle}
-                icon={ArrowLeft} action={back} className={cn("absolute", desktop ? "start-4 top-2" : "start-4 bottom-[9px]")} />}
+            : <GlassIcon label={backTitle} icon={ArrowLeft} action={back} className="absolute start-4 bottom-[9px]" />}
           <DialogTitle ref={title} tabIndex={-1}
-            className={cn("p-0 text-center text-[17px] leading-6 font-semibold outline-none", root && !compact && !desktop && "opacity-0",
-              desktop && "justify-self-start text-start text-[18px] leading-[26px]")}>
+            className={cn("p-0 text-center text-lg leading-6 font-semibold outline-none", root && !compact && !desktop && "opacity-0",
+              desktop && "min-w-0 max-w-full truncate justify-self-start text-start text-xl")}>
             {pageTitle}
           </DialogTitle>
         </DialogHeader>
         <div ref={scroll} onScroll={root ? (event) => setCompact(event.currentTarget.scrollTop >= 38) : undefined}
           className={cn("min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(28px,env(safe-area-inset-bottom))]", desktop ? "px-6 pt-1.5" : "px-5 pt-[11px]")}>
-          <div ref={content} className={cn("mx-auto flex flex-col", desktop ? "max-w-none gap-6" : "max-w-[540px] gap-5")}>
+          <div ref={content} data-desktop-settings={desktopControls || undefined} className={cn("mx-auto flex flex-col", desktop ? "max-w-none gap-6" : "max-w-[540px] gap-5")}>
             {root && (
-              <>
-                {!desktop && <p aria-hidden="true" className="text-[29px] leading-9 font-bold tracking-tight">设置</p>}
+              desktop ? <NativeGeneralSettings /> : <>
+                <p aria-hidden="true" className="text-3xl leading-9 font-bold tracking-tight">设置</p>
                 <div data-settings-service>
                   <ServiceConnectionSummary connection={service} model={props.models[0]} configure={() => open("connection")} />
                 </div>
-                {desktop ? <>
-                  <SettingsAppearance identity={props.identity} update={props.updateIdentity} openSkins={() => open("skins")} ready={service.status === "ready"} />
-                  <NativeGeneralSettings />
-                </> : <nav aria-label="设置分类" className="flex flex-col gap-5">
+                <nav aria-label="设置分类" className="flex flex-col gap-5">
                   {groups.map((group) => (
-                    <div key={group[0].id} className="overflow-hidden rounded-[21px] bg-white dark:bg-[#262626] px-4">
+                    <div key={group[0].id} className="overflow-hidden settings-panel settings-list rounded-2xl bg-card px-4">
                       {group.map(({ id, icon: Icon }) => (
                         <button key={id} data-settings-row={id} type="button" onClick={() => open(id)}
                           className={groupRow}>
                           <Icon aria-hidden="true" className="size-[22px] shrink-0" strokeWidth={1.65} />
                           <span className="min-w-0 flex-1 wrap-anywhere">{titles[id]}</span>
-                          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-stone-500 dark:text-[#adadad] rtl:rotate-180" strokeWidth={1.65} />
+                          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" strokeWidth={1.65} />
                         </button>
                       ))}
                       {group === groups[2] && <button type="button" onClick={openIssues} className={groupRow}>
                         <CircleAlert aria-hidden="true" className="size-[22px] shrink-0" strokeWidth={1.65} />
                         <span className="min-w-0 flex-1 wrap-anywhere">报告问题</span>
-                        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-stone-500 dark:text-[#adadad]" strokeWidth={1.65} />
+                        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.65} />
                       </button>}
                     </div>
                   ))}
-                </nav>}
+                </nav>
               </>
             )}
             {page === "files" && <NativePermissionSettings page={page} />}
             {page === "connection" && (
               <>
-                <ServiceConnectionDetails connection={service} done={back} />
+                <ServiceConnectionDetails connection={service} desktop={desktopControls} done={desktopControls ? undefined : back} />
                 <ServiceModelLinks model={props.models[0]} ready={service.status === "ready"} open={open} />
                 <ServiceUpdate ready={service.status === "ready"} />
               </>
@@ -327,16 +335,16 @@ export function SettingsPages({ initial, initialConnector, desktop = false, retu
               <button type="button" onClick={() => {
                 openingArchive.current = true;
                 openArchived();
-              }} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-[21px] bg-white px-[19px] py-2 text-start text-[17px] hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-700 dark:bg-[#262626] dark:hover:bg-[#303030] dark:focus-visible:outline-sky-400">
+              }} className="flex min-h-(--spacing-row) w-full items-center justify-between gap-3 settings-panel rounded-2xl bg-card px-[19px] py-2 text-start text-lg hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
                 <span>归档的聊天</span>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-stone-500 dark:text-[#adadad] rtl:rotate-180" strokeWidth={1.65} />
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" strokeWidth={1.65} />
               </button>
             )}
             {page === "traffic" && <AssistantResetSection ready={service.status === "ready"} />}
             {page === "support" && <HelpSettings onService={() => open("connection")} />}
-            {page === "skills" && <div className="rounded-[21px] bg-white dark:bg-[#262626] pt-3"><Skills serviceStatus={service.status} sessionID={props.session?.id} /></div>}
+            {page === "skills" && <div className="settings-panel rounded-2xl bg-card pt-3"><Skills serviceStatus={service.status} sessionID={props.session?.id} /></div>}
             {page === "browser" && <BrowserSettings ready={service.status === "ready"} />}
-            {page === "appearance" && <SettingsAppearance identity={props.identity} update={props.updateIdentity} openSkins={() => open("skins")} ready={service.status === "ready"} />}
+            {page === "appearance" && <SettingsAppearance desktop={desktop} identity={props.identity} update={props.updateIdentity} openSkins={() => open("skins")} ready={service.status === "ready"} />}
             {page === "skins" && <SettingsSkins name={props.identity.name} ready={service.status === "ready"} desktop={desktop} />}
             {page === "persona" && <AppearanceForm identity={props.identity} update={props.updateIdentity}
               personaOnly onSaved={props.close} />}
@@ -353,14 +361,14 @@ export function SettingsPages({ initial, initialConnector, desktop = false, retu
 function ModelSettings({ modelOverride, models, selectModel }: Pick<SettingsProps, "modelOverride" | "models" | "selectModel">) {
   const options = [{ value: "", label: `跟随服务默认 · ${models[0]}` }, ...models.map((id) => ({ value: `model:${id}`, label: id }))];
   return (
-    <section className="rounded-[21px] bg-white dark:bg-[#262626] p-[18px]">
-      <h2 className="mb-2 text-[16px] font-semibold">当前对话模型</h2>
-      {models.length === 0 ? <p className="text-[15px] text-stone-600 dark:text-[#adadad]">服务端尚未配置模型。</p> : (
+    <section className="settings-panel rounded-2xl bg-card p-[18px]">
+      <h2 className="mb-2 text-base font-semibold">当前对话模型</h2>
+      {models.length === 0 ? <p className="text-base text-muted-foreground">服务端尚未配置模型。</p> : (
         <RadioGroup.Root aria-label="当前对话模型" value={modelOverride ? `model:${modelOverride}` : ""}
           onValueChange={(value) => selectModel(value.slice("model:".length))} className="flex flex-col">
           {options.map(({ value, label }) => (
             <RadioGroup.Item key={value} value={value}
-              className="flex min-h-11 items-center justify-between gap-3 border-b border-black/8 dark:border-white/12 py-2 text-start text-[16px] last:border-0 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400">
+              className="flex min-h-11 items-center justify-between gap-3 border-b border-border py-2 text-start text-base last:border-0 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
               <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
               <RadioGroup.Indicator asChild><Check aria-hidden="true" className="size-5 shrink-0" /></RadioGroup.Indicator>
             </RadioGroup.Item>
@@ -371,27 +379,27 @@ function ModelSettings({ modelOverride, models, selectModel }: Pick<SettingsProp
   );
 }
 
-const helpText = "text-stone-600 dark:text-[#adadad]";
+const helpText = "text-muted-foreground";
 
 function HelpSettings({ onService }: { onService: () => void }) {
   return (
-    <article className="flex flex-col gap-5 rounded-[21px] bg-white dark:bg-[#262626] p-[18px] text-[15px] leading-6">
+    <article className="flex flex-col gap-5 settings-panel rounded-2xl bg-card p-[18px] text-base leading-6">
       <section className="flex flex-col gap-2">
-        <h2 className="text-[16px] font-semibold">安装和更新</h2>
+        <h2 className="text-base font-semibold">安装和更新</h2>
         <p className={helpText}>Sprout 服务可以装在 Apple 芯片的 Mac 或 x86_64 的 Linux 电脑上。更新时，在「服务配置」里检查，或在这台电脑上运行 <code>sprout update</code>。</p>
         <Button asChild variant="secondary" className="self-start"><a href={`${repository}#readme`} target="_blank" rel="noopener noreferrer">查看安装说明</a></Button>
       </section>
       <section className="flex flex-col gap-2">
-        <h2 className="text-[16px] font-semibold">开始使用</h2>
+        <h2 className="text-base font-semibold">开始使用</h2>
         <p className={helpText}>打开「服务配置」里的「模型配置」，添加模型提供商，就可以开始对话。</p>
         <Button type="button" variant="secondary" className="self-start" data-settings-row="connection" onClick={onService}>打开服务配置</Button>
       </section>
       <section className="flex flex-col gap-2">
-        <h2 className="text-[16px] font-semibold">连接手机</h2>
+        <h2 className="text-base font-semibold">连接手机</h2>
         <p className={helpText}>让手机和运行服务的电脑连接同一个可信局域网。把 <code>config.yaml</code> 里的 <code>listen</code> 设为电脑的局域网地址和端口，例如 <code>192.168.1.10:8780</code>，运行 <code>sprout restart</code>，再在手机上填写这个地址。</p>
       </section>
       <section className="flex flex-col gap-2">
-        <h2 className="text-[16px] font-semibold">排查问题</h2>
+        <h2 className="text-base font-semibold">排查问题</h2>
         <p className={helpText}>在运行服务的电脑上执行以下命令：</p>
         <ul className={cn("flex flex-col gap-1", helpText)}>
           <li><code>sprout status</code>：查看服务是否在运行</li>
@@ -407,7 +415,7 @@ function HelpSettings({ onService }: { onService: () => void }) {
 
 function SettingsNotice({ children }: { children: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-[21px] bg-white dark:bg-[#262626] p-[18px] text-[15px] leading-6 text-stone-600 dark:text-[#adadad]">
+    <div className="flex items-start gap-3 settings-panel rounded-2xl bg-card p-[18px] text-base leading-6 text-muted-foreground">
       <p className="min-w-0 wrap-anywhere">{children}</p>
     </div>
   );

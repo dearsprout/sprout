@@ -20,5 +20,5 @@ func NewEdition(at time.Time, zone string) (feeddata.Edition, error) {
 	case h >= 12:
 		part = "afternoon"
 	}
-	return feeddata.Edition{Daypart: part, ReadingDay: local.Format(time.DateOnly), TimeZone: zone, UTCOffset: local.Format("-07:00"), Weekday: local.Weekday().String(), At: at.UTC()}, nil
+	return feeddata.Edition{LocalTime: local.Format("15:04"), Daypart: part, ReadingDay: local.Format(time.DateOnly), TimeZone: zone, UTCOffset: local.Format("-07:00"), Weekday: local.Weekday().String(), At: at.UTC()}, nil
 }

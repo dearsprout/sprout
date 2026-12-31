@@ -11,9 +11,9 @@ export const assistantRenamePrompt = "给你改个名字，叫";
 export const assistantAvatarPrompt = "把助理形象改成";
 
 /** The desktop 助理形象选项: 225 pt wide, 36 pt rows, a 14 pt icon 13.5 pt in and the label at 39 pt. */
-const desktopRow = "flex h-9 cursor-default items-center gap-[10.5px] rounded-[10px] ps-[13px] pe-3 text-[14px] leading-5 outline-hidden data-highlighted:bg-black/5 dark:data-highlighted:bg-white/10 data-disabled:text-[#797d7d] dark:data-disabled:text-[#adadad]";
+const desktopRow = "flex h-9 cursor-default items-center gap-[10.5px] rounded-lg ps-[13px] pe-3 text-base leading-5 outline-hidden data-highlighted:bg-accent data-disabled:text-muted-foreground";
 
-const row = "flex h-12 cursor-default items-center gap-3 rounded-[16px] px-3 text-[15px] outline-hidden data-highlighted:bg-black/5 dark:data-highlighted:bg-white/9 data-disabled:text-[#797d7d] dark:data-disabled:text-[#adadad]";
+const row = "flex h-12 cursor-default items-center gap-3 rounded-xl px-3 text-base outline-hidden data-highlighted:bg-black/5 dark:data-highlighted:bg-white/9 data-disabled:text-muted-foreground";
 
 export function AppearanceMenu({ chooseAvatar, editName, container, className, desktop = false }: {
   chooseAvatar: () => void;
@@ -51,8 +51,8 @@ export function AppearanceMenu({ chooseAvatar, editName, container, className, d
             setOpen((previous) => !previous);
           }}
           className={cn(desktop
-            ? "h-8 w-[33px] bg-white text-[#111112] shadow-[0_2px_8px_#11111214] dark:bg-[#262626] dark:text-[#f4f4f4]"
-            : "size-8 bg-white/85 dark:bg-[#262626]/85 text-[#101010] dark:text-[#f4f4f4]", className)}>
+            ? "h-8 w-[33px] bg-card text-foreground shadow-sm"
+            : "size-8 bg-card/85 text-foreground", className)}>
           {desktop ? <DesktopIcon name="pencil" size={13} /> : <Glyph name="edit" size={18} />}
         </Button>
       </DropdownMenu.Trigger>
@@ -60,8 +60,8 @@ export function AppearanceMenu({ chooseAvatar, editName, container, className, d
         <DropdownMenu.Content sideOffset={7} collisionPadding={12} aria-label="编辑助理"
           onCloseAutoFocus={(event) => { if (navigate.current) event.preventDefault(); }}
           className={desktop
-            ? "z-50 w-[225px] rounded-[16px] border border-black/5 bg-white p-1.5 text-[#111112] shadow-[0_4px_12px_#1111121f,0_6px_24px_#11111214] motion-safe:animate-[sprout-menu-in_150ms_cubic-bezier(.15,1,.4,1)] dark:border-white/10 dark:bg-[#2a2a2c] dark:text-[#f4f4f4]"
-            : "sprout-menu z-50 w-56 rounded-[22px] border border-black/10 dark:border-white/14 bg-white/95 dark:bg-[#262626]/95 p-1.5 text-[#101010] dark:text-[#f4f4f4] shadow-xl backdrop-blur-lg"}>
+            ? "z-50 w-[225px] rounded-xl border border-black/5 bg-popover p-1.5 text-foreground shadow-lg motion-safe:animate-[sprout-menu-in_150ms_cubic-bezier(.15,1,.4,1)] dark:border-white/10"
+            : "sprout-menu z-50 w-56 rounded-2xl border border-black/10 dark:border-white/14 bg-card/95 p-1.5 text-foreground shadow-xl backdrop-blur-lg"}>
           <DropdownMenu.Item className={desktop ? desktopRow : row} onSelect={() => select(chooseAvatar)}>
             {desktop ? <DesktopIcon name="assistant" size={15.5} /> : <AssistantGlyph aria-hidden="true" className="size-5" strokeWidth={1.8} />} 更换助理形象
           </DropdownMenu.Item>

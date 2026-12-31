@@ -1,1 +1,1 @@
-查看岗位（标明单独设置还是跟随哪个岗位）、账号、运行时和安装进度。指定 role 返回该岗位的候选模型，有 next_offset 时用 offset 翻页。p 编号和 local_qwen_asr 用作 provider，r 编号用作 runtime。
+查看岗位（标明单独设置还是跟随哪个岗位）、账号、运行时和安装进度。指定 role 返回该岗位的候选模型，有 next_offset 时用 offset 翻页。p 编号和 local_qwen_asr 用作 provider，r 编号用作 runtime。 候选为空时查看该岗位的 empty_reason，区分当前模型可用性和可选来源。没有调用 setup.set_model 时说明未执行切换，不推断模型不受支持。

@@ -428,9 +428,9 @@ export function BrowserRunDetails({ run, task, loadError, update, refresh, close
           <Input id={`${formID}-url`} type="text" inputMode="url" enterKeyHint="go" autoCapitalize="none" autoComplete="off" spellCheck={false}
             placeholder="输入网址" value={address} onFocus={() => { setAddressFocused(true); if (url === undefined && location) setURL(location.href); }}
             onBlur={() => { setAddressFocused(false); if (url === location?.href) setURL(undefined); }} onChange={(event) => setURL(event.target.value)} disabled={busy || !allowed("navigate")}
-            className="h-11 min-w-0 flex-1 rounded-[12px] border-transparent bg-white/14 px-3.5 text-[17px] text-white placeholder:text-white/55 dark:bg-white/14" />
+            className="h-11 min-w-0 flex-1 rounded-xl border-transparent bg-white/14 px-3.5 text-lg text-white placeholder:text-white/55 dark:bg-white/14" />
           {addressFocused || url !== undefined || !run.allowedActions.includes("reload")
-            ? <Button type="submit" size="icon-lg" variant="ghost" aria-label="打开网址" title="打开网址" className="rounded-[11px] bg-white/14 text-white hover:bg-white/20 hover:text-white"
+            ? <Button type="submit" size="icon-lg" variant="ghost" aria-label="打开网址" title="打开网址" className="rounded-xl bg-white/14 text-white hover:bg-white/20 hover:text-white"
               disabled={busy || !allowed("navigate") || !url?.trim()}><ArrowRight aria-hidden="true" className="size-5!" /></Button>
             : <Button type="button" aria-label="重新载入网页" title="重新载入网页" variant="ghost" size="icon-lg"
               className="w-8 rounded-full text-white hover:bg-white/20 hover:text-white" disabled={busy || !allowed("reload")} onClick={() => void act({ kind: "reload" })}>
@@ -444,17 +444,17 @@ export function BrowserRunDetails({ run, task, loadError, update, refresh, close
           {!onDevice && run.controller === "assistant" && run.status !== "closed" && run.status !== "failed" && run.status !== "interrupted" && (
             <div data-viewer-controls style={{ opacity: hidden ? 0 : 1, pointerEvents: hidden ? "none" : undefined }} className={cloud ? "absolute inset-x-3.5 top-3.5 z-10 flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-full border border-white/16 bg-[#292929] ps-3 pe-2 text-white" : "flex min-w-0 items-center justify-between gap-3 rounded-xl bg-white/6 px-3 py-1.5 text-white"}>
               <span className="flex min-w-0 items-center gap-2 text-sm font-medium">{cloud && <AssistantPortrait className="size-7" />}{run.status === "waiting_for_user" ? "助理请求你接管浏览器" : workCompleted ? "助理已完成" : "助理正在操作"}</span>
-              {run.allowedActions.includes("takeover") && <Button type="button" size="sm" className={cloud ? "h-[34px] rounded-full bg-[#158bed] px-4 text-[15px] font-semibold text-white hover:bg-[#299bf7] dark:bg-[#158bed] dark:text-white" : "rounded-lg bg-emerald-200 text-emerald-950 hover:bg-emerald-100 dark:bg-emerald-200 dark:text-emerald-950"}
+              {run.allowedActions.includes("takeover") && <Button type="button" size="sm" className={cloud ? "h-[34px] rounded-full bg-[#158bed] px-4 text-base font-semibold text-white hover:bg-[#299bf7] dark:bg-[#158bed] dark:text-white" : "rounded-lg bg-emerald-200 text-emerald-950 hover:bg-emerald-100 dark:bg-emerald-200 dark:text-emerald-950"}
                 disabled={busy || !allowed("takeover")} onClick={() => void act({ kind: "takeover" })}>接管</Button>}
             </div>
           )}
           {cloud && (pendingAction === "takeover" || pendingAction === "return") && <div role="status" aria-label={heading} className="absolute inset-0 z-20 grid place-items-center bg-black/25">
             <LoaderCircle aria-hidden="true" className="size-7 text-white motion-safe:animate-spin" /></div>}
-          {pending && !cloud && <p role="status" className="flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
+          {pending && !cloud && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
             {pendingAction === "takeover" ? "正在等待浏览器安全移交控制权…" : pendingAction === "return" ? "正在恢复助理控制…" : pendingAction === "stop" || pendingAction === "stop_task" ? "正在停止助理任务…" : "正在处理浏览器操作…"}
           </p>}
-          {run.reason && !(cloud && ended && keepPreview) && <p className="text-sm wrap-anywhere text-stone-600 dark:text-stone-300">{browserReasonText(run.reason)}</p>}
+          {run.reason && !(cloud && ended && keepPreview) && <p className="text-sm wrap-anywhere text-muted-foreground">{browserReasonText(run.reason)}</p>}
           {shareStatus && <p role="status" className="text-sm">{shareStatus}</p>}
           {shareField && location && <Input aria-label="网页链接" value={location.href} readOnly onFocus={(event) => event.currentTarget.select()} />}
           {(loadError || error || review) && <Failure message={loadError || error || conflictLabels.outcome_unknown} />}
@@ -474,7 +474,7 @@ export function BrowserRunDetails({ run, task, loadError, update, refresh, close
             canPaste={ownsWindow && !review && fresh && run.allowedActions.includes("clipboard_paste")}
             onRun={update} onStreamNotice={receiveStreamNotice}
             canClick={allowed("pointer_click")} canScroll={allowed("scroll")} onInput={(input) => void act(input)}
-            setBusy={changePreviewBusy} setReady={setPreviewReady} setKeys={setPageKeys} refreshRun={refresh} /> : !loadError && <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl bg-white px-5 text-center text-stone-600 dark:bg-[#262626] dark:text-stone-300">
+            setBusy={changePreviewBusy} setReady={setPreviewReady} setKeys={setPageKeys} refreshRun={refresh} /> : !loadError && <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl bg-card px-5 text-center text-muted-foreground">
             {run.status === "starting" || run.status === "running" ? <LoaderCircle aria-hidden="true" className="size-6 motion-safe:animate-spin" /> : <Globe aria-hidden="true" className="size-6" />}
             <p role="status">{run.status === "starting" ? "正在启动浏览器…" : onDevice && run.availability
               ? run.availability === "offline" ? "设备已离线" : run.deviceLease === "active" ? "助理已获得此设备网页的操作授权" : "请在 iOS 设备上打开窗口"
@@ -491,19 +491,19 @@ export function BrowserRunDetails({ run, task, loadError, update, refresh, close
                   disabled={busy || !allowed("observe")} onClick={() => void act({ kind: "observe" })}>观察页面</Button>}
                 {ownsWindow && (run.allowedActions.includes("navigate") || page) && (
                   <div className="flex min-w-0 flex-col gap-3">
-                    {!page && <p className="text-sm text-stone-600 dark:text-stone-300">先观察页面即可操作页面元素。</p>}
+                    {!page && <p className="text-sm text-muted-foreground">先观察页面即可操作页面元素。</p>}
                     {page && (
                       <div className="flex min-w-0 flex-col gap-3">
                         {page.text && <details className="rounded-xl border p-2.5 text-sm">
                           <summary className="cursor-pointer">页面文字</summary>
-                          <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-anywhere text-stone-600 dark:text-stone-300">{page.text}</p>
+                          <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-anywhere text-muted-foreground">{page.text}</p>
                         </details>}
-                        {page.truncated && <p className="text-xs text-stone-600 dark:text-stone-300">页面内容或元素已截断。</p>}
+                        {page.truncated && <p className="text-xs text-muted-foreground">页面内容或元素已截断。</p>}
                         {elements.length > 0 ? <form className="flex min-w-0 flex-col gap-2" onSubmit={submitText}>
                           <FieldGroup className="gap-2">
                             <Field>
                               <FieldLabel htmlFor={`${formID}-element`}>页面元素</FieldLabel>
-                              <select id={`${formID}-element`} className="h-9 min-w-0 rounded-lg border bg-white px-2 text-sm focus-visible:outline-2 dark:bg-[#262626]"
+                              <select id={`${formID}-element`} className="h-9 min-w-0 rounded-lg border bg-card px-2 text-sm focus-visible:outline-2"
                                 value={target?.ref ?? ""} onChange={(event) => { setRef(event.target.value); setText(""); }}>
                                 <option value="">选择元素</option>
                                 {elements.map((element) => <option key={element.ref} value={element.ref}>{element.name || element.role} · {element.role} ({element.ref})</option>)}
@@ -519,7 +519,7 @@ export function BrowserRunDetails({ run, task, loadError, update, refresh, close
                               onClick={() => { if (target) void act({ kind: "click", ref: target.ref }); }}>点击元素</Button>}
                             {run.allowedActions.includes("type") && <Button type="submit" variant="outline" size="sm" disabled={busy || !allowed("type") || !editable || !text.trim()}>输入文本</Button>}
                           </div>
-                        </form> : <p className="text-sm text-stone-600 dark:text-stone-300">此页面没有可操作元素。</p>}
+                        </form> : <p className="text-sm text-muted-foreground">此页面没有可操作元素。</p>}
                       </div>
                     )}
                   </div>
@@ -531,7 +531,7 @@ export function BrowserRunDetails({ run, task, loadError, update, refresh, close
 
       {canStopWork && <footer data-viewer-controls style={{ opacity: hidden ? 0 : 1, pointerEvents: hidden ? "none" : undefined }} className={`shrink-0 px-3 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] ${cloud ? "bg-[#070708]" : "border-t border-white/10 bg-[#182322]"}`}>
         <Button type="button" disabled={busy} onClick={() => setConfirm("stop")}
-          className={cloud ? "mx-auto flex h-11 w-full rounded-full border-white/16 bg-[#242426] text-[17px] text-white hover:bg-[#38383a] dark:bg-[#28282a] dark:text-white" : "mx-auto flex h-10 w-full max-w-lg rounded-xl bg-white/10 text-white hover:bg-white/16 dark:bg-white/10 dark:text-white dark:hover:bg-white/16"}>停止任务</Button>
+          className={cloud ? "mx-auto flex h-11 w-full rounded-full border-white/16 bg-[#242426] text-lg text-white hover:bg-[#38383a] dark:bg-[#28282a] dark:text-white" : "mx-auto flex h-10 w-full max-w-lg rounded-xl bg-white/10 text-white hover:bg-white/16 dark:bg-white/10 dark:text-white dark:hover:bg-white/16"}>停止任务</Button>
       </footer>}
       {confirm && <ConfirmSheet theme="dark" title={confirm === "stop" ? "停止这个任务？" : "关闭这个浏览器窗口？"}
         message={confirm === "stop" ? "会停止发起此窗口的任务。已经执行的操作可能保留。" : "关闭后会结束当前浏览器窗口。"}
@@ -883,7 +883,7 @@ function BrowserPreview({ sessionID, runID, viewerID, requestKey, canPreview, st
 
   return (
     <figure className={`flex min-w-0 flex-1 flex-col ${cloud ? "gap-0" : "gap-2"}`}>
-      <div ref={area} className={`flex min-h-28 flex-1 items-center justify-center overflow-hidden ${cloud ? "bg-[#070708]" : "rounded-[18px] border border-white/10 bg-[#101616]"}`}>
+      <div ref={area} className={`flex min-h-28 flex-1 items-center justify-center overflow-hidden ${cloud ? "bg-[#070708]" : "rounded-2xl border border-white/10 bg-[#101616]"}`}>
         {imageURL ? <img ref={frame} src={imageURL} alt="当前浏览器窗口截图" draggable={false}
           data-interactive={Boolean(frameId)}
           onMouseDown={(event) => { if (focusedControl && directKeyboard.open) event.preventDefault(); }}

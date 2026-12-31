@@ -18,7 +18,7 @@ import { term } from "@/lib/skin-theme";
 
 const unavailable = () => `暂时无法读取动态${term.app}，请重试。`;
 /** Notices float over the page under the top bar, as iOS shows them (a glass capsule). */
-const floatingNotice = cn(glassSurface, "pointer-events-auto relative z-10 flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-[22px] px-4 py-2.5 text-[13px]");
+const floatingNotice = cn(glassSurface, "pointer-events-auto relative z-10 flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl px-4 py-2.5 text-sm");
 const viewTimeout = 12_000;
 const callTimeout = 14_000;
 /** An action may search, ask a model or draw a picture; the service ends it after 180 seconds. */
@@ -94,7 +94,7 @@ export function DynamicApp({ initial }: { initial: DynamicPublication }) {
 
   const content = <>
     {newVersion && <div className={floatingNotice}>
-      <p role="status" className="text-center text-stone-600 dark:text-[#adadad]">{view ? `${term.app}有新版。当前草稿仍在此页，打开新版会重新载入页面。` : `${term.app}有可用的新版本。`}</p>
+      <p role="status" className="text-center text-muted-foreground">{view ? `${term.app}有新版。当前草稿仍在此页，打开新版会重新载入页面。` : `${term.app}有可用的新版本。`}</p>
       <button type="button" className="font-semibold disabled:opacity-50" disabled={reading} onClick={() => void load(undefined, view?.publication.version)}>打开新版</button>
     </div>}
     {reading && (view ? <div className="relative z-10 flex justify-center">
@@ -319,7 +319,7 @@ function AppFrame({ view, changed, insets, retry }: {
   </div>;
 
   return <>
-    {disconnected && <p role="status" className={cn(floatingNotice, "text-stone-600 dark:text-[#adadad]")}>
+    {disconnected && <p role="status" className={cn(floatingNotice, "text-muted-foreground")}>
       实时连接已断开。重连后将更新当前页面。
     </p>}
     <div aria-busy={!revealed} className="pointer-events-auto absolute inset-0 min-w-0">

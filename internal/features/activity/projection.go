@@ -129,9 +129,10 @@ func Project(s data.Snapshot) data.Projection {
 	sort.SliceStable(view.Steps, func(i, j int) bool { return before(view.Steps[i].CreatedAt, view.Steps[j].CreatedAt) })
 	th := data.Thread{ID: root.ID, Icon: "task_running", CreatedAt: root.Created, Status: "running"}
 	var subject, latestTitle string
+	var commandSubject bool
 	for _, step := range view.Steps {
 		if step.SectionOrder == 0 && subject == "" && !strings.HasPrefix(step.Title, "加载工具 ") {
-			subject = step.Title
+			subject, commandSubject = step.Title, step.IsCommand
 		}
 		latestTitle = step.Title
 		// Receipts can reach the projection before an executor starts, or
@@ -147,7 +148,7 @@ func Project(s data.Snapshot) data.Projection {
 		}
 	}
 	th.Name = first(short(view.Request, 42), subject, latestTitle, "助理任务")
-	if subject == "运行本机命令" {
+	if commandSubject {
 		th.Name = subject
 	}
 	th.StatusTitle = first(latestTitle, "正在准备")

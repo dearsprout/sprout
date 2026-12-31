@@ -24,15 +24,15 @@ export type ConnectorDirectoryView = { query: string; category?: ConnectorCatego
 type ReadResult<T> = { data: T } | { error: unknown };
 
 // iOS `SettingsCard` and its rows: a white 21 pt card, 54 pt rows, a hairline that starts at the text.
-const card = "overflow-hidden rounded-[21px] bg-white dark:bg-[#262626]";
-const focusInset = "outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400";
-const actionRow = `flex min-h-[54px] w-full items-center px-[18px] py-2.5 text-start text-[17px] wrap-anywhere active:opacity-50 disabled:text-[#676c6c] dark:disabled:text-[#adadad] ${focusInset}`;
-const accentText = "text-[#0264d4] dark:text-[#1493ff]";
-const dangerText = "text-[#c02038] dark:text-[#ff5a66]";
-const secondaryText = "text-[#676c6c] dark:text-[#adadad]";
-const noticeText = "text-[#c93400] dark:text-[#ff9f0a]";
-const footnote = "text-[13px] leading-[18px]";
-const tabClass = `min-h-9 min-w-0 rounded-full px-3 text-[15px] font-semibold ${focusInset} data-[state=active]:bg-[#ececec] dark:data-[state=active]:bg-[#3b3b3b]`;
+const card = "connector-list overflow-hidden settings-panel rounded-2xl bg-card";
+const focusInset = "outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-ring";
+const actionRow = `flex min-h-[54px] w-full items-center px-[18px] py-2.5 text-start text-lg wrap-anywhere active:opacity-50 disabled:text-muted-foreground ${focusInset}`;
+const accentText = "text-link";
+const dangerText = "text-destructive";
+const secondaryText = "text-muted-foreground";
+const noticeText = "text-warning";
+const footnote = "text-sm";
+const tabClass = `connector-tab min-h-9 min-w-0 rounded-full px-3 text-base font-semibold ${focusInset} data-[state=active]:bg-secondary`;
 
 function useRefresh(serviceStatus: ServiceStatus, streamConnected?: boolean) {
   const [read, setRead] = useState({ revision: 0, recovered: false });
@@ -162,7 +162,7 @@ export function ConnectorSettings({ serviceStatus, streamConnected, tab, selectT
         <Search aria-hidden="true" className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input ref={searchInput} type="search" aria-label="搜索连接器" placeholder="搜索连接器" value={query}
           data-testid="connector-search" onChange={(event) => onChangeView({ ...view, query: event.currentTarget.value })}
-          className="min-h-11 rounded-full border-transparent bg-white ps-10 pe-11 text-[17px] dark:bg-[#262626] [&::-webkit-search-cancel-button]:hidden" />
+          className="connector-search min-h-11 rounded-full border-transparent bg-card ps-10 pe-11 text-lg [&::-webkit-search-cancel-button]:hidden" />
         {query && (
           <Button type="button" size="icon-xs" variant="quiet" aria-label="清空搜索" data-testid="connector-search-clear"
             className="absolute end-2 top-1/2 -translate-y-1/2" onClick={() => { onChangeView({ ...view, query: "" }); searchInput.current?.focus(); }}>
@@ -172,7 +172,7 @@ export function ConnectorSettings({ serviceStatus, streamConnected, tab, selectT
       </div>
       <Tabs.Root value={tab} onValueChange={(value) => selectTab(value === "authorized" ? "authorized" : "catalog")} className="flex flex-col gap-4">
         {inDirectory && (
-          <Tabs.List aria-label="连接器状态" data-testid="connector-segments" className="grid grid-cols-2 gap-0.5 rounded-full bg-white p-[3px] dark:bg-[#262626]">
+          <Tabs.List aria-label="连接器状态" data-testid="connector-segments" className="connector-tabs grid grid-cols-2 gap-0.5 rounded-full bg-card p-[3px]">
             <Tabs.Trigger value="catalog" className={tabClass}>可连接</Tabs.Trigger>
             <Tabs.Trigger value="authorized" className={tabClass}>已连接</Tabs.Trigger>
           </Tabs.List>
@@ -260,7 +260,7 @@ function ConnectorDirectory({ revision, term, tab, category, openCategory, retry
       {Array.from(categories.values(), ({ category, items }) => (
         <DirectorySection key={category.id} title={category.title} testID="connector-category" id={category.id}
           all={items.length > 5 && <button type="button" data-connector-category-open={category.id} aria-label={`查看全部${category.title}连接器`}
-            onClick={() => openCategory(category)} className={cn("flex items-center gap-1 rounded-lg pe-3 text-[15px]", secondaryText, focusInset)}>
+            onClick={() => openCategory(category)} className={cn("flex items-center gap-1 rounded-lg pe-3 text-base", secondaryText, focusInset)}>
             查看全部<ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
           </button>}>
           <ConnectorList connectors={items.slice(0, 5)} {...actions} />
@@ -272,13 +272,13 @@ function ConnectorDirectory({ revision, term, tab, category, openCategory, retry
 }
 
 function Empty({ children, testID }: { children: ReactNode; testID?: string }) {
-  return <p role="status" data-testid={testID} className={cn("wrap-anywhere px-4 pt-[18px] text-center text-[15px] leading-5", secondaryText)}>{children}</p>;
+  return <p role="status" data-testid={testID} className={cn("wrap-anywhere px-4 pt-[18px] text-center text-base leading-5", secondaryText)}>{children}</p>;
 }
 
 function DirectorySection({ title, all, id, testID, children }: { title: string; all?: ReactNode; id?: string; testID?: string; children: ReactNode }) {
   return <section aria-label={title} data-testid={testID} data-category-id={id} className="flex flex-col gap-2.5">
     <div className="flex min-w-0 items-center justify-between gap-2 ps-3">
-      <h2 className="min-w-0 wrap-anywhere text-[17px] leading-[22px] font-semibold">{title}</h2>
+      <h2 className="min-w-0 wrap-anywhere text-lg font-semibold">{title}</h2>
       {all}
     </div>
     {children}
@@ -293,14 +293,14 @@ function ConnectorList({ connectors, connecting, open, featured = false }: Direc
         className={cn("flex w-full items-center gap-3 px-3.5 py-2 text-start active:opacity-50", focusInset, featured ? "min-h-[82px]" : "min-h-14")}>
         {!featured && <ConnectorMark connector={connector} size={32} />}
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <span className="text-[17px] leading-[22px] wrap-anywhere">{connector.name}</span>
+          <span className="text-lg wrap-anywhere">{connector.name}</span>
           {featured && connector.description && <span className={cn(footnote, secondaryText, "wrap-anywhere")}>{connector.description}</span>}
           <ConnectorNotices connector={connector} />
         </span>
         {connecting === connector.id ? <><Spinner className={secondaryText} /><span className="sr-only">正在连接</span></>
           : featured ? <ConnectorMark connector={connector} size={56} />
-          : offersConnection(connector) ? <span className={cn("shrink-0 text-[17px]", accentText)}>{connector.needsReauth ? "重新连接" : "连接"}</span>
-          : <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#b0b3b4] rtl:rotate-180 dark:text-[#6b6b6e]" />}
+          : offersConnection(connector) ? <span className={cn("shrink-0 text-lg", accentText)}>{connector.needsReauth ? "重新连接" : "连接"}</span>
+          : <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />}
       </button>
     </li>)}
   </ul>;
@@ -605,9 +605,9 @@ function ConnectorDetailSnapshot({ id, revision, preferred, select, clearPrefere
 
   return (
     <>
-      <section className={cn("flex flex-col items-center gap-1.5 text-center text-[15px] leading-5", secondaryText)}>
+      <section className={cn("flex flex-col items-center gap-1.5 text-center text-base leading-5", secondaryText)}>
         <span className="mb-2"><ConnectorMark connector={connector} size={56} /></span>
-        <h2 className="text-[22px] leading-7 font-bold wrap-anywhere text-[#101010] dark:text-[#f4f4f4]">{connector.name}</h2>
+        <h2 className="text-2xl leading-7 font-bold wrap-anywhere text-foreground">{connector.name}</h2>
         {connector.description && <p className="wrap-anywhere">{connector.description}</p>}
         <ConnectorNotices connector={connector} needsReauth={needsReauth} unavailable={unavailableLabel} />
         {connector.managementKind === "policy_only" && <p className={footnote}>此连接器使用当前实例的权限。</p>}
@@ -631,7 +631,7 @@ function ConnectorDetailSnapshot({ id, revision, preferred, select, clearPrefere
         adding={oauth.opening === "add_account"} addDisabled={buttonsDisabled}
         add={canAddAccount ? () => void oauth.open("add_account", (signal) => api.connectorAddAccount(connector.id, signal)) : undefined} />}
       {connectsInApp(connector) || selectionMissing ? <>
-        {selectionMissing && <p className={cn("text-[15px] leading-5", secondaryText)}>请选择账号查看授权。</p>}
+        {selectionMissing && <p className={cn("text-base leading-5", secondaryText)}>请选择账号查看授权。</p>}
         <PermissionList methods={[]} methodPolicy={methodPolicy} />
       </> : connector.methods.length > 0 || methodPolicy ? (
         <ConnectorPermissions key={account?.id} connector={connector} accountID={account?.id} retry={retry} canRecover={canRecover} recover={recover}
@@ -680,14 +680,14 @@ function AccountList({ accounts, selected, select, disabled, add, adding, addDis
   adding: boolean;
   addDisabled: boolean;
 }) {
-  const row = cn("flex min-h-[62px] w-full items-center gap-3 px-[18px] py-2.5 text-start text-[17px] active:opacity-50", focusInset);
-  const circle = "grid size-[42px] shrink-0 place-items-center rounded-full bg-[#ececec] dark:bg-[#3b3b3b]";
+  const row = cn("flex min-h-[62px] w-full items-center gap-3 px-[18px] py-2.5 text-start text-lg active:opacity-50", focusInset);
+  const circle = "grid size-[42px] shrink-0 place-items-center rounded-full bg-secondary";
   return <div role="group" aria-label="账号" className={card}>
     {accounts.map((account, index) => <Fragment key={account.id}>
       {index > 0 && <Divider inset={72} />}
       <button type="button" disabled={disabled} aria-pressed={account.id === selected?.id} data-testid={`connector-account-${account.id}`}
         onClick={() => { if (account.id !== selected?.id) select(account.id); }} className={row}>
-        <span aria-hidden="true" className={cn(circle, "text-[15px] font-medium", secondaryText)}>{account.name.charAt(0).toUpperCase()}</span>
+        <span aria-hidden="true" className={cn(circle, "text-base font-medium", secondaryText)}>{account.name.charAt(0).toUpperCase()}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="wrap-anywhere">{account.name}</span>
           {account.isDefault && <span className={cn(footnote, secondaryText)}>默认</span>}
@@ -759,7 +759,7 @@ function ConnectorPermissions({ connector, accountID, retry, canRecover, recover
 }
 
 const authorizationLabels = { granted: "已授权", missing: "缺少权限", unknown: "权限未知" } as const;
-const authorizationColors = { granted: "text-[#248a3d] dark:text-[#30d158]", missing: noticeText, unknown: secondaryText } as const;
+const authorizationColors = { granted: "text-success", missing: noticeText, unknown: secondaryText } as const;
 
 type PermissionRow = { key: string; name: string; method?: ConnectorMethod; rule?: ConnectorMethodPermission };
 
@@ -783,7 +783,7 @@ function PermissionList({ methods, scopes, grant, methodPolicy, loading = false,
           {index > 0 && <Divider />}
           <div className="flex min-h-[54px] min-w-0 flex-col justify-center gap-1.5 px-[18px] py-1.5">
             {rule && methodPolicy ? <MethodPermissionControl method={rule} title={name} policy={methodPolicy} />
-              : <span className="text-[17px] leading-[22px] wrap-anywhere">{name}</span>}
+              : <span className="text-lg wrap-anywhere">{name}</span>}
             {scope && <span className={cn(footnote, authorizationColors[scope.status])}>{authorizationLabels[scope.status]}</span>}
             {method && scopes && required.length > 0 && <span className={cn(footnote, secondaryText, "wrap-anywhere")}>所需权限：{required.join("、")}</span>}
             {granted.length > 0 && <span className={cn(footnote, secondaryText, "wrap-anywhere")}>已授权权限：{granted.join("、")}</span>}
@@ -816,7 +816,7 @@ function PermissionList({ methods, scopes, grant, methodPolicy, loading = false,
 
 function LoadNotice({ message, retry }: { message: string; retry: () => void }) {
   return <div className="flex items-center justify-between gap-3">
-    <p role="alert" className={cn("min-w-0 text-[15px] leading-5", secondaryText)}>{message}</p>
+    <p role="alert" className={cn("min-w-0 text-base leading-5", secondaryText)}>{message}</p>
     <Button type="button" variant="secondary" size="sm" className="rounded-full" onClick={retry}>重试</Button>
   </div>;
 }
@@ -827,18 +827,18 @@ function MethodPermissionControl({ method, title, policy }: {
   policy: MethodPermissionView;
 }) {
   const options = Array.from(new Set(method.modeOptions.filter(isMethodMode)));
-  const row = "flex min-h-[42px] w-full items-center gap-2 text-start text-[17px] leading-[22px]";
+  const row = "flex min-h-[42px] w-full items-center gap-2 text-start text-lg";
   const label = <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>;
   const mode = <span className={cn("shrink-0", secondaryText)}>{methodModeLabels[method.mode]}{method.restricted && " · 受限"}</span>;
   if (!policy.editable || method.restricted || !options.some((option) => option !== method.mode)) return <div className={row}>{label}{mode}</div>;
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger disabled={policy.locked} aria-label={`${title}：${methodModeLabels[method.mode]}`} data-testid={`connector-method-permission-${method.key}`}
-      className={cn(row, "rounded-lg outline-offset-4 focus-visible:outline-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-400")}>
+      className={cn(row, "rounded-lg outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring")}>
       {label}{mode}<ChevronsUpDown aria-hidden="true" className={cn("size-4 shrink-0", secondaryText)} />
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content align="end" sideOffset={4}
-        className="sprout-menu z-50 min-w-44 rounded-[22px] border border-black/8 bg-white/95 p-1.5 text-[17px] text-[#101010] shadow-[0_5px_24px_#00000022] backdrop-blur-[24px] dark:border-white/12 dark:bg-[#2c2c2e]/95 dark:text-[#f4f4f4]">
+        className="sprout-menu z-50 min-w-44 rounded-2xl border border-border bg-white/95 p-1.5 text-lg text-foreground shadow-[0_5px_24px_#00000022] backdrop-blur-[24px] dark:bg-[#2c2c2e]/95">
         <DropdownMenu.RadioGroup value={method.mode} onValueChange={(value) => {
           if (!policy.locked && isMethodMode(value)) policy.change(method.key, value);
         }}>
