@@ -426,7 +426,10 @@ func r18Audit(c r18Observation, o r18Outcome, s *r18Store) []string {
 		}
 	}
 	for _, v := range o.Proposal.Ideas {
-		b, _ := json.Marshal(v.Detail)
+		// Fractional seconds can contain old prices such as "240".
+		detail := v.Detail
+		detail.ExpiresAt = nil
+		b, _ := json.Marshal(detail)
 		visible += string(b)
 		for _, section := range v.Sections {
 			visible += section

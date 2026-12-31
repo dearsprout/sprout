@@ -62,9 +62,12 @@ func TestChromiumRejectedLaunchCleansProfile(t *testing.T) {
 }
 
 func TestChromiumLongProfilePath(t *testing.T) {
-	executable, err := ResolveExecutable(os.Getenv("SPROUT_TEST_CHROMIUM"))
-	if err != nil {
-		t.Skipf("Chromium unavailable: %v", err)
+	executable := os.Getenv("SPROUT_TEST_CHROMIUM")
+	if executable == "" {
+		t.Skip("set SPROUT_TEST_CHROMIUM to test against an installed browser")
+	}
+	if _, err := ResolveExecutable(executable); err != nil {
+		t.Fatal(err)
 	}
 	home := filepath.Join(t.TempDir(), strings.Repeat("d", 60))
 	if err := os.Mkdir(home, 0o700); err != nil {

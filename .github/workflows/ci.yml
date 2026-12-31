@@ -50,5 +50,12 @@ jobs:
           python3 scripts/check-architecture.py
           go run ./scripts/generate-api -check
           python3 -m unittest scripts/build/test_server_package.py
+      - name: Chrome 长路径启动测试
+        run: |
+          export SPROUT_TEST_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          if [ "$RUNNER_OS" = Linux ]; then
+            export SPROUT_TEST_CHROMIUM=/opt/google/chrome/chrome
+          fi
+          go test -count=1 -v -run '^TestChromiumLongProfilePath$' ./internal/adapters/chromium
       - name: 服务端测试
         run: go test ./...
